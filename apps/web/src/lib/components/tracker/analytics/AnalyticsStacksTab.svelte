@@ -7,6 +7,7 @@
     type StackMarketStat
   } from '@jobfeed/shared';
   import { ChevronDown, ExternalLink, Layers, Link2, Sparkles } from 'lucide-svelte';
+  import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
 
   interface Props {
     insights: MarketInsights;
@@ -134,12 +135,12 @@
 
                   <div class="flex flex-wrap items-center gap-1.5">
                     {#each getSkillSources(item) as src (src.slug)}
-                      <span class="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-canvas px-1.5 py-0.5 font-mono tabular-nums text-[10px] text-secondary">
-                        <span
-                          class="h-1.5 w-1.5 rounded-full"
-                          style="background-color: {SOURCE_CONFIGS[src.slug].colorVar}"
-                        ></span>
-                        {SOURCE_CONFIGS[src.slug].name}: {src.count}
+                      <span
+                        class="inline-flex items-center gap-1 rounded-md border border-border-subtle bg-canvas px-1.5 py-0.5 font-mono tabular-nums text-[10px] text-secondary"
+                        title={SOURCE_CONFIGS[src.slug].name}
+                      >
+                        <SourceLogo source={src.slug} size="xs" />
+                        <span>{src.count}</span>
                       </span>
                     {/each}
                   </div>

@@ -18,6 +18,7 @@
     Trash2
   } from 'lucide-svelte';
   import { formatShortTime } from '$lib/utils/format/formatDate';
+  import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
 
   interface Props {
     runs: ScrapeRunRow[];
@@ -184,14 +185,10 @@
               <span class="inline-flex items-center gap-1">
                 {#each cycle.bySource as src (src.source)}
                   <span
-                    class="inline-flex items-center gap-1 rounded border border-border-subtle bg-canvas px-1.5 py-0.5 text-[10px] text-secondary"
+                    class="inline-flex items-center gap-1 rounded border border-border-subtle bg-canvas p-0.5"
                     title={`${getSourceConfig(src.source).name}: ${src.ok}/${src.tasks} ok`}
                   >
-                    <span
-                      class="h-1.5 w-1.5 rounded-full"
-                      style="background-color: {getSourceConfig(src.source).colorVar}"
-                    ></span>
-                    <span>{getSourceConfig(src.source).name}</span>
+                    <SourceLogo source={src.source} size="xs" />
                   </span>
                 {/each}
               </span>
@@ -223,10 +220,7 @@
                   <div class="rounded-control border border-border-subtle bg-surface px-2.5 py-2 text-xs space-y-1">
                     <div class="flex items-center justify-between gap-2">
                       <span class="inline-flex items-center gap-1.5 font-medium text-primary">
-                        <span
-                          class="h-2 w-2 rounded-full"
-                          style="background-color: {getSourceConfig(src.source).colorVar}"
-                        ></span>
+                        <SourceLogo source={src.source} size="xs" />
                         {getSourceConfig(src.source).name}
                       </span>
                       <span
@@ -318,10 +312,7 @@
               </td>
               <td class="whitespace-nowrap px-3.5 py-2">
                 <span class="inline-flex items-center gap-1.5 font-medium text-primary">
-                  <span
-                    class="h-2 w-2 rounded-full"
-                    style="background-color: {getSourceConfig(run.source).colorVar}"
-                  ></span>
+                  <SourceLogo source={run.source} size="xs" />
                   {getSourceConfig(run.source).name}
                 </span>
               </td>

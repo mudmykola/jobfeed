@@ -316,3 +316,21 @@
   transform: translateX(13px);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
+
+/* Glassy 32px Source Brand Avatar in /sources SourceCard */
+.source-logo--lg {
+  border-color: color-mix(in srgb, var(--src-color) 42%, var(--border-subtle));
+  background:
+    radial-gradient(120% 120% at 20% 15%, color-mix(in srgb, var(--src-color) 24%, transparent), transparent 65%),
+    var(--bg-canvas);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 14px -8px color-mix(in srgb, var(--src-color) 80%, transparent);
+}
+
+.source-card:hover .source-logo--lg {
+  border-color: color-mix(in srgb, var(--src-color) 68%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 0 18px -6px color-mix(in srgb, var(--src-color) 85%, transparent);
+}

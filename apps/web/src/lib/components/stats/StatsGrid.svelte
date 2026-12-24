@@ -7,6 +7,7 @@
   } from '@jobfeed/shared';
   import { Activity, BookmarkCheck, Briefcase, Layers } from 'lucide-svelte';
   import { formatRelativeDate } from '$lib/utils/format/formatDate';
+  import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
   import StatCard from './StatCard.svelte';
   import StatsSparkline from './StatsSparkline.svelte';
 
@@ -199,25 +200,21 @@
       {/each}
     </div>
 
-    <div class="stats-grid__sources-list flex flex-wrap items-center gap-1">
+    <div class="stats-grid__sources-list flex flex-wrap items-center gap-1.5">
       {#each visibleSources as slug (slug)}
         <button
           type="button"
           onclick={() => onSelectSource?.(slug)}
           aria-pressed={isSourceActive(slug)}
-          title={`Фільтрувати за ${SOURCE_CONFIGS[slug].name}`}
+          aria-label={`Фільтрувати за ${SOURCE_CONFIGS[slug].name}: ${stats.bySource[slug]}`}
+          title={`${SOURCE_CONFIGS[slug].name} — натисни для фільтрації`}
           style="--src-color: {SOURCE_CONFIGS[slug].colorVar}"
-          class="stats-grid__source-pill stats-grid__source-pill--{slug} inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 {isSourceActive(slug)
+          class="stats-grid__source-pill stats-grid__source-pill--{slug} inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11px] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 {isSourceActive(slug)
             ? 'stats-grid__source-pill--active font-medium'
             : ''}"
         >
-          <span
-            class="stats-grid__source-dot h-1.5 w-1.5 shrink-0 rounded-full"
-            style="background-color: {SOURCE_CONFIGS[slug].colorVar}"
-            aria-hidden="true"
-          ></span>
-          <span class="stats-grid__source-name truncate">{SOURCE_CONFIGS[slug].name}</span>
-          <span class="stats-grid__source-value font-mono tabular-nums text-[10px] font-semibold">
+          <SourceLogo source={slug} size="xs" />
+          <span class="stats-grid__source-value font-mono tabular-nums text-[11px] font-semibold">
             {stats.bySource[slug]}
           </span>
         </button>

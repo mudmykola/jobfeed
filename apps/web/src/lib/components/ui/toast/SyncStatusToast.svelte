@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { SOURCE_CONFIGS, type ScrapeRunStatus, type SourceSlug } from '@jobfeed/shared';
+  import { getSourceConfig, type ScrapeRunStatus, type SourceSlug } from '@jobfeed/shared';
   import { AlertTriangle, CheckCircle2, Loader2, X } from 'lucide-svelte';
+  import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
 
   export interface SyncRunBadge {
     source: SourceSlug;
@@ -90,11 +91,8 @@
                 class="sync-toast__run inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono tabular-nums text-[10px] {run.status === 'error' ? 'border-red-500/30 bg-red-500/10 text-red-300' : 'border-border-subtle bg-canvas/80 text-secondary'}"
                 title={run.errorMessage ?? undefined}
               >
-                <span
-                  class="h-1.5 w-1.5 rounded-full"
-                  style="background-color: {SOURCE_CONFIGS[run.source].colorVar}"
-                ></span>
-                <span class="font-sans text-primary">{SOURCE_CONFIGS[run.source].name}:</span>
+                <SourceLogo source={run.source} size="xs" />
+                <span class="font-sans text-primary">{getSourceConfig(run.source).name}:</span>
                 {#if run.status === 'error'}
                   <span>помилка</span>
                 {:else}
