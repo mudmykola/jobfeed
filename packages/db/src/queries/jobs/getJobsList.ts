@@ -1,5 +1,6 @@
 import type {
   CandidateProfile,
+  Currency,
   DuplicateSourceLink,
   FreshJobStamp,
   JobRecord,
@@ -451,30 +452,46 @@ export function countTagsFromRows(
   return counts;
 }
 
-export async function getJobsStats(db: JobFeedDb): Promise<JobsStats> {
-  const startedAt = Date.now();
-  const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+export interface ActiveJobStatRow {
+  source: SourceSlug;
+  status: JobStatus;
+  tags: string[] | null | undefined;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  currency: Currency | null;
+  createdAt: Date;
+}
 
-  const [totalRows, last24hRows, savedRows, sourceRows, tagRows, latestRunRows] = await Promise.all([
-    db.select({ total: count() }).from(jobs).where(ne(jobs.status, 'hidden')),
-    db
-      .select({ total: count() })
-      .from(jobs)
-      .where(and(ne(jobs.status, 'hidden'), gte(jobs.createdAt, since24h))),
-    db
-      .select({ total: count() })
-      .from(jobs)
-      .where(inArray(jobs.status, [...TRACKER_STATUSES])),
-    db
-      .select({ source: jobs.source, total: count() })
-      .from(jobs)
-      .where(ne(jobs.status, 'hidden'))
-      .groupBy(jobs.source),
-    db.select({ tags: jobs.tags }).from(jobs).where(ne(jobs.status, 'hidden')),
-    db.select().from(scrapeRuns).orderBy(desc(scrapeRuns.createdAt)).limit(1)
-  ]);
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
-  const dbLatencyMs = Math.max(1, Date.now() - startedAt);
+function toUsdMidpointSalary(row: {
+  salaryMin: number | null;
+  salaryMax: number | null;
+  currency: Currency | null;
+}): number | null {
+  const min = row.salaryMin && row.salaryMin > 0 ? row.salaryMin : null;
+  const max = row.salaryMax && row.salaryMax > 0 ? row.salaryMax : null;
+  const raw = min !== null && max !== null ? (min + max) / 2 : (max ?? min);
+  if (raw === null) return null;
+
+  let usd = raw;
+  if (row.currency === 'UAH') {
+    usd = raw / 41;
+  } else if (row.currency === 'EUR') {
+    usd = raw * 1.08;
+  }
+
+  // Filter out malformed/outlier numbers so median stays meaningful
+  if (usd < 200 || usd > 30000) return null;
+  return usd;
+}
+
+export function summarizeActiveJobsForStats(
+  rows: ReadonlyArray<ActiveJobStatRow>,
+  nowMs: number = Date.now()
+): Omit<JobsStats, 'dbLatencyMs' | 'lastRunAt' | 'lastRunStatus'> {
+  const since24hMs = nowMs - ONE_DAY_MS;
+  const trackerSet = new Set<JobStatus>(TRACKER_STATUSES);
 
   const bySource = SOURCE_SLUGS.reduce<Record<SourceSlug, number>>(
     (acc, slug) => {
@@ -484,19 +501,103 @@ export async function getJobsStats(db: JobFeedDb): Promise<JobsStats> {
     { djinni: 0, dou: 0, happymonday: 0, linkedin: 0, manual: 0 }
   );
 
-  for (const row of sourceRows) {
-    bySource[row.source] = row.total;
+  const trackerBreakdown = {
+    saved: 0,
+    applied: 0,
+    interview: 0,
+    offer: 0
+  };
+
+  // 7 calendar UTC day buckets: index 0 = 6 days ago, index 6 = today
+  const nowDate = new Date(nowMs);
+  const startOfTodayUtcMs = Date.UTC(
+    nowDate.getUTCFullYear(),
+    nowDate.getUTCMonth(),
+    nowDate.getUTCDate()
+  );
+  const dailyTrend = [0, 0, 0, 0, 0, 0, 0];
+
+  let addedLast24h = 0;
+  let savedCount = 0;
+  const salarySamples: number[] = [];
+
+  for (const row of rows) {
+    bySource[row.source] = (bySource[row.source] ?? 0) + 1;
+
+    const createdMs = row.createdAt.getTime();
+    if (createdMs >= since24hMs) {
+      addedLast24h += 1;
+    }
+
+    const dayDiff = Math.floor((startOfTodayUtcMs - createdMs) / ONE_DAY_MS);
+    const bucketIndex = createdMs >= startOfTodayUtcMs ? 6 : 5 - dayDiff;
+    if (bucketIndex >= 0 && bucketIndex < 7) {
+      dailyTrend[bucketIndex] = (dailyTrend[bucketIndex] ?? 0) + 1;
+    }
+
+    if (trackerSet.has(row.status)) {
+      savedCount += 1;
+    }
+    if (row.status === 'saved') trackerBreakdown.saved += 1;
+    else if (row.status === 'applied') trackerBreakdown.applied += 1;
+    else if (row.status === 'interview') trackerBreakdown.interview += 1;
+    else if (row.status === 'offer') trackerBreakdown.offer += 1;
+
+    const usdSalary = toUsdMidpointSalary(row);
+    if (usdSalary !== null) {
+      salarySamples.push(usdSalary);
+    }
   }
 
-  const byTag = countTagsFromRows(tagRows);
+  let medianSalaryUsd: number | null = null;
+  if (salarySamples.length > 0) {
+    salarySamples.sort((a, b) => a - b);
+    const mid = Math.floor(salarySamples.length / 2);
+    const rawMedian =
+      salarySamples.length % 2 === 0
+        ? ((salarySamples[mid - 1] ?? 0) + (salarySamples[mid] ?? 0)) / 2
+        : (salarySamples[mid] ?? 0);
+    medianSalaryUsd = Math.round(rawMedian / 50) * 50;
+  }
+
+  return {
+    total: rows.length,
+    addedLast24h,
+    savedCount,
+    trackerBreakdown,
+    bySource,
+    byTag: countTagsFromRows(rows),
+    dailyTrend,
+    medianSalaryUsd,
+    salarySampleCount: salarySamples.length
+  };
+}
+
+export async function getJobsStats(db: JobFeedDb): Promise<JobsStats> {
+  const startedAt = Date.now();
+
+  const [activeRows, latestRunRows] = await Promise.all([
+    db
+      .select({
+        source: jobs.source,
+        status: jobs.status,
+        tags: jobs.tags,
+        salaryMin: jobs.salaryMin,
+        salaryMax: jobs.salaryMax,
+        currency: jobs.currency,
+        createdAt: jobs.createdAt
+      })
+      .from(jobs)
+      .where(ne(jobs.status, 'hidden')),
+    db.select().from(scrapeRuns).orderBy(desc(scrapeRuns.createdAt)).limit(1)
+  ]);
+
+  const dbLatencyMs = Math.max(1, Date.now() - startedAt);
+  const summary = summarizeActiveJobsForStats(activeRows, Date.now());
   const latestRun = latestRunRows[0];
 
   return {
-    total: totalRows[0]?.total ?? 0,
-    addedLast24h: last24hRows[0]?.total ?? 0,
-    savedCount: savedRows[0]?.total ?? 0,
-    bySource,
-    byTag,
+    ...summary,
     dbLatencyMs,
     lastRunAt: latestRun?.createdAt ?? null,
     lastRunStatus: latestRun?.status ?? null

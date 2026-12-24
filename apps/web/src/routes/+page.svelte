@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto, invalidateAll } from '$app/navigation';
-  import type { JobRecord, JobSort, JobStatus, StackPreset } from '@jobfeed/shared';
+  import type { JobRecord, JobSort, JobStatus, SourceSlug, StackPreset } from '@jobfeed/shared';
   import { ArrowUp } from 'lucide-svelte';
   import FiltersSidebar from '$lib/components/filters/FiltersSidebar.svelte';
   import JobDetailsDrawer from '$lib/components/jobs/details/JobDetailsDrawer.svelte';
@@ -31,9 +31,16 @@
   let shortcutsOpen = $state(false);
   let scrollY = $state(0);
   let innerWidth = $state(0);
+  let last24hSinceMs = $state<number | null>(null);
 
   const isSplitView = $derived(innerWidth >= 1280);
   const onlyNewActive = $derived(filterStore.state.since !== null);
+  const isLast24hActive = $derived(
+    filterStore.state.since !== null &&
+      (filterStore.state.since === last24hSinceMs ||
+        Math.abs(Date.now() - filterStore.state.since - 24 * 60 * 60 * 1000) <= 15 * 60 * 1000)
+  );
+  const totalActiveFilters = $derived(filterStore.activeFilterCount + (onlyNewActive ? 1 : 0));
   const unseenNewCount = $derived(visitWatermark.countUnseen(data.jobs.freshStamps));
 
   const previewJob = $derived.by(() => {
@@ -119,11 +126,39 @@
   }
 
   function handleToggleOnlyNew() {
+    last24hSinceMs = null;
     if (filterStore.state.since !== null) {
       filterStore.state.since = null;
     } else if (visitWatermark.watermarkMs > 0) {
       filterStore.state.since = visitWatermark.watermarkMs;
     }
+    previewJobId = null;
+    navigateWithFilters(true, false);
+  }
+
+  function handleToggleLast24h() {
+    if (isLast24hActive) {
+      filterStore.state.since = null;
+      last24hSinceMs = null;
+    } else {
+      const targetSince = Math.floor((Date.now() - 24 * 60 * 60 * 1000) / 60000) * 60000;
+      last24hSinceMs = targetSince;
+      filterStore.state.since = targetSince;
+    }
+    previewJobId = null;
+    navigateWithFilters(true, false);
+  }
+
+  function handleStatsSelectSource(slug: SourceSlug) {
+    const isOnlyThis =
+      filterStore.state.sources.length === 1 && filterStore.state.sources[0] === slug;
+    filterStore.state.sources = isOnlyThis ? [] : [slug];
+    previewJobId = null;
+    navigateWithFilters(true, false);
+  }
+
+  function handleStatsClearSources() {
+    filterStore.state.sources = [];
     previewJobId = null;
     navigateWithFilters(true, false);
   }
@@ -334,8 +369,15 @@
 <div class="dashboard-page space-y-5">
   <StatsGrid
     stats={data.stats}
+    filteredTotal={data.jobs.total}
+    hasActiveFilters={totalActiveFilters > 0}
     activeSourcesCount={data.activeSourcesCount}
     sourcesCount={data.sourcesCount}
+    selectedSources={filterStore.state.sources}
+    {isLast24hActive}
+    onSelectSource={handleStatsSelectSource}
+    onClearSources={handleStatsClearSources}
+    onToggleLast24h={handleToggleLast24h}
   />
 
   <div class="dashboard-page__content flex flex-col gap-5 lg:flex-row">

@@ -4,7 +4,8 @@ import {
   countTagsFromRows,
   getFeedPriorityTier,
   mergeCrossSourceDuplicates,
-  sortJobsForFeed
+  sortJobsForFeed,
+  summarizeActiveJobsForStats
 } from './getJobsList.ts';
 
 function makeJob(overrides: Partial<JobRecord>): JobRecord {
@@ -137,5 +138,75 @@ describe('countTagsFromRows', () => {
       TypeScript: 2,
       Shopify: 1
     });
+  });
+});
+
+describe('summarizeActiveJobsForStats', () => {
+  it('computes source breakdown, tracker funnel, 7-day trend, and USD median salary', () => {
+    const now = new Date('2026-12-24T18:00:00Z').getTime();
+
+    const summary = summarizeActiveJobsForStats(
+      [
+        {
+          source: 'djinni',
+          status: 'saved',
+          tags: ['Vue', 'Nuxt'],
+          salaryMin: 3000,
+          salaryMax: 4000,
+          currency: 'USD',
+          createdAt: new Date('2026-12-24T12:00:00Z')
+        },
+        {
+          source: 'dou',
+          status: 'applied',
+          tags: ['Vue'],
+          salaryMin: 4000,
+          salaryMax: 5000,
+          currency: 'USD',
+          createdAt: new Date('2026-12-23T19:00:00Z')
+        },
+        {
+          source: 'linkedin',
+          status: 'interview',
+          tags: ['Shopify'],
+          salaryMin: 82000,
+          salaryMax: 82000,
+          currency: 'UAH',
+          createdAt: new Date('2026-12-20T10:00:00Z')
+        },
+        {
+          source: 'happymonday',
+          status: 'new',
+          tags: ['TypeScript'],
+          salaryMin: null,
+          salaryMax: null,
+          currency: null,
+          createdAt: new Date('2026-12-10T10:00:00Z')
+        }
+      ],
+      now
+    );
+
+    expect(summary.total).toBe(4);
+    expect(summary.addedLast24h).toBe(2);
+    expect(summary.savedCount).toBe(3);
+    expect(summary.trackerBreakdown).toEqual({
+      saved: 1,
+      applied: 1,
+      interview: 1,
+      offer: 0
+    });
+    expect(summary.bySource).toEqual({
+      djinni: 1,
+      dou: 1,
+      happymonday: 1,
+      linkedin: 1,
+      manual: 0
+    });
+    // Day buckets: Dec 18..24 -> index 2 (Dec 20)=1, index 5 (Dec 23)=1, index 6 (Dec 24)=1
+    expect(summary.dailyTrend).toEqual([0, 0, 1, 0, 0, 1, 1]);
+    // USD samples: 2000 (82k UAH / 41), 3500, 4500 -> median = 3500
+    expect(summary.salarySampleCount).toBe(3);
+    expect(summary.medianSalaryUsd).toBe(3500);
   });
 });

@@ -92,12 +92,23 @@ export interface JobsFilterParams {
   pageSize?: number;
 }
 
+export interface TrackerFunnelBreakdown {
+  saved: number;
+  applied: number;
+  interview: number;
+  offer: number;
+}
+
 export interface JobsStats {
   total: number;
   addedLast24h: number;
   savedCount: number;
+  trackerBreakdown: TrackerFunnelBreakdown;
   bySource: Record<SourceSlug, number>;
   byTag: Record<string, number>;
+  dailyTrend: number[];
+  medianSalaryUsd: number | null;
+  salarySampleCount: number;
   dbLatencyMs: number;
   lastRunAt: Date | null;
   lastRunStatus: 'success' | 'partial' | 'error' | null;
