@@ -293,3 +293,26 @@
   transform-origin: center;
   animation: header-logo-radar-ping 1.35s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
+
+/* Branded Toggle Switch in /sources SourceCard */
+.source-card__switch {
+  border-color: var(--border-strong);
+  background-color: var(--bg-canvas);
+}
+
+.source-card__switch--active {
+  border-color: color-mix(in srgb, var(--src-color) 85%, transparent);
+  background-color: var(--src-color);
+  box-shadow: 0 0 10px -2px color-mix(in srgb, var(--src-color) 75%, transparent);
+}
+
+.source-card__thumb {
+  background-color: var(--text-muted);
+  transform: translateX(2px);
+}
+
+.source-card__switch--active .source-card__thumb {
+  background-color: #ffffff;
+  transform: translateX(13px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}

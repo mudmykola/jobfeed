@@ -2,16 +2,18 @@ import { SOURCE_SLUGS, type ParserType, type SourceSlug } from '@jobfeed/shared'
 import { fail } from '@sveltejs/kit';
 import { getEnv } from '$lib/server/platform/getEnv';
 import {
-  listSources,
+  loadSourcesOverview,
   saveSourceConfig,
   setSourceActive
 } from '$lib/server/services/jobsService';
 import type { Actions, PageServerLoad } from './$types';
 
-export const load: PageServerLoad = async ({ platform }) => {
+export const load: PageServerLoad = async ({ platform, url }) => {
   const env = getEnv(platform);
-  const sources = await listSources(env.DB);
-  return { sources };
+  const overview = await loadSourcesOverview(env.DB);
+  const rawTab = url.searchParams.get('tab');
+  const initialTab = rawTab === 'runs' ? 'runs' : 'sources';
+  return { ...overview, initialTab };
 };
 
 const ALLOWED_SOURCE_HOSTS: Record<SourceSlug, readonly string[]> = {

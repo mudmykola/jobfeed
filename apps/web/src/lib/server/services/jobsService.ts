@@ -4,6 +4,7 @@ import {
   getAllSources,
   getJobsList,
   getJobsStats,
+  getSourcesOverview,
   getTrackerAnalytics,
   getTrackerJobs,
   toggleSource,
@@ -11,6 +12,7 @@ import {
   upsertSource,
   type CreateManualJobInput,
   type JobsListResult,
+  type SourcesOverviewPayload,
   type UpdateJobPayload,
   type UpsertSourceInput
 } from '@jobfeed/db';
@@ -82,6 +84,11 @@ export async function changeJobStatus(
 export async function listSources(d1: D1Database) {
   const db = createDb(d1);
   return getAllSources(db);
+}
+
+export async function loadSourcesOverview(d1: D1Database): Promise<SourcesOverviewPayload> {
+  const db = createDb(d1);
+  return getSourcesOverview(db);
 }
 
 export async function setSourceActive(d1: D1Database, sourceId: number, isActive: boolean) {
