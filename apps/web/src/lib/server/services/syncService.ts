@@ -1,6 +1,7 @@
 import {
   createDb,
   getActiveSources,
+  getAllSources,
   getRecentScrapeRuns,
   type RecentScrapeRunSummary
 } from '@jobfeed/db';
@@ -77,25 +78,30 @@ async function runLocalWorkerScript(): Promise<LocalScrapeSummary> {
 }
 
 export async function triggerManualSync(
-  env: App.Platform['env']
+  env: App.Platform['env'],
+  targetSource?: SourceSlug
 ): Promise<SyncDispatchResult> {
   const startedAt = Date.now();
   const db = createDb(env.DB);
-  const activeSources = await getActiveSources(db);
+  const targetSources = targetSource
+    ? (await getAllSources(db)).filter((s) => s.slug === targetSource)
+    : await getActiveSources(db);
 
-  if (activeSources.length === 0) {
+  if (targetSources.length === 0) {
     return {
       queued: false,
       sourcesCount: 0,
       messagesCount: 0,
       mode: 'local-direct',
       startedAt,
-      message: 'Немає активних джерел для парсингу.'
+      message: targetSource
+        ? `Джерело "${targetSource}" не знайдено.`
+        : 'Немає активних джерел для парсингу.'
     };
   }
 
   const messages: MessageSendRequest<ScrapeQueueMessage>[] = [];
-  for (const source of activeSources) {
+  for (const source of targetSources) {
     const urls = source.baseUrl
       .split(/\r?\n/)
       .map((line) => line.trim())
@@ -125,11 +131,13 @@ export async function triggerManualSync(
     await env.SCRAPE_QUEUE.sendBatch(messages);
     return {
       queued: true,
-      sourcesCount: activeSources.length,
+      sourcesCount: targetSources.length,
       messagesCount: messages.length,
       mode: 'queue',
       startedAt,
-      message: `Поставлено в чергу ${messages.length} завдань парсингу.`
+      message: targetSource
+        ? `Поставлено в чергу ${messages.length} URL для ${targetSources[0]?.name ?? targetSource}.`
+        : `Поставлено в чергу ${messages.length} завдань парсингу.`
     };
   }
 
@@ -152,7 +160,7 @@ export async function triggerManualSync(
 
   return {
     queued: false,
-    sourcesCount: activeSources.length,
+    sourcesCount: targetSources.length,
     messagesCount: 0,
     mode: 'queue',
     startedAt,

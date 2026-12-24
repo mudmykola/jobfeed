@@ -7,4 +7,5 @@ export * from './queries/jobs/upsertJobs.ts';
 export * from './queries/jobs/updateJobStatus.ts';
 export * from './queries/sources/getActiveSources.ts';
 export * from './queries/sources/getRecentScrapeRuns.ts';
+export * from './queries/sources/getSourcesOverview.ts';
 export * from './queries/sources/toggleSource.ts';

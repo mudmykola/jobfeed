@@ -99,12 +99,18 @@ export const SOURCE_QUERY_PRESETS: Record<SourceSlug, readonly SourceQueryPreset
   manual: []
 };
 
-export function buildSourceSearchUrl(slug: SourceSlug, keyword: string): string {
+export function buildSourceSearchUrl(
+  slug: SourceSlug,
+  keyword: string,
+  options?: { location?: string; period?: '24h' | '7d' }
+): string {
   const encoded = encodeURIComponent(keyword.trim());
   if (slug === 'djinni') return `https://djinni.co/jobs/?all_keywords=${encoded}`;
   if (slug === 'dou') return `https://jobs.dou.ua/vacancies/feeds/?search=${encoded}`;
   if (slug === 'happymonday') return `https://happymonday.jobs/jobs-search?search=${encoded}`;
-  return `https://www.linkedin.com/jobs/search/?keywords=${encoded}&location=Ukraine&f_WT=2&f_TPR=r604800`;
+  const location = encodeURIComponent(options?.location?.trim() || 'Ukraine');
+  const tpr = options?.period === '24h' ? 'r86400' : 'r604800';
+  return `https://www.linkedin.com/jobs/search/?keywords=${encoded}&location=${location}&f_WT=2&f_TPR=${tpr}`;
 }
 
 export const SOURCE_CONFIGS: Record<SourceSlug, SourceConfig> = {
