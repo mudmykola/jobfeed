@@ -61,9 +61,7 @@ export async function handleQueueBatch(
       let linkedInStrategy: LinkedInFetchStrategy | null = null;
 
       if (payload.source === 'linkedin') {
-        const linkedInResult = await fetchLinkedInHtml(payload.url, {
-          browser: env.BROWSER
-        });
+        const linkedInResult = await fetchLinkedInHtml(payload.url);
         html = linkedInResult.html;
         fetchUrl = linkedInResult.resolvedUrl;
         linkedInStrategy = linkedInResult.strategy;

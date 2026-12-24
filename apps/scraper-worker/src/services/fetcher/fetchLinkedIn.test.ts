@@ -1,4 +1,3 @@
-import type { BrowserWorker } from '@cloudflare/puppeteer';
 import { describe, expect, it, vi } from 'vitest';
 import { HttpFetchError, parseRetryAfterSeconds } from './fetchHtml.ts';
 import { computeCooldownDurationMs, fetchLinkedInHtml } from './fetchLinkedIn.ts';
@@ -10,11 +9,9 @@ describe('fetchLinkedInHtml', () => {
 
   it('uses guest API directly when it succeeds', async () => {
     const fetchHtmlFn = vi.fn().mockResolvedValue('<li>guest cards</li>');
-    const fetchBrowserFn = vi.fn();
 
     const result = await fetchLinkedInHtml(rawUrl, {
       fetchHtmlFn,
-      fetchBrowserFn,
       sleepFn: noopSleep
     });
 
@@ -22,7 +19,6 @@ describe('fetchLinkedInHtml', () => {
     expect(result.resolvedUrl).toContain('/jobs-guest/jobs/api/seeMoreJobPostings/search');
     expect(result.html).toBe('<li>guest cards</li>');
     expect(fetchHtmlFn).toHaveBeenCalledTimes(1);
-    expect(fetchBrowserFn).not.toHaveBeenCalled();
   });
 
   it('falls back to public SSR /jobs/search/ when guest API returns HTTP 429', async () => {
@@ -30,11 +26,9 @@ describe('fetchLinkedInHtml', () => {
       .fn()
       .mockRejectedValueOnce(new HttpFetchError(429, 'guest-url', 'cloudflare'))
       .mockResolvedValueOnce('<html>ssr cards</html>');
-    const fetchBrowserFn = vi.fn();
 
     const result = await fetchLinkedInHtml(rawUrl, {
       fetchHtmlFn,
-      fetchBrowserFn,
       sleepFn: noopSleep
     });
 
@@ -42,45 +36,51 @@ describe('fetchLinkedInHtml', () => {
     expect(result.resolvedUrl).toBe(rawUrl);
     expect(result.html).toBe('<html>ssr cards</html>');
     expect(fetchHtmlFn).toHaveBeenCalledTimes(2);
-    expect(fetchBrowserFn).not.toHaveBeenCalled();
   });
 
-  it('falls back to Browser Rendering when both guest API and SSR return HTTP 429', async () => {
+  it('performs one polite guest-retry when both guest API and SSR return HTTP 429', async () => {
     const fetchHtmlFn = vi
       .fn()
       .mockRejectedValueOnce(new HttpFetchError(429, 'guest-url', 'cloudflare'))
-      .mockRejectedValueOnce(new HttpFetchError(429, 'ssr-url', 'cloudflare'));
-    const fetchBrowserFn = vi.fn().mockResolvedValue('<html>browser cards</html>');
-    const fakeBrowser = {} as BrowserWorker;
+      .mockRejectedValueOnce(new HttpFetchError(429, 'ssr-url', 'cloudflare'))
+      .mockResolvedValueOnce('<li>retried guest cards</li>');
 
     const result = await fetchLinkedInHtml(rawUrl, {
-      browser: fakeBrowser,
       fetchHtmlFn,
-      fetchBrowserFn,
       sleepFn: noopSleep
     });
 
-    expect(result.strategy).toBe('browser');
-    expect(result.resolvedUrl).toBe(rawUrl);
-    expect(result.html).toBe('<html>browser cards</html>');
-    expect(fetchBrowserFn).toHaveBeenCalledTimes(1);
+    expect(result.strategy).toBe('guest-retry');
+    expect(result.html).toBe('<li>retried guest cards</li>');
+    expect(fetchHtmlFn).toHaveBeenCalledTimes(3);
+  });
+
+  it('throws HttpFetchError(429) when all 3 pure-HTTP attempts are rate-limited', async () => {
+    const fetchHtmlFn = vi
+      .fn()
+      .mockRejectedValue(new HttpFetchError(429, 'guest-url', 'cloudflare'));
+
+    await expect(
+      fetchLinkedInHtml(rawUrl, {
+        fetchHtmlFn,
+        sleepFn: noopSleep
+      })
+    ).rejects.toMatchObject({ status: 429 });
+
+    expect(fetchHtmlFn).toHaveBeenCalledTimes(3);
   });
 
   it('does not fall back on non-429 errors (e.g. HTTP 404)', async () => {
     const fetchHtmlFn = vi.fn().mockRejectedValueOnce(new HttpFetchError(404, 'guest-url'));
-    const fetchBrowserFn = vi.fn();
 
     await expect(
       fetchLinkedInHtml(rawUrl, {
-        browser: {} as BrowserWorker,
         fetchHtmlFn,
-        fetchBrowserFn,
         sleepFn: noopSleep
       })
     ).rejects.toMatchObject({ status: 404 });
 
     expect(fetchHtmlFn).toHaveBeenCalledTimes(1);
-    expect(fetchBrowserFn).not.toHaveBeenCalled();
   });
 
   it('parses Retry-After and clamps cooldown duration between 30m and 6h', () => {
