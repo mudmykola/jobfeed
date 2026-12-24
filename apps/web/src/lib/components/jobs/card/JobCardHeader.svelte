@@ -1,18 +1,19 @@
 <script lang="ts">
-  import type { JobRecord } from '@jobfeed/shared';
-  import { Building2, Clock, MapPin, StickyNote } from 'lucide-svelte';
-  import { formatRelativeDate } from '$lib/utils/format/formatDate';
+  import type { FreshnessLevel, JobRecord } from '@jobfeed/shared';
+  import { Building2, Check, Clock, MapPin, StickyNote } from 'lucide-svelte';
+  import { formatClockOrDate, formatRelativeDate } from '$lib/utils/format/formatDate';
   import { formatSalary } from '$lib/utils/format/formatSalary';
   import Badge from '$lib/components/ui/badge/Badge.svelte';
   import SourceBadge from '$lib/components/ui/badge/SourceBadge.svelte';
 
   interface Props {
     job: JobRecord;
-    isNew?: boolean;
+    freshness?: FreshnessLevel;
     onSelect: (job: JobRecord) => void;
+    onMarkRead?: (jobId: number) => void;
   }
 
-  let { job, isNew = false, onSelect }: Props = $props();
+  let { job, freshness = 'none', onSelect, onMarkRead }: Props = $props();
 
   const salaryLabel = $derived(formatSalary(job.salaryMin, job.salaryMax, job.currency));
   const matchScore = $derived(job.relevance?.score ?? null);
@@ -28,19 +29,41 @@
       ? job.duplicateSources
       : [{ source: job.source, url: job.url, jobId: job.id }]
   );
+
+  const isFresh = $derived(freshness !== 'none');
+  const freshLabel = $derived(freshness === 'just-in' ? 'Щойно' : 'Нова');
+  const freshTooltip = $derived.by(() => {
+    const discoveredRel = formatRelativeDate(job.createdAt);
+    const discoveredClock = formatClockOrDate(job.createdAt);
+    const timePart = discoveredClock ? `${discoveredRel} (${discoveredClock})` : discoveredRel;
+    return `Знайдено ${timePart} · клікніть, щоб позначити прочитаною`;
+  });
+
+  function handleMarkReadClick(event: MouseEvent) {
+    event.stopPropagation();
+    onMarkRead?.(job.id);
+  }
 </script>
 
 <div class="job-card-header flex flex-wrap items-start justify-between gap-2">
   <div class="job-card-header__main min-w-0 flex-1 space-y-1">
     <div class="job-card-header__meta flex flex-wrap items-center gap-1.5">
-      {#if isNew}
-        <span
-          class="job-card-header__fresh-badge inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-emerald-300"
-          title="Зʼявилася після вашого останнього візиту"
+      {#if isFresh}
+        <button
+          type="button"
+          onclick={handleMarkReadClick}
+          title={freshTooltip}
+          aria-label="Позначити вакансію «{job.title}» прочитаною"
+          class="job-card-header__fresh-badge {freshness === 'just-in' ? 'job-card-header__fresh-badge--just-in' : ''} inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide cursor-pointer"
         >
-          <span class="job-card-header__fresh-dot h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          Нова
-        </span>
+          <span
+            class="job-card-header__fresh-dot h-1.5 w-1.5 rounded-full {freshness === 'just-in' ? 'animate-pulse' : ''}"
+          ></span>
+          <span class="job-card-header__fresh-check items-center">
+            <Check class="h-2.5 w-2.5" strokeWidth={2.75} />
+          </span>
+          <span>{freshLabel}</span>
+        </button>
       {/if}
       {#each displaySources as srcLink}
         <SourceBadge source={srcLink.source} compact iconOnly={displaySources.length > 1} />

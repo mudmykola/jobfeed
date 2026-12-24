@@ -363,7 +363,11 @@ export async function getJobsList(
   // Збираємо мітки всіх активних «нових» вакансій у поточній вибірці до пагінації та since-фільтра
   const freshStamps: FreshJobStamp[] = enriched
     .filter((item) => item.status === 'new')
-    .map((item) => ({ id: item.id, createdAt: item.createdAt.getTime() }));
+    .map((item) => ({
+      id: item.id,
+      createdAt: item.createdAt.getTime(),
+      source: item.source
+    }));
 
   if (sinceMs !== null) {
     enriched = enriched.filter(

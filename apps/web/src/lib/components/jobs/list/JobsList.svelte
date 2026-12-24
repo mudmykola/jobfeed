@@ -1,15 +1,21 @@
 <script lang="ts">
-  import type {
-    JobRecord,
-    JobSort,
-    JobStatus,
-    PresetFilterSnapshot,
-    StackPreset
+  import {
+    findFreshBoundaryIndex,
+    type FreshnessLevel,
+    type JobRecord,
+    type JobSort,
+    type JobStatus,
+    type PresetFilterSnapshot,
+    type SourceSlug,
+    type StackPreset,
+    type UnseenSummary
   } from '@jobfeed/shared';
-  import { CheckCheck, ChevronLeft, ChevronRight, Keyboard, Sparkles } from 'lucide-svelte';
+  import { ChevronLeft, ChevronRight, Keyboard } from 'lucide-svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
+  import type { MarkAllSeenUndoSnapshot } from '$lib/stores/visitWatermark.svelte';
   import JobCard from '../card/JobCard.svelte';
   import JobsEmptyState from './JobsEmptyState.svelte';
+  import JobsFreshBanner from './JobsFreshBanner.svelte';
   import JobsPagination from './JobsPagination.svelte';
   import JobsPresetsBar, { type FilterChipRemoveAction } from './JobsPresetsBar.svelte';
 
@@ -32,17 +38,22 @@
     selectedJobId?: number | null;
     busyJobId: number | null;
     hasActiveFilters: boolean;
-    unseenNewCount?: number;
+    unseenSummary: UnseenSummary;
+    watermarkMs: number;
+    undoSnapshot: MarkAllSeenUndoSnapshot | null;
     onlyNewActive?: boolean;
-    isJobNew?: (job: JobRecord) => boolean;
+    getJobFreshness?: (job: JobRecord) => FreshnessLevel;
     onSelect: (job: JobRecord) => void;
     onStatusChange: (jobId: number, status: JobStatus) => void;
+    onMarkJobRead?: (jobId: number) => void;
     onTagClick: (tag: string) => void;
     onSortChange: (nextSort: JobSort) => void;
     onPresetSelect: (preset: StackPreset) => void;
     onRemoveFilterChip: (action: FilterChipRemoveAction) => void;
     onToggleOnlyNew?: () => void;
     onMarkAllSeen?: () => void;
+    onUndoMarkAllSeen?: () => void;
+    onSelectFreshSource?: (source: SourceSlug) => void;
     onPageChange: (nextPage: number) => void;
     onPageSizeChange: (nextSize: number) => void;
     onResetFilters: () => void;
@@ -65,26 +76,42 @@
     selectedJobId = null,
     busyJobId,
     hasActiveFilters,
-    unseenNewCount = 0,
+    unseenSummary,
+    watermarkMs,
+    undoSnapshot,
     onlyNewActive = false,
-    isJobNew,
+    getJobFreshness,
     onSelect,
     onStatusChange,
+    onMarkJobRead,
     onTagClick,
     onSortChange,
     onPresetSelect,
     onRemoveFilterChip,
     onToggleOnlyNew,
     onMarkAllSeen,
+    onUndoMarkAllSeen,
+    onSelectFreshSource,
     onPageChange,
     onPageSizeChange,
     onResetFilters,
     onOpenShortcuts
   }: Props = $props();
 
+  const itemFreshness = $derived<FreshnessLevel[]>(
+    items.map((job) => (getJobFreshness ? getJobFreshness(job) : 'none'))
+  );
+
   const firstProcessedIndex = $derived.by(() => {
     if (statusFilter !== 'all') return -1;
     return items.findIndex((item) => PROCESSED_STATUS_SET.has(item.status));
+  });
+
+  const firstSeenBoundaryIndex = $derived.by(() => {
+    if (sort !== 'newest' || onlyNewActive) return -1;
+    const idx = findFreshBoundaryIndex(itemFreshness);
+    if (idx <= 0 || idx === firstProcessedIndex) return -1;
+    return idx;
   });
 
   function isProcessed(job: JobRecord): boolean {
@@ -180,57 +207,41 @@
     onResetAll={onResetFilters}
   />
 
-  {#if unseenNewCount > 0 || onlyNewActive}
-    <div
-      class="jobs-list__new-banner flex flex-wrap items-center justify-between gap-2 rounded-card border border-emerald-500/35 bg-gradient-to-r from-emerald-500/[0.12] via-emerald-500/[0.05] to-surface px-3.5 py-2 text-xs shadow-[0_0_20px_-10px_rgba(16,185,129,0.4)]"
-      role="status"
-      aria-live="polite"
-    >
-      <div class="jobs-list__new-summary flex items-center gap-2">
-        <span class="jobs-list__new-dot h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span class="jobs-list__new-text text-primary">
-          {#if unseenNewCount > 0}
-            <strong class="font-mono tabular-nums text-emerald-300">{unseenNewCount}</strong>
-            <span>нових з останнього візиту</span>
-          {:else}
-            <span>Усі нові вакансії переглянуто</span>
-          {/if}
-        </span>
-      </div>
-
-      <div class="jobs-list__new-actions flex items-center gap-1.5">
-        {#if onToggleOnlyNew}
-          <button
-            type="button"
-            onclick={onToggleOnlyNew}
-            class="jobs-list__only-new-btn {onlyNewActive ? 'jobs-list__only-new-btn--active border-emerald-400/60 bg-emerald-500/20 text-emerald-200' : 'border-emerald-500/30 bg-canvas/70 text-emerald-300 hover:bg-emerald-500/15'} inline-flex h-7 items-center gap-1 rounded-control border px-2.5 text-[11px] font-medium transition-colors cursor-pointer"
-          >
-            <Sparkles class="h-3 w-3" />
-            <span>{onlyNewActive ? 'Показати всі' : 'Тільки нові'}</span>
-          </button>
-        {/if}
-
-        {#if onMarkAllSeen && unseenNewCount > 0}
-          <button
-            type="button"
-            onclick={onMarkAllSeen}
-            class="jobs-list__mark-seen-btn inline-flex h-7 items-center gap-1 rounded-control border border-border-subtle bg-surface/80 px-2.5 text-[11px] font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary cursor-pointer"
-          >
-            <CheckCheck class="h-3.5 w-3.5" />
-            <span>Прочитано</span>
-          </button>
-        {/if}
-      </div>
-    </div>
-  {/if}
+  <JobsFreshBanner
+    {unseenSummary}
+    {watermarkMs}
+    {onlyNewActive}
+    selectedSources={filterState.sources}
+    {undoSnapshot}
+    {onToggleOnlyNew}
+    {onMarkAllSeen}
+    {onUndoMarkAllSeen}
+    onSelectSource={onSelectFreshSource}
+  />
 
   {#if items.length === 0}
     <JobsEmptyState {hasActiveFilters} onReset={onResetFilters} />
   {:else}
     <div class="jobs-list__items space-y-2.5">
       {#each items as job, idx (job.id)}
+        {#if firstSeenBoundaryIndex === idx}
+          <div
+            class="jobs-list__divider jobs-list__divider--seen flex items-center gap-3 py-1"
+            role="separator"
+          >
+            <span class="h-px flex-1 bg-border-subtle"></span>
+            <span class="jobs-list__divider-label text-[10.5px] font-medium uppercase tracking-wider text-text-muted">
+              Раніше переглянуті
+            </span>
+            <span class="h-px flex-1 bg-border-subtle"></span>
+          </div>
+        {/if}
+
         {#if firstProcessedIndex === idx && idx > 0}
-          <div class="jobs-list__divider flex items-center gap-3 py-1.5" role="separator">
+          <div
+            class="jobs-list__divider jobs-list__divider--processed flex items-center gap-3 py-1.5"
+            role="separator"
+          >
             <span class="h-px flex-1 bg-border-subtle"></span>
             <span class="jobs-list__divider-label text-[11px] font-medium uppercase tracking-wider text-text-muted">
               Вже опрацьовані
@@ -243,12 +254,13 @@
           {job}
           active={focusedIndex === idx}
           selected={selectedJobId === job.id}
-          isNew={isJobNew ? isJobNew(job) : false}
+          freshness={itemFreshness[idx]}
           isProcessed={isProcessed(job)}
           isStale={isStale(job)}
           busy={busyJobId === job.id}
           {onSelect}
           {onStatusChange}
+          onMarkRead={onMarkJobRead}
           {onTagClick}
         />
       {/each}

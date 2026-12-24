@@ -34,3 +34,32 @@ export function formatShortTime(dateInput: Date | string | number | null | undef
     minute: '2-digit'
   }).format(date);
 }
+
+/**
+ * Повертає «HH:MM», якщо дата сьогоднішня, інакше «DD.MM HH:MM».
+ */
+export function formatClockOrDate(dateInput: Date | string | number | null | undefined): string {
+  if (!dateInput) return '';
+  const date = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(date.getTime())) return '';
+
+  const now = new Date();
+  const isSameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+
+  if (isSameDay) {
+    return new Intl.DateTimeFormat('uk-UA', {
+      hour: '2-digit',
+      minute: '2-digit'
+    }).format(date);
+  }
+
+  return new Intl.DateTimeFormat('uk-UA', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(date);
+}

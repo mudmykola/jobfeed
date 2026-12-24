@@ -334,3 +334,176 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
     0 0 18px -6px color-mix(in srgb, var(--src-color) 85%, transparent);
 }
+
+/* =========================================================================
+ * Fresh / Unseen Job Cards (Linear / Raycast ambient corner glow + soft rail)
+ * ========================================================================= */
+.job-card__container {
+  position: relative;
+  overflow: hidden;
+  transition:
+    border-color 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 380ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.job-card__container::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2.5px;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--fresh-rail) 22%,
+    var(--fresh-rail) 78%,
+    transparent
+  );
+  opacity: 0;
+  transform: scaleY(0.5);
+  transition:
+    opacity 400ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 400ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.job-card__container::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    420px 150px at 0% 0%,
+    var(--fresh-glow),
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.job-card__container > * {
+  position: relative;
+  z-index: 1;
+}
+
+.job-card--fresh:not(.job-card--focused):not(.job-card--selected) .job-card__container {
+  border-color: var(--fresh-border);
+  box-shadow: 0 0 22px -12px var(--fresh-glow);
+}
+
+.job-card--fresh .job-card__container::before {
+  opacity: 0.78;
+  transform: scaleY(1);
+}
+
+.job-card--fresh .job-card__container::after {
+  opacity: 1;
+}
+
+.job-card--just-in:not(.job-card--focused):not(.job-card--selected) .job-card__container {
+  border-color: var(--fresh-border-just-in);
+  box-shadow: 0 0 26px -10px var(--fresh-glow-just-in);
+}
+
+.job-card--just-in .job-card__container::before {
+  opacity: 1;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--fresh-rail) 65%, transparent);
+}
+
+.job-card--just-in .job-card__container::after {
+  background: radial-gradient(
+    480px 170px at 0% 0%,
+    var(--fresh-glow-just-in),
+    transparent 72%
+  );
+}
+
+/* Interactive Fresh Badge ("Нова" / "Щойно" -> checkmark on hover) */
+.job-card-header__fresh-badge {
+  border-color: var(--fresh-badge-border);
+  background-color: var(--fresh-badge-bg);
+  color: var(--fresh-badge-text);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 150ms ease;
+}
+
+.job-card-header__fresh-badge:hover {
+  border-color: var(--fresh-accent);
+  background-color: var(--fresh-badge-bg-hover);
+}
+
+.job-card-header__fresh-badge:active {
+  transform: scale(0.96);
+}
+
+.job-card-header__fresh-dot {
+  background-color: var(--fresh-accent);
+}
+
+.job-card-header__fresh-badge:hover .job-card-header__fresh-dot {
+  display: none;
+}
+
+.job-card-header__fresh-check {
+  display: none;
+  color: var(--fresh-accent-strong);
+}
+
+.job-card-header__fresh-badge:hover .job-card-header__fresh-check {
+  display: inline-flex;
+}
+
+/* Context Banner for Unseen New Jobs */
+.jobs-fresh-banner {
+  border-color: var(--fresh-border);
+  background:
+    radial-gradient(
+      360px 110px at 0% 50%,
+      var(--fresh-banner-bg),
+      transparent 75%
+    ),
+    var(--bg-surface);
+  box-shadow: 0 0 20px -12px var(--fresh-glow);
+}
+
+.jobs-fresh-banner__dot {
+  background-color: var(--fresh-accent);
+}
+
+.jobs-fresh-banner__count {
+  color: var(--fresh-badge-text);
+}
+
+.jobs-fresh-banner__only-new {
+  border-color: var(--fresh-badge-border);
+  background-color: var(--bg-canvas);
+  color: var(--fresh-badge-text);
+}
+
+.jobs-fresh-banner__only-new:hover,
+.jobs-fresh-banner__only-new--active {
+  border-color: var(--fresh-accent);
+  background-color: var(--fresh-badge-bg);
+}
+
+.jobs-fresh-banner__source-pill {
+  border-color: color-mix(in srgb, var(--src-color) 32%, var(--border-subtle));
+  background-color: color-mix(in srgb, var(--src-color) 7%, var(--bg-canvas));
+}
+
+.jobs-fresh-banner__source-pill:hover {
+  border-color: color-mix(in srgb, var(--src-color) 62%, transparent);
+  background-color: color-mix(in srgb, var(--src-color) 14%, var(--bg-canvas));
+}
+
+.jobs-fresh-banner__source-pill--active {
+  border-color: color-mix(in srgb, var(--src-color) 75%, transparent);
+  background-color: color-mix(in srgb, var(--src-color) 18%, var(--bg-canvas));
+}

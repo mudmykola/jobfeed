@@ -1,16 +1,22 @@
-import type { FreshJobStamp, JobStatus } from '@jobfeed/shared';
+import {
+  getFreshnessLevel,
+  summarizeUnseenStamps,
+  type FreshJobStamp,
+  type FreshnessLevel,
+  type JobStatus,
+  type UnseenSummary
+} from '@jobfeed/shared';
 
 const LAST_SEEN_KEY = 'jobfeed_last_seen_at';
 const SESSION_WATERMARK_KEY = 'jobfeed_session_watermark';
 const READ_IDS_KEY = 'jobfeed_read_ids';
 const FIRST_VISIT_LOOKBACK_MS = 6 * 60 * 60 * 1000;
 const MAX_READ_IDS = 300;
+const UNDO_WINDOW_MS = 6_000;
 
-function toEpochMs(value: Date | string | number): number {
-  if (typeof value === 'number') return value;
-  if (value instanceof Date) return value.getTime();
-  const parsed = Date.parse(value);
-  return Number.isNaN(parsed) ? 0 : parsed;
+export interface MarkAllSeenUndoSnapshot {
+  previousWatermarkMs: number;
+  markedCount: number;
 }
 
 function loadReadIds(): number[] {
@@ -38,64 +44,103 @@ function saveReadIds(ids: number[]) {
  * - localStorage[LAST_SEEN_KEY] зберігає час завершення попереднього візиту.
  * - sessionStorage[SESSION_WATERMARK_KEY] заморожує вотермарку на весь поточний візит,
  *   щоб кліки по фільтрах та F5 не скидали підсвітку нових вакансій.
- * - localStorage[READ_IDS_KEY] м'яко прибирає «зелений туман» із конкретної картки після перегляду.
+ * - localStorage[READ_IDS_KEY] м'яко прибирає підсвітку з конкретної картки після перегляду.
+ * - Підтримує 2 рівні свіжості ('just-in' / 'new'), 6s Undo для «Прочитано»
+ *   та крос-вкладкову синхронізацію через window `storage` event.
  */
 export function createVisitWatermark() {
   let ready = $state(false);
   let watermarkMs = $state(0);
   let readIdsList = $state<number[]>([]);
+  let undoSnapshot = $state<MarkAllSeenUndoSnapshot | null>(null);
+  let undoTimer: ReturnType<typeof setTimeout> | null = null;
 
   const readIdsSet = $derived(new Set(readIdsList));
 
-  function init() {
-    if (typeof window === 'undefined' || ready) return;
-
-    const now = Date.now();
-    let frozenWatermark = 0;
-
-    try {
-      const sessionRaw = sessionStorage.getItem(SESSION_WATERMARK_KEY);
-      const sessionVal = sessionRaw ? Number(sessionRaw) : NaN;
-      if (Number.isFinite(sessionVal) && sessionVal > 0) {
-        frozenWatermark = sessionVal;
-      } else {
-        const lastRaw = localStorage.getItem(LAST_SEEN_KEY);
-        const lastVal = lastRaw ? Number(lastRaw) : NaN;
-        frozenWatermark =
-          Number.isFinite(lastVal) && lastVal > 0
-            ? lastVal
-            : now - FIRST_VISIT_LOOKBACK_MS;
-        sessionStorage.setItem(SESSION_WATERMARK_KEY, String(frozenWatermark));
-      }
-
-      if (!localStorage.getItem(LAST_SEEN_KEY)) {
-        localStorage.setItem(LAST_SEEN_KEY, String(now));
-      }
-    } catch {
-      frozenWatermark = now - FIRST_VISIT_LOOKBACK_MS;
+  function clearUndoTimer() {
+    if (undoTimer !== null) {
+      clearTimeout(undoTimer);
+      undoTimer = null;
     }
-
-    watermarkMs = frozenWatermark;
-    readIdsList = loadReadIds();
-    ready = true;
   }
 
-  function isJobNew(job: { id: number; status: JobStatus; createdAt: Date | string | number }): boolean {
-    if (!ready || watermarkMs <= 0) return false;
-    if (job.status !== 'new') return false;
-    if (readIdsSet.has(job.id)) return false;
-    return toEpochMs(job.createdAt) > watermarkMs;
+  function init(): () => void {
+    if (typeof window === 'undefined') return () => {};
+
+    if (!ready) {
+      const now = Date.now();
+      let frozenWatermark = 0;
+
+      try {
+        const sessionRaw = sessionStorage.getItem(SESSION_WATERMARK_KEY);
+        const sessionVal = sessionRaw ? Number(sessionRaw) : NaN;
+        if (Number.isFinite(sessionVal) && sessionVal > 0) {
+          frozenWatermark = sessionVal;
+        } else {
+          const lastRaw = localStorage.getItem(LAST_SEEN_KEY);
+          const lastVal = lastRaw ? Number(lastRaw) : NaN;
+          frozenWatermark =
+            Number.isFinite(lastVal) && lastVal > 0
+              ? lastVal
+              : now - FIRST_VISIT_LOOKBACK_MS;
+          sessionStorage.setItem(SESSION_WATERMARK_KEY, String(frozenWatermark));
+        }
+
+        if (!localStorage.getItem(LAST_SEEN_KEY)) {
+          localStorage.setItem(LAST_SEEN_KEY, String(now));
+        }
+      } catch {
+        frozenWatermark = now - FIRST_VISIT_LOOKBACK_MS;
+      }
+
+      watermarkMs = frozenWatermark;
+      readIdsList = loadReadIds();
+      ready = true;
+    }
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === READ_IDS_KEY) {
+        readIdsList = loadReadIds();
+      } else if (event.key === LAST_SEEN_KEY && event.newValue) {
+        const synced = Number(event.newValue);
+        if (Number.isFinite(synced) && synced > watermarkMs) {
+          watermarkMs = synced;
+          try {
+            sessionStorage.setItem(SESSION_WATERMARK_KEY, String(synced));
+          } catch {
+            // ignore
+          }
+        }
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      clearUndoTimer();
+    };
+  }
+
+  function getFreshness(
+    job: { id: number; status: JobStatus; createdAt: Date | string | number }
+  ): FreshnessLevel {
+    if (!ready || watermarkMs <= 0) return 'none';
+    return getFreshnessLevel(job, watermarkMs, readIdsSet);
+  }
+
+  function isJobNew(
+    job: { id: number; status: JobStatus; createdAt: Date | string | number }
+  ): boolean {
+    return getFreshness(job) !== 'none';
+  }
+
+  function summarizeUnseen(stamps: readonly FreshJobStamp[]): UnseenSummary {
+    if (!ready || watermarkMs <= 0) return { total: 0, bySource: [] };
+    return summarizeUnseenStamps(stamps, watermarkMs, readIdsSet);
   }
 
   function countUnseen(stamps: FreshJobStamp[]): number {
-    if (!ready || watermarkMs <= 0) return 0;
-    let total = 0;
-    for (const stamp of stamps) {
-      if (stamp.createdAt > watermarkMs && !readIdsSet.has(stamp.id)) {
-        total += 1;
-      }
-    }
-    return total;
+    return summarizeUnseen(stamps).total;
   }
 
   function markRead(jobId: number) {
@@ -105,15 +150,48 @@ export function createVisitWatermark() {
     saveReadIds(next);
   }
 
-  function markAllSeen() {
+  function markAllSeen(markedCount = 0) {
+    const previousWatermarkMs = watermarkMs;
     const now = Date.now();
     watermarkMs = now;
+
     try {
       localStorage.setItem(LAST_SEEN_KEY, String(now));
       sessionStorage.setItem(SESSION_WATERMARK_KEY, String(now));
     } catch {
       // ignore
     }
+
+    clearUndoTimer();
+    if (previousWatermarkMs > 0 && markedCount > 0) {
+      undoSnapshot = { previousWatermarkMs, markedCount };
+      undoTimer = setTimeout(() => {
+        undoSnapshot = null;
+        undoTimer = null;
+      }, UNDO_WINDOW_MS);
+    } else {
+      undoSnapshot = null;
+    }
+  }
+
+  function undoMarkAllSeen() {
+    if (!undoSnapshot) return;
+    const restored = undoSnapshot.previousWatermarkMs;
+    clearUndoTimer();
+    undoSnapshot = null;
+    watermarkMs = restored;
+
+    try {
+      localStorage.setItem(LAST_SEEN_KEY, String(restored));
+      sessionStorage.setItem(SESSION_WATERMARK_KEY, String(restored));
+    } catch {
+      // ignore
+    }
+  }
+
+  function dismissUndo() {
+    clearUndoTimer();
+    undoSnapshot = null;
   }
 
   function persistVisitEnd() {
@@ -132,11 +210,18 @@ export function createVisitWatermark() {
     get watermarkMs() {
       return watermarkMs;
     },
+    get undoSnapshot() {
+      return undoSnapshot;
+    },
     init,
+    getFreshness,
     isJobNew,
+    summarizeUnseen,
     countUnseen,
     markRead,
     markAllSeen,
+    undoMarkAllSeen,
+    dismissUndo,
     persistVisitEnd
   };
 }
