@@ -40,7 +40,7 @@ interface LocalScrapeSummary {
   }>;
 }
 
-async function runLocalWorkerScript(): Promise<LocalScrapeSummary> {
+async function runLocalWorkerScript(targetSource?: SourceSlug): Promise<LocalScrapeSummary> {
   const childProcessModule = 'node:child_process';
   const utilModule = 'node:util';
   const pathModule = 'node:path';
@@ -67,8 +67,12 @@ async function runLocalWorkerScript(): Promise<LocalScrapeSummary> {
   const execFileAsync = promisify(execFile);
   const workerDir = path.resolve(process.cwd(), '../scraper-worker');
   const scriptPath = path.resolve(workerDir, 'scripts/scrapeLocal.mjs');
+  const scriptArgs = [scriptPath, '--json', '--pages=1'];
+  if (targetSource) {
+    scriptArgs.push(`--source=${targetSource}`);
+  }
 
-  const { stdout } = await execFileAsync(process.execPath, [scriptPath, '--json', '--pages=1'], {
+  const { stdout } = await execFileAsync(process.execPath, scriptArgs, {
     cwd: workerDir,
     timeout: 45_000
   });
@@ -110,7 +114,7 @@ export async function triggerManualSync(
     let linkedInSlot = 0;
     for (const targetUrl of urls) {
       const delaySeconds =
-        source.slug === 'linkedin' ? Math.min(120, linkedInSlot * 20) : 0;
+        source.slug === 'linkedin' ? Math.min(300, linkedInSlot * 60) : 0;
       if (source.slug === 'linkedin') linkedInSlot += 1;
 
       messages.push({
@@ -142,7 +146,7 @@ export async function triggerManualSync(
   }
 
   if (import.meta.env.DEV) {
-    const summary = await runLocalWorkerScript();
+    const summary = await runLocalWorkerScript(targetSource);
     const failed = summary.results.filter((item) => item.status === 'error');
     const errorHint =
       failed.length > 0 ? ` (помилка: ${failed.map((f) => f.source).join(', ')})` : '';

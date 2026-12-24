@@ -1,10 +1,11 @@
 -- Seed data для локальної перевірки JobFeed (Cloudflare D1)
 -- Ідемпотентне заповнення джерел, тестових вакансій та історії запусків
 
-INSERT OR IGNORE INTO sources (slug, name, base_url, is_active, parser_type, last_synced_at) VALUES
-  ('djinni', 'Djinni', 'https://djinni.co/jobs/?all_keywords=Vue', 1, 'html', CAST(strftime('%s', 'now', '-25 minutes') AS INTEGER) * 1000),
-  ('dou', 'DOU', 'https://jobs.dou.ua/vacancies/feeds/?search=Vue', 1, 'html', CAST(strftime('%s', 'now', '-24 minutes') AS INTEGER) * 1000),
-  ('linkedin', 'LinkedIn', 'https://www.linkedin.com/jobs/search/?keywords=Vue%20OR%20Nuxt', 0, 'browser', CAST(strftime('%s', 'now', '-4 hours') AS INTEGER) * 1000);
+INSERT OR IGNORE INTO sources (slug, name, base_url, is_active, parser_type, sync_interval_minutes, last_synced_at) VALUES
+  ('djinni', 'Djinni', 'https://djinni.co/jobs/?all_keywords=Vue', 1, 'html', 60, CAST(strftime('%s', 'now', '-25 minutes') AS INTEGER) * 1000),
+  ('dou', 'DOU', 'https://jobs.dou.ua/vacancies/feeds/?search=Vue', 1, 'html', 60, CAST(strftime('%s', 'now', '-24 minutes') AS INTEGER) * 1000),
+  ('happymonday', 'Happy Monday', 'https://happymonday.jobs/jobs-search/frontend-developer', 1, 'html', 120, CAST(strftime('%s', 'now', '-30 minutes') AS INTEGER) * 1000),
+  ('linkedin', 'LinkedIn', 'https://www.linkedin.com/jobs/search/?keywords=Shopify%20Developer&location=European%20Union&f_WT=2&f_TPR=r604800', 1, 'html', 240, CAST(strftime('%s', 'now', '-2 hours') AS INTEGER) * 1000);
 
 INSERT OR IGNORE INTO jobs (
   source, external_id, title, company, salary_min, salary_max, currency,

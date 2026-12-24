@@ -8,19 +8,23 @@ const outputJson = args.has('--json');
 const pagesArg = process.argv.find((arg) => arg.startsWith('--pages='));
 const pagesPerSource = pagesArg ? Number(pagesArg.split('=')[1]) || 1 : 1;
 
+const sourceArg = process.argv.find((arg) => arg.startsWith('--source='));
+const sourceSlug = sourceArg ? sourceArg.split('=')[1]?.trim() || undefined : undefined;
+
 const { d1, sqlite, close } = openLocalD1();
 
 try {
   if (clearExisting) {
     sqlite.exec('DELETE FROM jobs;');
     sqlite.exec('DELETE FROM scrape_runs;');
-    // LinkedIn потребує Browser Rendering, тому при --clear лишаємо активними Djinni та DOU.
-    sqlite.exec("UPDATE sources SET is_active = 0 WHERE slug = 'linkedin';");
     sqlite.exec("DELETE FROM sources WHERE slug = 'workua';");
-    sqlite.exec("UPDATE sources SET is_active = 1 WHERE slug IN ('djinni', 'dou');");
+    sqlite.exec("UPDATE sources SET parser_type = 'html', is_active = 1 WHERE slug IN ('djinni', 'dou', 'happymonday', 'linkedin');");
   }
 
-  const summary = await runDirectScrape(d1, { pagesPerSource });
+  const summary = await runDirectScrape(d1, {
+    pagesPerSource,
+    ...(sourceSlug ? { sourceSlug } : {})
+  });
 
   if (outputJson) {
     console.log(JSON.stringify(summary));
