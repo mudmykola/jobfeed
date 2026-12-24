@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ScrapeRunRow } from '@jobfeed/db';
   import {
+    getSourceConfig,
     SOURCE_CONFIGS,
     SOURCE_SLUGS,
     type ScrapeRunStatus,
@@ -102,9 +103,9 @@
                 <span class="inline-flex items-center gap-1.5 font-medium text-primary">
                   <span
                     class="h-2 w-2 rounded-full"
-                    style="background-color: {SOURCE_CONFIGS[run.source].colorVar}"
+                    style="background-color: {getSourceConfig(run.source).colorVar}"
                   ></span>
-                  {SOURCE_CONFIGS[run.source].name}
+                  {getSourceConfig(run.source).name}
                 </span>
               </td>
               <td class="whitespace-nowrap px-3.5 py-2">

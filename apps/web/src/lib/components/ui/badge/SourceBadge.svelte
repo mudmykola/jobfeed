@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SOURCE_CONFIGS, type SourceSlug } from '@jobfeed/shared';
+  import { getSourceConfig, type SourceSlug } from '@jobfeed/shared';
 
   interface Props {
     source: SourceSlug;
@@ -8,7 +8,7 @@
 
   let { source, compact = false }: Props = $props();
 
-  const config = $derived(SOURCE_CONFIGS[source]);
+  const config = $derived(getSourceConfig(source));
 </script>
 
 <span

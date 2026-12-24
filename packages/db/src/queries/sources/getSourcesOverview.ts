@@ -1,5 +1,5 @@
 import { SOURCE_SLUGS, type ScrapeRunStatus, type SourceSlug } from '@jobfeed/shared';
-import { asc, count, desc, gte, ne } from 'drizzle-orm';
+import { asc, count, desc, gte, inArray, ne } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { jobs } from '../../schema/jobs.ts';
 import { scrapeRuns, type ScrapeRunRow } from '../../schema/scrapeRuns.ts';
@@ -37,7 +37,11 @@ export async function getSourcesOverview(db: JobFeedDb): Promise<SourcesOverview
   const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
   const [sourceRows, jobCountRows, recentRuns, runs24h] = await Promise.all([
-    db.select().from(sources).where(ne(sources.slug, 'manual')).orderBy(asc(sources.id)),
+    db
+      .select()
+      .from(sources)
+      .where(inArray(sources.slug, [...SOURCE_SLUGS]))
+      .orderBy(asc(sources.id)),
     db
       .select({ source: jobs.source, total: count() })
       .from(jobs)

@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { SourceLatestRunInfo } from '@jobfeed/db';
   import {
+    getSourceConfig,
     parseSourceUrlLabel,
-    SOURCE_CONFIGS,
     type SourceRecord,
     type SourceSlug
   } from '@jobfeed/shared';
@@ -48,7 +48,8 @@
   let toggling = $state(false);
   let copiedUrl = $state<string | null>(null);
 
-  const colorVar = $derived(SOURCE_CONFIGS[source.slug].colorVar);
+  const sourceConfig = $derived(getSourceConfig(source.slug));
+  const colorVar = $derived(sourceConfig.colorVar);
 
   const urlItems = $derived(
     source.baseUrl
@@ -168,7 +169,7 @@
     <div class="source-card__meta flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="source-card__title text-sm font-semibold text-primary">{source.name}</h3>
-        <p class="text-[11px] text-text-muted">{SOURCE_CONFIGS[source.slug].description}</p>
+        <p class="text-[11px] text-text-muted">{sourceConfig.description}</p>
       </div>
 
       <span
