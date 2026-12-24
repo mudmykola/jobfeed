@@ -1,0 +1,268 @@
+<script lang="ts">
+  import {
+    getSourceConfig,
+    hasAnyActiveFilter,
+    isPresetActive,
+    JOB_STATUS_LABELS,
+    STACK_PRESETS,
+    type PresetFilterSnapshot,
+    type SourceSlug,
+    type StackPreset
+  } from '@jobfeed/shared';
+  import { Globe2, Loader2, RotateCcw, Search, Sparkles, X } from 'lucide-svelte';
+  import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
+
+  export type FilterChipRemoveAction =
+    | { kind: 'q' }
+    | { kind: 'source'; value: SourceSlug }
+    | { kind: 'tag'; value: string }
+    | { kind: 'experienceMax' }
+    | { kind: 'workFormat' }
+    | { kind: 'salaryMin' }
+    | { kind: 'status' }
+    | { kind: 'minScore' }
+    | { kind: 'since' };
+
+  interface Props {
+    filterState: PresetFilterSnapshot;
+    hasProfile: boolean;
+    pendingPresetId?: string | null;
+    isLast24hActive?: boolean;
+    onPresetSelect: (preset: StackPreset) => void;
+    onRemoveChip: (action: FilterChipRemoveAction) => void;
+    onResetAll: () => void;
+  }
+
+  let {
+    filterState,
+    hasProfile,
+    pendingPresetId = null,
+    isLast24hActive = false,
+    onPresetSelect,
+    onRemoveChip,
+    onResetAll
+  }: Props = $props();
+
+  const FORMAT_LABELS: Record<string, string> = {
+    remote: 'Remote',
+    hybrid: 'Гібрид',
+    office: 'Офіс'
+  };
+
+  const primaryPresets = $derived(
+    STACK_PRESETS.filter((p) => p.kind === 'reset' || p.kind === 'stack')
+  );
+
+  const modifierPresets = $derived(
+    STACK_PRESETS.filter(
+      (p) => p.kind === 'modifier' && (!p.requiresProfile || hasProfile)
+    )
+  );
+
+  const anyActive = $derived(hasAnyActiveFilter(filterState));
+
+  // Show active chips bar whenever any non-trivial filter (especially sidebar filters) is active
+  const activeChips = $derived.by(() => {
+    const chips: Array<{
+      key: string;
+      label: string;
+      source?: SourceSlug;
+      tone?: 'default' | 'emerald' | 'sky' | 'accent';
+      action: FilterChipRemoveAction;
+    }> = [];
+
+    if (filterState.q.trim()) {
+      chips.push({
+        key: 'q',
+        label: `«${filterState.q.trim()}»`,
+        tone: 'accent',
+        action: { kind: 'q' }
+      });
+    }
+
+    for (const slug of filterState.sources) {
+      chips.push({
+        key: `src-${slug}`,
+        label: getSourceConfig(slug).name,
+        source: slug,
+        action: { kind: 'source', value: slug }
+      });
+    }
+
+    for (const tag of filterState.tags) {
+      chips.push({
+        key: `tag-${tag.toLowerCase()}`,
+        label: `#${tag}`,
+        tone: 'accent',
+        action: { kind: 'tag', value: tag }
+      });
+    }
+
+    if (filterState.workFormat !== 'all') {
+      chips.push({
+        key: `fmt-${filterState.workFormat}`,
+        label: FORMAT_LABELS[filterState.workFormat] ?? filterState.workFormat,
+        tone: 'emerald',
+        action: { kind: 'workFormat' }
+      });
+    }
+
+    if (filterState.salaryMin > 0) {
+      chips.push({
+        key: 'salary',
+        label: `від $${filterState.salaryMin.toLocaleString('uk-UA')}`,
+        tone: 'emerald',
+        action: { kind: 'salaryMin' }
+      });
+    }
+
+    if (filterState.experienceMax !== null) {
+      chips.push({
+        key: 'exp',
+        label: `до ${filterState.experienceMax} р.`,
+        action: { kind: 'experienceMax' }
+      });
+    }
+
+    if (filterState.status !== 'all') {
+      chips.push({
+        key: `status-${filterState.status}`,
+        label: JOB_STATUS_LABELS[filterState.status],
+        action: { kind: 'status' }
+      });
+    }
+
+    if (filterState.minScore !== null && filterState.minScore > 0) {
+      chips.push({
+        key: 'score',
+        label: `матч ≥${filterState.minScore}%`,
+        tone: 'sky',
+        action: { kind: 'minScore' }
+      });
+    }
+
+    if (filterState.since !== null && filterState.since > 0) {
+      chips.push({
+        key: 'since',
+        label: isLast24hActive ? 'За 24 год' : 'Тільки нові',
+        tone: 'emerald',
+        action: { kind: 'since' }
+      });
+    }
+
+    return chips;
+  });
+
+  function getChipToneClass(tone?: 'default' | 'emerald' | 'sky' | 'accent'): string {
+    if (tone === 'emerald') {
+      return 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:border-emerald-500/60';
+    }
+    if (tone === 'sky') {
+      return 'border-sky-500/35 bg-sky-500/10 text-sky-300 hover:border-sky-500/60';
+    }
+    if (tone === 'accent') {
+      return 'border-accent/40 bg-accent-soft text-accent hover:border-accent/70';
+    }
+    return 'border-border-subtle bg-surface text-secondary hover:border-border-strong hover:text-primary';
+  }
+</script>
+
+<div class="jobs-presets space-y-2">
+  <!-- Row 1: Two-zone Preset Bar (Reset + Stack Presets | Independent Modifiers) -->
+  <div
+    class="jobs-list__presets flex flex-wrap items-center gap-1.5"
+    role="group"
+    aria-label="Швидкі пресети та модифікатори"
+  >
+    {#each primaryPresets as preset (preset.id)}
+      <button
+        type="button"
+        aria-pressed={isPresetActive(preset, filterState)}
+        onclick={() => onPresetSelect(preset)}
+        class="jobs-list__preset jobs-list__preset--{preset.kind} inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 {isPresetActive(
+          preset,
+          filterState
+        )
+          ? 'jobs-list__preset--active border-accent bg-accent-soft text-accent shadow-[0_0_14px_-8px_rgba(59,130,246,0.9)]'
+          : 'border-border-subtle bg-surface text-secondary hover:border-border-strong hover:text-primary'}"
+      >
+        {#if pendingPresetId === preset.id}
+          <Loader2 class="h-3 w-3 animate-spin" aria-hidden="true" />
+        {/if}
+        <span>{preset.label}</span>
+      </button>
+    {/each}
+
+    <span
+      class="jobs-list__presets-divider mx-0.5 hidden h-4 w-px bg-border-subtle sm:inline-block"
+      aria-hidden="true"
+    ></span>
+
+    {#each modifierPresets as preset (preset.id)}
+      <button
+        type="button"
+        aria-pressed={isPresetActive(preset, filterState)}
+        onclick={() => onPresetSelect(preset)}
+        class="jobs-list__preset jobs-list__preset--modifier inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 {isPresetActive(
+          preset,
+          filterState
+        )
+          ? 'jobs-list__preset--active border-emerald-500/50 bg-emerald-500/15 text-emerald-300 shadow-[0_0_14px_-8px_rgba(16,185,129,0.85)]'
+          : 'border-border-subtle bg-surface text-secondary hover:border-border-strong hover:text-primary'}"
+      >
+        {#if pendingPresetId === preset.id}
+          <Loader2 class="h-3 w-3 animate-spin" aria-hidden="true" />
+        {:else if preset.workFormat === 'remote'}
+          <Globe2 class="h-3 w-3 opacity-80" aria-hidden="true" />
+        {:else}
+          <Sparkles class="h-3 w-3 opacity-80" aria-hidden="true" />
+        {/if}
+        <span>{preset.label}</span>
+      </button>
+    {/each}
+  </div>
+
+  <!-- Row 2 (Варіант B): Active Filter Chips with 1-click removal -->
+  {#if anyActive && activeChips.length > 0}
+    <div
+      class="jobs-list__active-chips flex flex-wrap items-center gap-1.5"
+      aria-label="Активні фільтри"
+    >
+      <span class="text-[11px] font-medium text-text-muted">Активні:</span>
+
+      {#each activeChips as chip (chip.key)}
+        <button
+          type="button"
+          onclick={() => onRemoveChip(chip.action)}
+          title={`Прибрати фільтр: ${chip.label}`}
+          class="jobs-list__active-chip inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 {getChipToneClass(
+            chip.tone
+          )}"
+        >
+          {#if chip.source}
+            <SourceLogo source={chip.source} size="xs" />
+          {:else if chip.action.kind === 'q'}
+            <Search class="h-2.5 w-2.5 opacity-80" aria-hidden="true" />
+          {/if}
+          <span>{chip.label}</span>
+          <X class="h-3 w-3 opacity-75" aria-hidden="true" />
+        </button>
+      {/each}
+
+      {#if filterState.tags.length > 1 && filterState.tagMode === 'all'}
+        <span class="rounded border border-border-subtle bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
+          режим: І
+        </span>
+      {/if}
+
+      <button
+        type="button"
+        onclick={onResetAll}
+        class="jobs-list__clear-all inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+      >
+        <RotateCcw class="h-3 w-3" aria-hidden="true" />
+        <span>Скинути все</span>
+      </button>
+    </div>
+  {/if}
+</div>

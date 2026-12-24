@@ -1,16 +1,17 @@
 <script lang="ts">
-  import {
-    STACK_PRESETS,
-    type JobRecord,
-    type JobSort,
-    type JobStatus,
-    type StackPreset
+  import type {
+    JobRecord,
+    JobSort,
+    JobStatus,
+    PresetFilterSnapshot,
+    StackPreset
   } from '@jobfeed/shared';
   import { CheckCheck, ChevronLeft, ChevronRight, Keyboard, Sparkles } from 'lucide-svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
   import JobCard from '../card/JobCard.svelte';
   import JobsEmptyState from './JobsEmptyState.svelte';
   import JobsPagination from './JobsPagination.svelte';
+  import JobsPresetsBar, { type FilterChipRemoveAction } from './JobsPresetsBar.svelte';
 
   const PROCESSED_STATUS_SET = new Set<JobStatus>(['applied', 'interview', 'offer', 'rejected']);
   const STALE_CUTOFF_MS = 7 * 24 * 60 * 60 * 1000;
@@ -24,9 +25,9 @@
     sort: JobSort;
     statusFilter: JobStatus | 'all';
     hasProfile: boolean;
-    activeTags: string[];
-    activeFormat: string;
-    activeMinScore: number | null;
+    filterState: PresetFilterSnapshot;
+    pendingPresetId?: string | null;
+    isLast24hActive?: boolean;
     focusedIndex: number;
     selectedJobId?: number | null;
     busyJobId: number | null;
@@ -39,6 +40,7 @@
     onTagClick: (tag: string) => void;
     onSortChange: (nextSort: JobSort) => void;
     onPresetSelect: (preset: StackPreset) => void;
+    onRemoveFilterChip: (action: FilterChipRemoveAction) => void;
     onToggleOnlyNew?: () => void;
     onMarkAllSeen?: () => void;
     onPageChange: (nextPage: number) => void;
@@ -56,9 +58,9 @@
     sort,
     statusFilter,
     hasProfile,
-    activeTags,
-    activeFormat,
-    activeMinScore,
+    filterState,
+    pendingPresetId = null,
+    isLast24hActive = false,
     focusedIndex,
     selectedJobId = null,
     busyJobId,
@@ -71,6 +73,7 @@
     onTagClick,
     onSortChange,
     onPresetSelect,
+    onRemoveFilterChip,
     onToggleOnlyNew,
     onMarkAllSeen,
     onPageChange,
@@ -78,10 +81,6 @@
     onResetFilters,
     onOpenShortcuts
   }: Props = $props();
-
-  const visiblePresets = $derived(
-    STACK_PRESETS.filter((preset) => !preset.requiresProfile || hasProfile)
-  );
 
   const firstProcessedIndex = $derived.by(() => {
     if (statusFilter !== 'all') return -1;
@@ -99,17 +98,6 @@
       new Date(job.publishedAt).getTime()
     );
     return Date.now() - newestTs > STALE_CUTOFF_MS;
-  }
-
-  function isPresetActive(preset: StackPreset): boolean {
-    if (onlyNewActive) return false;
-    const presetTags = preset.tags ?? [];
-    const sameTags =
-      presetTags.length === activeTags.length &&
-      presetTags.every((t) => activeTags.includes(t));
-    const sameFormat = (preset.workFormat ?? 'all') === activeFormat;
-    const sameScore = (preset.minScore ?? null) === activeMinScore;
-    return sameTags && sameFormat && sameScore;
   }
 </script>
 
@@ -182,17 +170,15 @@
     </div>
   </div>
 
-  <div class="jobs-list__presets flex flex-wrap items-center gap-1.5" role="group" aria-label="Швидкі пресети">
-    {#each visiblePresets as preset}
-      <button
-        type="button"
-        onclick={() => onPresetSelect(preset)}
-        class="jobs-list__preset {isPresetActive(preset) ? 'jobs-list__preset--active border-accent bg-accent-soft text-accent' : 'border-border-subtle bg-surface text-secondary hover:border-border-strong hover:text-primary'} rounded-control border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-      >
-        {preset.label}
-      </button>
-    {/each}
-  </div>
+  <JobsPresetsBar
+    {filterState}
+    {hasProfile}
+    {pendingPresetId}
+    {isLast24hActive}
+    {onPresetSelect}
+    onRemoveChip={onRemoveFilterChip}
+    onResetAll={onResetFilters}
+  />
 
   {#if unseenNewCount > 0 || onlyNewActive}
     <div

@@ -1,11 +1,21 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { goto, invalidateAll } from '$app/navigation';
-  import type { JobRecord, JobSort, JobStatus, SourceSlug, StackPreset } from '@jobfeed/shared';
+  import {
+    applyPresetToFilters,
+    type JobRecord,
+    type JobSort,
+    type JobStatus,
+    type PresetFilterSnapshot,
+    type SourceSlug,
+    type StackPreset
+  } from '@jobfeed/shared';
   import { ArrowUp } from 'lucide-svelte';
   import FiltersSidebar from '$lib/components/filters/FiltersSidebar.svelte';
   import JobDetailsDrawer from '$lib/components/jobs/details/JobDetailsDrawer.svelte';
   import JobDetailsPanel from '$lib/components/jobs/details/JobDetailsPanel.svelte';
   import JobsList from '$lib/components/jobs/list/JobsList.svelte';
+  import type { FilterChipRemoveAction } from '$lib/components/jobs/list/JobsPresetsBar.svelte';
   import ShortcutsHelpModal from '$lib/components/jobs/list/ShortcutsHelpModal.svelte';
   import StatsGrid from '$lib/components/stats/StatsGrid.svelte';
   import { createJobsFilterState } from '$lib/stores/jobsFilter.svelte';
@@ -21,8 +31,32 @@
   const hasProfile = $derived(data.profile !== null);
   const defaultSort: JobSort = 'newest';
 
-  const filterStore = createJobsFilterState();
+  function toStorePayload(filters: PageData['filters']) {
+    return {
+      q: filters.q ?? '',
+      sources: filters.sources ?? [],
+      tags: filters.tags ?? [],
+      tagMode: filters.tagMode ?? 'any',
+      experienceMax: filters.experienceMax ?? null,
+      workFormat: filters.workFormat ?? 'all',
+      salaryMin: filters.salaryMin ?? 0,
+      status: filters.status ?? 'all',
+      sort: filters.sort ?? defaultSort,
+      minScore: filters.minScore ?? null,
+      since: filters.since ?? null,
+      page: filters.page ?? 1,
+      pageSize: filters.pageSize ?? 12
+    };
+  }
+
+  const initialPayload = untrack(() => toStorePayload(data.filters));
+  const filterStore = createJobsFilterState(initialPayload);
   const visitWatermark = createVisitWatermark();
+
+  let navSeq = 0;
+  let lastSyncedFilterKey = JSON.stringify(initialPayload);
+  let inFlightNavCount = $state(0);
+  let pendingPresetId = $state<string | null>(null);
 
   let drawerJob = $state<JobRecord | null>(null);
   let previewJobId = $state<number | null>(null);
@@ -42,6 +76,18 @@
   );
   const totalActiveFilters = $derived(filterStore.activeFilterCount + (onlyNewActive ? 1 : 0));
   const unseenNewCount = $derived(visitWatermark.countUnseen(data.jobs.freshStamps));
+  const filterSnapshot = $derived<PresetFilterSnapshot>({
+    q: filterStore.state.q,
+    sources: filterStore.state.sources,
+    tags: filterStore.state.tags,
+    tagMode: filterStore.state.tagMode,
+    experienceMax: filterStore.state.experienceMax,
+    workFormat: filterStore.state.workFormat,
+    salaryMin: filterStore.state.salaryMin,
+    status: filterStore.state.status,
+    minScore: filterStore.state.minScore,
+    since: filterStore.state.since
+  });
 
   const previewJob = $derived.by(() => {
     if (data.jobs.items.length === 0) return null;
@@ -74,30 +120,25 @@
   });
 
   $effect(() => {
-    filterStore.syncFrom({
-      q: data.filters.q ?? '',
-      sources: data.filters.sources ?? [],
-      tags: data.filters.tags ?? [],
-      tagMode: data.filters.tagMode ?? 'any',
-      experienceMax: data.filters.experienceMax ?? null,
-      workFormat: data.filters.workFormat ?? 'all',
-      salaryMin: data.filters.salaryMin ?? 0,
-      status: data.filters.status ?? 'all',
-      sort: data.filters.sort ?? defaultSort,
-      minScore: data.filters.minScore ?? null,
-      since: data.filters.since ?? null,
-      page: data.filters.page ?? 1,
-      pageSize: data.filters.pageSize ?? 12
+    const payload = toStorePayload(data.filters);
+    const filterKey = JSON.stringify(payload);
+    const items = data.jobs.items;
+
+    if (inFlightNavCount === 0 && filterKey !== lastSyncedFilterKey) {
+      lastSyncedFilterKey = filterKey;
+      filterStore.syncFrom(payload);
+    }
+
+    untrack(() => {
+      if (focusedIndex >= items.length) {
+        focusedIndex = items.length > 0 ? 0 : -1;
+      }
+
+      if (drawerJob) {
+        const updated = items.find((item) => item.id === drawerJob?.id);
+        drawerJob = updated ?? null;
+      }
     });
-
-    if (focusedIndex >= data.jobs.items.length) {
-      focusedIndex = data.jobs.items.length > 0 ? 0 : -1;
-    }
-
-    if (drawerJob) {
-      const updated = data.jobs.items.find((item) => item.id === drawerJob?.id);
-      if (updated) drawerJob = updated;
-    }
   });
 
   function scrollToFeedTop() {
@@ -109,20 +150,41 @@
     }
   }
 
-  async function navigateWithFilters(resetPage = true, scrollFeed = false) {
-    if (resetPage) filterStore.state.page = 1;
+  async function navigateWithFilters(
+    resetPage = true,
+    scrollFeed = false,
+    presetId: string | null = null
+  ) {
+    if (resetPage) {
+      filterStore.state.page = 1;
+      focusedIndex = -1;
+      previewJobId = null;
+      drawerJob = null;
+    }
+
+    const mySeq = ++navSeq;
+    pendingPresetId = presetId;
+    inFlightNavCount += 1;
+
     const query = filterStore.toSearchParams(defaultSort).toString();
-    await goto(query ? `/?${query}` : '/', { keepFocus: true, noScroll: true });
-    if (scrollFeed) {
-      scrollToFeedTop();
+    try {
+      await goto(query ? `/?${query}` : '/', { keepFocus: true, noScroll: true });
+      if (mySeq === navSeq && scrollFeed) {
+        scrollToFeedTop();
+      }
+    } finally {
+      inFlightNavCount = Math.max(0, inFlightNavCount - 1);
+      if (mySeq === navSeq) {
+        pendingPresetId = null;
+      }
     }
   }
 
   function handleReset() {
     filterStore.reset();
     filterStore.state.sort = defaultSort;
-    previewJobId = null;
-    goto('/', { noScroll: true });
+    last24hSinceMs = null;
+    navigateWithFilters(true, false, 'all');
   }
 
   function handleToggleOnlyNew() {
@@ -193,16 +255,67 @@
   }
 
   function handlePresetSelect(preset: StackPreset) {
-    filterStore.state.since = null;
-    filterStore.state.tags = [...(preset.tags ?? [])];
-    filterStore.state.workFormat = preset.workFormat ?? 'all';
-    filterStore.state.minScore = preset.minScore ?? null;
-    previewJobId = null;
+    const next = applyPresetToFilters(preset, filterSnapshot);
+    filterStore.state.q = next.q;
+    filterStore.state.sources = next.sources;
+    filterStore.state.tags = next.tags;
+    filterStore.state.tagMode = next.tagMode;
+    filterStore.state.experienceMax = next.experienceMax;
+    filterStore.state.workFormat = next.workFormat;
+    filterStore.state.salaryMin = next.salaryMin;
+    filterStore.state.status = next.status;
+    filterStore.state.minScore = next.minScore;
+    filterStore.state.since = next.since;
+    if (next.since === null) {
+      last24hSinceMs = null;
+    }
+    if (preset.kind === 'reset') {
+      filterStore.state.sort = defaultSort;
+    }
+    navigateWithFilters(true, false, preset.id);
+  }
+
+  function handleRemoveFilterChip(action: FilterChipRemoveAction) {
+    switch (action.kind) {
+      case 'q':
+        filterStore.state.q = '';
+        break;
+      case 'source':
+        filterStore.state.sources = filterStore.state.sources.filter((s) => s !== action.value);
+        break;
+      case 'tag':
+        filterStore.state.tags = filterStore.state.tags.filter(
+          (t) => t.toLowerCase() !== action.value.toLowerCase()
+        );
+        if (filterStore.state.tags.length <= 1) {
+          filterStore.state.tagMode = 'any';
+        }
+        break;
+      case 'experienceMax':
+        filterStore.state.experienceMax = null;
+        break;
+      case 'workFormat':
+        filterStore.state.workFormat = 'all';
+        break;
+      case 'salaryMin':
+        filterStore.state.salaryMin = 0;
+        break;
+      case 'status':
+        filterStore.state.status = 'all';
+        break;
+      case 'minScore':
+        filterStore.state.minScore = null;
+        break;
+      case 'since':
+        filterStore.state.since = null;
+        last24hSinceMs = null;
+        break;
+    }
     navigateWithFilters(true, false);
   }
 
   function handleTagClick(tag: string) {
-    if (!filterStore.state.tags.includes(tag)) {
+    if (!filterStore.state.tags.some((t) => t.toLowerCase() === tag.toLowerCase())) {
       filterStore.state.tags = [...filterStore.state.tags, tag];
       navigateWithFilters(true, false);
     }
@@ -409,9 +522,9 @@
       sort={filterStore.state.sort}
       statusFilter={filterStore.state.status}
       {hasProfile}
-      activeTags={filterStore.state.tags}
-      activeFormat={filterStore.state.workFormat}
-      activeMinScore={filterStore.state.minScore}
+      filterState={filterSnapshot}
+      {pendingPresetId}
+      {isLast24hActive}
       {focusedIndex}
       selectedJobId={previewJob?.id ?? null}
       {busyJobId}
@@ -424,6 +537,7 @@
       onTagClick={handleTagClick}
       onSortChange={handleSortChange}
       onPresetSelect={handlePresetSelect}
+      onRemoveFilterChip={handleRemoveFilterChip}
       onToggleOnlyNew={handleToggleOnlyNew}
       onMarkAllSeen={handleMarkAllSeen}
       onPageChange={handlePageChange}
