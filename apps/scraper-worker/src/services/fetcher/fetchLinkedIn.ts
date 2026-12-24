@@ -1,12 +1,10 @@
-import type { BrowserWorker } from '@cloudflare/puppeteer';
 import {
   normalizeLinkedInSearchUrl,
   toPublicLinkedInSearchUrl
 } from '../../parsers/linkedin/LinkedInParser.ts';
-import { fetchBrowser } from './fetchBrowser.ts';
 import { fetchHtml, HttpFetchError } from './fetchHtml.ts';
 
-export type LinkedInFetchStrategy = 'guest' | 'ssr' | 'browser';
+export type LinkedInFetchStrategy = 'guest' | 'ssr' | 'guest-retry';
 
 export interface LinkedInFetchResult {
   html: string;
@@ -15,15 +13,16 @@ export interface LinkedInFetchResult {
 }
 
 export interface FetchLinkedInOptions {
-  browser?: BrowserWorker;
   fetchHtmlFn?: typeof fetchHtml;
-  fetchBrowserFn?: typeof fetchBrowser;
   sleepFn?: (ms: number) => Promise<void>;
 }
 
 const DEFAULT_COOLDOWN_MS = 2 * 60 * 60 * 1000; // 2 години
 const MIN_COOLDOWN_MS = 30 * 60 * 1000; // 30 хв
 const MAX_COOLDOWN_MS = 6 * 60 * 60 * 1000; // 6 годин
+
+const ALT_USER_AGENT =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:136.0) Gecko/20100101 Firefox/136.0';
 
 function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -41,18 +40,18 @@ export function computeCooldownDurationMs(
 }
 
 /**
- * 3-рівнева стратегія завантаження публічної видачі LinkedIn без обходу антибот-захисту:
- * 1. Публічний guest API (`/jobs-guest/jobs/api/seeMoreJobPostings/search`) — найлегший (~40 КБ).
- * 2. При HTTP 429 — публічна SSR-сторінка (`/jobs/search/`), що містить ті самі `.base-search-card`.
- * 3. При HTTP 429 на обох — Cloudflare Browser Rendering (`env.BROWSER`), якщо підключено.
- * Якщо всі рівні повертають 429 (або будь-яку іншу помилку) — прокидає HttpFetchError для cooldown.
+ * 3-крокова pure-HTTP стратегія завантаження публічної видачі LinkedIn (< 5с у найгіршому випадку,
+ * без важкого Browser Rendering, який на Free-плані зависає на 180с або бʼється в session rate-limit):
+ * 1. Публічний guest API (`/jobs-guest/jobs/api/seeMoreJobPostings/search`) — ~40 КБ.
+ * 2. При HTTP 429 (через 1.2с) — публічна SSR-сторінка (`/jobs/search/`), що має ті самі `.base-search-card`.
+ * 3. При HTTP 429 на обох (через 2.2с) — одна повторна спроба guest API (часто проходить на свіжому egress-зʼєднанні).
+ * Якщо всі 3 спроби повертають 429 — прокидає HttpFetchError(429) для чистого cooldown у D1.
  */
 export async function fetchLinkedInHtml(
   rawUrl: string,
   options: FetchLinkedInOptions = {}
 ): Promise<LinkedInFetchResult> {
   const htmlFetcher = options.fetchHtmlFn ?? fetchHtml;
-  const browserFetcher = options.fetchBrowserFn ?? fetchBrowser;
   const sleep = options.sleepFn ?? defaultSleep;
 
   const guestUrl = normalizeLinkedInSearchUrl(rawUrl);
@@ -60,9 +59,10 @@ export async function fetchLinkedInHtml(
 
   let lastError: unknown;
 
-  // Tier 1: Guest API
+  // Step 1: Guest API
   try {
     const html = await htmlFetcher(guestUrl, {
+      timeoutMs: 12_000,
       headers: {
         Referer: publicUrl,
         'X-Requested-With': 'XMLHttpRequest'
@@ -76,11 +76,12 @@ export async function fetchLinkedInHtml(
     }
   }
 
-  // Tier 2: Public SSR search page (/jobs/search/)
+  // Step 2: Public SSR search page (/jobs/search/)
   if (publicUrl !== guestUrl) {
-    await sleep(450);
+    await sleep(1_200);
     try {
       const html = await htmlFetcher(publicUrl, {
+        timeoutMs: 12_000,
         headers: {
           'Sec-Fetch-Dest': 'document',
           'Sec-Fetch-Mode': 'navigate',
@@ -98,14 +99,20 @@ export async function fetchLinkedInHtml(
     }
   }
 
-  // Tier 3: Cloudflare Browser Rendering (env.BROWSER)
-  if (options.browser) {
-    await sleep(450);
-    const html = await browserFetcher(options.browser, publicUrl, {
-      waitUntil: 'domcontentloaded',
-      timeoutMs: 25_000
+  // Step 3: One polite retry on guest API after short backoff
+  await sleep(2_200);
+  try {
+    const html = await htmlFetcher(guestUrl, {
+      timeoutMs: 12_000,
+      userAgent: ALT_USER_AGENT,
+      headers: {
+        Referer: publicUrl,
+        'Cache-Control': 'no-cache'
+      }
     });
-    return { html, resolvedUrl: publicUrl, strategy: 'browser' };
+    return { html, resolvedUrl: guestUrl, strategy: 'guest-retry' };
+  } catch (error) {
+    lastError = error;
   }
 
   throw lastError;
