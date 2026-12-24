@@ -1,5 +1,6 @@
 <script lang="ts">
   import { SOURCE_CONFIGS, SOURCE_SLUGS, type SourceSlug } from '@jobfeed/shared';
+  import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
 
   interface Props {
     selected: SourceSlug[];
@@ -72,10 +73,7 @@
             onchange={() => toggle(slug)}
             class="filter-source__input sr-only"
           />
-          <span
-            class="filter-source__dot h-2 w-2 shrink-0 rounded-full transition-shadow duration-200"
-            aria-hidden="true"
-          ></span>
+          <SourceLogo source={slug} size="sm" />
           <span
             class="filter-source__name truncate transition-colors {isSelected(slug) ? 'font-medium text-primary' : 'text-secondary group-hover:text-primary'}"
           >

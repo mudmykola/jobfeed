@@ -21,9 +21,9 @@
   } from 'lucide-svelte';
   import { formatRelativeDate, formatShortTime } from '$lib/utils/format/formatDate';
   import Badge from '$lib/components/ui/badge/Badge.svelte';
-  import SourceBadge from '$lib/components/ui/badge/SourceBadge.svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
   import Card from '$lib/components/ui/card/Card.svelte';
+  import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
   import SourceUptimeBar from './SourceUptimeBar.svelte';
 
   interface Props {
@@ -152,23 +152,27 @@
     : 'source-card--inactive opacity-80'} flex flex-col justify-between gap-3"
 >
   <div class="source-card__top space-y-2.5" style="--src-color: {colorVar}">
-    <!-- Header row: Source badge + job count + Branded Toggle Switch -->
-    <div class="source-card__header flex items-center justify-between gap-3">
-      <div class="source-card__badges flex flex-wrap items-center gap-1.5">
-        <SourceBadge source={source.slug} />
-
-        <a
-          href={`/?sources=${source.slug}`}
-          title={`Відкрити вакансії ${source.name} у стрічці`}
-          class="source-card__job-count inline-flex items-center gap-1 rounded-md border border-border-subtle bg-canvas px-1.5 py-0.5 font-mono tabular-nums text-[11px] text-secondary transition-colors hover:border-accent/50 hover:text-primary"
-        >
-          <span>{jobCount} вак.</span>
-          <ExternalLink class="h-2.5 w-2.5 opacity-70" aria-hidden="true" />
-        </a>
-
-        {#if source.parserType === 'browser'}
-          <Badge tone="warning" mono class="source-card__parser-badge">browser</Badge>
-        {/if}
+    <!-- Header row: Glassy 36px Brand Avatar + Title + Branded Toggle Switch -->
+    <div class="source-card__header flex items-start justify-between gap-3">
+      <div class="source-card__identity flex min-w-0 items-center gap-2.5">
+        <SourceLogo source={source.slug} size="lg" />
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <h3 class="source-card__title truncate text-sm font-semibold text-primary">{source.name}</h3>
+            <a
+              href={`/?sources=${source.slug}`}
+              title={`Відкрити вакансії ${source.name} у стрічці`}
+              class="source-card__job-count inline-flex items-center gap-1 rounded-md border border-border-subtle bg-canvas px-1.5 py-0.5 font-mono tabular-nums text-[10px] text-secondary transition-colors hover:border-accent/50 hover:text-primary"
+            >
+              <span>{jobCount} вак.</span>
+              <ExternalLink class="h-2.5 w-2.5 opacity-70" aria-hidden="true" />
+            </a>
+            {#if source.parserType === 'browser'}
+              <Badge tone="warning" mono class="source-card__parser-badge">browser</Badge>
+            {/if}
+          </div>
+          <p class="mt-0.5 truncate text-[11px] text-text-muted">{sourceConfig.description}</p>
+        </div>
       </div>
 
       <button
@@ -195,14 +199,17 @@
       </button>
     </div>
 
-    <!-- Title + Latest Run Health Badge -->
+    <!-- Latest Run Health + Cooldown Row -->
     <div class="source-card__meta flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h3 class="source-card__title text-sm font-semibold text-primary">{source.name}</h3>
-        <p class="text-[11px] text-text-muted">{sourceConfig.description}</p>
-      </div>
-
       <div class="flex flex-wrap items-center gap-1.5">
+        <span
+          class="source-card__run-badge inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono tabular-nums text-[11px] {runBadge.cls}"
+          title={latestRun?.errorMessage ?? undefined}
+        >
+          <span class="h-1.5 w-1.5 rounded-full {runBadge.dot}"></span>
+          {runBadge.label}
+        </span>
+
         {#if activeCooldownLabel}
           <span
             class="source-card__cooldown inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/12 px-2 py-0.5 font-mono tabular-nums text-[10px] text-amber-300"
@@ -212,14 +219,6 @@
             <span>429 до {activeCooldownLabel}</span>
           </span>
         {/if}
-
-        <span
-          class="source-card__run-badge inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono tabular-nums text-[11px] {runBadge.cls}"
-          title={latestRun?.errorMessage ?? undefined}
-        >
-          <span class="h-1.5 w-1.5 rounded-full {runBadge.dot}"></span>
-          {runBadge.label}
-        </span>
       </div>
     </div>
 

@@ -12,6 +12,7 @@
     Globe2,
     GraduationCap
   } from 'lucide-svelte';
+  import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
 
   interface Props {
     insights: MarketInsights;
@@ -248,11 +249,7 @@
                 <span>{comp.company}</span>
                 <span class="inline-flex items-center gap-1">
                   {#each comp.sources as slug (slug)}
-                    <span
-                      class="h-1.5 w-1.5 rounded-full"
-                      style="background-color: {SOURCE_CONFIGS[slug].colorVar}"
-                      title={SOURCE_CONFIGS[slug].name}
-                    ></span>
+                    <SourceLogo source={slug} size="xs" title={SOURCE_CONFIGS[slug].name} />
                   {/each}
                 </span>
               </span>

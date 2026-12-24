@@ -11,6 +11,7 @@
     Filter,
     Radar
   } from 'lucide-svelte';
+  import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
 
   interface Props {
     analytics: TrackerAnalytics;
@@ -133,10 +134,7 @@
             {#each analytics.bySource as item (item.source)}
               <div class="flex items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface px-3 py-2 text-xs">
                 <span class="inline-flex items-center gap-2 font-medium text-primary">
-                  <span
-                    class="h-2 w-2 rounded-full"
-                    style="background-color: {SOURCE_CONFIGS[item.source].colorVar}"
-                  ></span>
+                  <SourceLogo source={item.source} size="sm" />
                   {SOURCE_CONFIGS[item.source].name}
                 </span>
                 <span class="font-mono tabular-nums text-[11px] text-secondary">

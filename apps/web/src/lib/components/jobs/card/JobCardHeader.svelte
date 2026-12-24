@@ -43,7 +43,7 @@
         </span>
       {/if}
       {#each displaySources as srcLink}
-        <SourceBadge source={srcLink.source} compact />
+        <SourceBadge source={srcLink.source} compact iconOnly={displaySources.length > 1} />
       {/each}
       {#if matchScore !== null}
         <Badge tone={matchTone} mono class="job-card-header__match">

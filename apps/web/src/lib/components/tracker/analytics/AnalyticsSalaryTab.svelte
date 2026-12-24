@@ -1,6 +1,7 @@
 <script lang="ts">
   import { SOURCE_CONFIGS, type MarketInsights } from '@jobfeed/shared';
   import { BarChart3, DollarSign } from 'lucide-svelte';
+  import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
 
   interface Props {
     insights: MarketInsights;
@@ -180,10 +181,7 @@
           {#each insights.bySource as src (src.source)}
             <div class="flex flex-wrap items-center gap-3 px-3.5 py-2 text-xs">
               <span class="inline-flex w-32 shrink-0 items-center gap-2 font-medium text-primary">
-                <span
-                  class="h-2 w-2 rounded-full"
-                  style="background-color: {SOURCE_CONFIGS[src.source].colorVar}"
-                ></span>
+                <SourceLogo source={src.source} size="sm" />
                 {SOURCE_CONFIGS[src.source].name}
               </span>
 
