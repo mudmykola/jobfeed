@@ -19,6 +19,19 @@ export async function getAllSources(db: JobFeedDb): Promise<SourceRow[]> {
     .orderBy(asc(sources.id));
 }
 
+export async function getSourceBySlug(
+  db: JobFeedDb,
+  slug: SourceSlug
+): Promise<SourceRow | null> {
+  const rows = await db
+    .select()
+    .from(sources)
+    .where(eq(sources.slug, slug))
+    .limit(1);
+
+  return rows[0] ?? null;
+}
+
 export interface UpsertSourceInput {
   slug: SourceSlug;
   name: string;

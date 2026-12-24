@@ -7,8 +7,8 @@ import {
 } from '@jobfeed/db';
 import type { NormalizedJob, SourceSlug } from '@jobfeed/shared';
 import { getParser } from '../../parsers/core/parserRegistry.ts';
-import { normalizeLinkedInSearchUrl } from '../../parsers/linkedin/LinkedInParser.ts';
 import { fetchHtml, HttpFetchError } from '../../services/fetcher/fetchHtml.ts';
+import { fetchLinkedInHtml } from '../../services/fetcher/fetchLinkedIn.ts';
 import { saveParsedJobs } from '../../services/storage/saveParsedJobs.ts';
 import { splitSourceUrls } from '../scheduled/handleCron.ts';
 
@@ -99,9 +99,15 @@ export async function runDirectScrape(
 
         for (let page = 1; page <= pagesPerSource; page += 1) {
           const pagedUrl = buildPagedUrl(targetUrl, page);
-          const fetchUrl =
-            source.slug === 'linkedin' ? normalizeLinkedInSearchUrl(pagedUrl) : pagedUrl;
-          const html = await fetchHtml(fetchUrl);
+          let html: string;
+          let fetchUrl = pagedUrl;
+          if (source.slug === 'linkedin') {
+            const linkedInRes = await fetchLinkedInHtml(pagedUrl);
+            html = linkedInRes.html;
+            fetchUrl = linkedInRes.resolvedUrl;
+          } else {
+            html = await fetchHtml(pagedUrl);
+          }
           const parsed = parser.parse(html, fetchUrl);
 
           for (const job of parsed) {

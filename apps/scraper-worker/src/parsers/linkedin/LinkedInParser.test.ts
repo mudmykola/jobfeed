@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { LinkedInParser, normalizeLinkedInSearchUrl } from './LinkedInParser.ts';
+import {
+  LinkedInParser,
+  normalizeLinkedInSearchUrl,
+  toPublicLinkedInSearchUrl
+} from './LinkedInParser.ts';
 
 const SAMPLE_LINKEDIN_HTML = `
 <li>
@@ -38,12 +42,15 @@ const SAMPLE_DETAIL_HTML = `
 `;
 
 describe('LinkedInParser', () => {
-  it('normalizes standard LinkedIn search URLs to public guest API URLs', () => {
+  it('normalizes standard LinkedIn search URLs to public guest API URLs and back', () => {
     const normalized = normalizeLinkedInSearchUrl(
       'https://www.linkedin.com/jobs/search/?keywords=Shopify&location=Ukraine&f_WT=2'
     );
     expect(normalized).toBe(
       'https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords=Shopify&location=Ukraine&f_WT=2&start=0'
+    );
+    expect(toPublicLinkedInSearchUrl(normalized)).toBe(
+      'https://www.linkedin.com/jobs/search/?keywords=Shopify&location=Ukraine&f_WT=2'
     );
   });
 
