@@ -32,24 +32,20 @@
   let searchQuery = $state('');
   let onlyStale = $state(false);
 
-  // Main page view + analytics slice state (initialized from SSR URL params)
-  let activeView = $state<'board' | 'analytics'>('analytics');
-  let activeTab = $state<AnalyticsSubTab>('stacks');
-  let segment = $state<AnalyticsSegment>('all');
-  let sourceFilter = $state<SourceSlug | 'all'>('all');
-  let period = $state<AnalyticsPeriod>('all');
-  let initializedFromServer = $state(false);
+  // Main page view + analytics slice state (SSR-safe via data.initialUi fallback)
+  let viewOverride = $state<'board' | 'analytics' | null>(null);
+  let tabOverride = $state<AnalyticsSubTab | null>(null);
+  let segmentOverride = $state<AnalyticsSegment | null>(null);
+  let sourceOverride = $state<SourceSlug | 'all' | null>(null);
+  let periodOverride = $state<AnalyticsPeriod | null>(null);
+
+  const activeView = $derived(viewOverride ?? data.initialUi.view);
+  const activeTab = $derived(tabOverride ?? data.initialUi.tab);
+  const segment = $derived(segmentOverride ?? data.initialUi.segment);
+  const sourceFilter = $derived(sourceOverride ?? data.initialUi.source);
+  const period = $derived(periodOverride ?? data.initialUi.period);
 
   $effect(() => {
-    if (!initializedFromServer) {
-      activeView = data.initialUi.view;
-      activeTab = data.initialUi.tab;
-      segment = data.initialUi.segment;
-      sourceFilter = data.initialUi.source;
-      period = data.initialUi.period;
-      initializedFromServer = true;
-    }
-
     localJobs = data.jobs.map((item) => ({ ...item }));
     if (selectedJob) {
       const updated = data.jobs.find((item) => item.id === selectedJob?.id);
@@ -83,55 +79,67 @@
     });
   });
 
-  function syncUrlState() {
+  function syncUrlState(next: {
+    view?: 'board' | 'analytics';
+    tab?: AnalyticsSubTab;
+    segment?: AnalyticsSegment;
+    source?: SourceSlug | 'all';
+    period?: AnalyticsPeriod;
+  } = {}) {
     if (typeof window === 'undefined') return;
+    const v = next.view ?? activeView;
+    const t = next.tab ?? activeTab;
+    const seg = next.segment ?? segment;
+    const src = next.source ?? sourceFilter;
+    const per = next.period ?? period;
+
     const params = new URLSearchParams();
-    if (activeView !== 'analytics') params.set('view', activeView);
-    if (activeTab !== 'stacks') params.set('tab', activeTab);
-    if (segment !== 'all') params.set('segment', segment);
-    if (sourceFilter !== 'all') params.set('source', sourceFilter);
-    if (period !== 'all') params.set('period', period);
+    if (v !== 'analytics') params.set('view', v);
+    if (t !== 'stacks') params.set('tab', t);
+    if (seg !== 'all') params.set('segment', seg);
+    if (src !== 'all') params.set('source', src);
+    if (per !== 'all') params.set('period', per);
     const qs = params.toString();
     replaceState(qs ? `/tracker?${qs}` : '/tracker', {});
   }
 
   function handleViewChange(nextView: 'board' | 'analytics') {
-    activeView = nextView;
-    syncUrlState();
+    viewOverride = nextView;
+    syncUrlState({ view: nextView });
   }
 
   function handleTabChange(nextTab: AnalyticsSubTab) {
-    activeTab = nextTab;
-    syncUrlState();
+    tabOverride = nextTab;
+    syncUrlState({ tab: nextTab });
   }
 
   function handleSegmentChange(next: AnalyticsSegment) {
-    segment = next;
-    syncUrlState();
+    segmentOverride = next;
+    syncUrlState({ segment: next });
   }
 
   function handleSourceChange(next: SourceSlug | 'all') {
-    sourceFilter = next;
-    syncUrlState();
+    sourceOverride = next;
+    syncUrlState({ source: next });
   }
 
   function handlePeriodChange(next: AnalyticsPeriod) {
-    period = next;
-    syncUrlState();
+    periodOverride = next;
+    syncUrlState({ period: next });
   }
 
   function handleToggleStaleFromStrip() {
     onlyStale = !onlyStale;
     if (onlyStale && activeView !== 'board') {
-      activeView = 'board';
-      syncUrlState();
+      viewOverride = 'board';
+      syncUrlState({ view: 'board' });
     }
   }
 
   function handleOpenSalaryTab() {
-    activeView = 'analytics';
-    activeTab = 'salary';
-    syncUrlState();
+    viewOverride = 'analytics';
+    tabOverride = 'salary';
+    syncUrlState({ view: 'analytics', tab: 'salary' });
   }
 
   async function handleMove(jobId: number, nextStatus: JobStatus) {
