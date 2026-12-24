@@ -29,6 +29,20 @@
   --status-success: #22c55e;
   --status-warning: #f59e0b;
   --status-danger: #ef4444;
+
+  /* Fresh / Unseen job card tokens (Light) */
+  --fresh-accent: #059669;
+  --fresh-accent-strong: #047857;
+  --fresh-rail: #10b981;
+  --fresh-border: rgba(5, 150, 105, 0.34);
+  --fresh-border-just-in: rgba(5, 150, 105, 0.48);
+  --fresh-glow: rgba(16, 185, 129, 0.11);
+  --fresh-glow-just-in: rgba(16, 185, 129, 0.18);
+  --fresh-badge-bg: rgba(16, 185, 129, 0.12);
+  --fresh-badge-bg-hover: rgba(16, 185, 129, 0.22);
+  --fresh-badge-border: rgba(5, 150, 105, 0.32);
+  --fresh-badge-text: #047857;
+  --fresh-banner-bg: rgba(16, 185, 129, 0.08);
 }
 
 .dark {
@@ -61,4 +75,18 @@
   --status-success: #4ade80;
   --status-warning: #fbbf24;
   --status-danger: #f87171;
+
+  /* Fresh / Unseen job card tokens (Dark) */
+  --fresh-accent: #34d399;
+  --fresh-accent-strong: #6ee7b7;
+  --fresh-rail: #34d399;
+  --fresh-border: rgba(52, 211, 153, 0.3);
+  --fresh-border-just-in: rgba(52, 211, 153, 0.46);
+  --fresh-glow: rgba(16, 185, 129, 0.12);
+  --fresh-glow-just-in: rgba(52, 211, 153, 0.2);
+  --fresh-badge-bg: rgba(16, 185, 129, 0.14);
+  --fresh-badge-bg-hover: rgba(16, 185, 129, 0.26);
+  --fresh-badge-border: rgba(52, 211, 153, 0.36);
+  --fresh-badge-text: #6ee7b7;
+  --fresh-banner-bg: rgba(16, 185, 129, 0.09);
 }

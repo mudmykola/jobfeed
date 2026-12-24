@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { JobRecord, JobStatus } from '@jobfeed/shared';
+  import type { FreshnessLevel, JobRecord, JobStatus } from '@jobfeed/shared';
   import Card from '$lib/components/ui/card/Card.svelte';
   import { shouldOpenCardFromClick } from '$lib/utils/dom/shouldOpenCard';
   import JobCardActions from './JobCardActions.svelte';
@@ -11,11 +11,12 @@
     busy?: boolean;
     active?: boolean;
     selected?: boolean;
-    isNew?: boolean;
+    freshness?: FreshnessLevel;
     isProcessed?: boolean;
     isStale?: boolean;
     onSelect: (job: JobRecord) => void;
     onStatusChange: (jobId: number, status: JobStatus) => void;
+    onMarkRead?: (jobId: number) => void;
     onTagClick?: (tag: string) => void;
   }
 
@@ -24,13 +25,16 @@
     busy = false,
     active = false,
     selected = false,
-    isNew = false,
+    freshness = 'none',
     isProcessed = false,
     isStale = false,
     onSelect,
     onStatusChange,
+    onMarkRead,
     onTagClick
   }: Props = $props();
+
+  const isFresh = $derived(freshness !== 'none');
 
   function handleCardClick(event: MouseEvent) {
     if (shouldOpenCardFromClick(event)) {
@@ -43,13 +47,13 @@
 <article
   data-job-id={job.id}
   onclick={handleCardClick}
-  class="job-card job-card--{job.source} job-card--status-{job.status} {active ? 'job-card--focused' : ''} {selected ? 'job-card--selected' : ''} {isNew ? 'job-card--fresh' : ''} {isProcessed ? 'job-card--processed opacity-60 hover:opacity-95' : isStale ? 'job-card--stale opacity-85 hover:opacity-100' : ''} transition-opacity cursor-pointer"
+  class="job-card job-card--{job.source} job-card--status-{job.status} {active ? 'job-card--focused' : ''} {selected ? 'job-card--selected' : ''} {isFresh ? 'job-card--fresh' : ''} {freshness === 'just-in' ? 'job-card--just-in' : ''} {isProcessed ? 'job-card--processed opacity-60 hover:opacity-95' : isStale ? 'job-card--stale opacity-85 hover:opacity-100' : ''} transition-opacity cursor-pointer"
 >
   <Card
     hoverable
-    class="job-card__container space-y-3 {isNew ? 'border-emerald-500/40 border-l-2 border-l-emerald-400 bg-gradient-to-r from-emerald-500/[0.12] via-emerald-500/[0.04] to-transparent shadow-[0_0_24px_-8px_rgba(16,185,129,0.35)]' : ''} {active ? 'ring-2 ring-accent/70 border-accent/60 bg-surface-hover' : selected ? 'xl:border-accent/60 xl:bg-surface-hover/80' : ''}"
+    class="job-card__container space-y-3 {active ? 'ring-2 ring-accent/70 border-accent/60 bg-surface-hover' : selected ? 'xl:border-accent/60 xl:bg-surface-hover/80' : ''}"
   >
-    <JobCardHeader {job} {isNew} {onSelect} />
+    <JobCardHeader {job} {freshness} {onSelect} {onMarkRead} />
 
     <p class="job-card__snippet line-clamp-2 text-xs leading-relaxed text-secondary">
       {job.descriptionSnippet}
@@ -62,6 +66,12 @@
       {onTagClick}
     />
 
-    <JobCardActions {job} {busy} {onStatusChange} {onSelect} />
+    <JobCardActions
+      {job}
+      {busy}
+      {onStatusChange}
+      {onSelect}
+      onExternalOpen={onMarkRead}
+    />
   </Card>
 </article>

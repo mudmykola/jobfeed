@@ -8,9 +8,10 @@
     busy?: boolean;
     onStatusChange: (jobId: number, status: JobStatus) => void;
     onSelect: (job: JobRecord) => void;
+    onExternalOpen?: (jobId: number) => void;
   }
 
-  let { job, busy = false, onStatusChange, onSelect }: Props = $props();
+  let { job, busy = false, onStatusChange, onSelect, onExternalOpen }: Props = $props();
 
   const isSaved = $derived(job.status === 'saved');
   const isApplied = $derived(job.status === 'applied');
@@ -62,6 +63,7 @@
       href={job.url}
       target="_blank"
       rel="noreferrer"
+      onclick={() => onExternalOpen?.(job.id)}
       class="job-card-actions__external inline-flex h-8 items-center gap-1.5 rounded-control border border-border-subtle bg-canvas px-2.5 text-xs font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
     >
       <span class="job-card-actions__label">Оригінал</span>

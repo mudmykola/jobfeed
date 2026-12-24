@@ -75,7 +75,7 @@
         Math.abs(Date.now() - filterStore.state.since - 24 * 60 * 60 * 1000) <= 15 * 60 * 1000)
   );
   const totalActiveFilters = $derived(filterStore.activeFilterCount + (onlyNewActive ? 1 : 0));
-  const unseenNewCount = $derived(visitWatermark.countUnseen(data.jobs.freshStamps));
+  const unseenSummary = $derived(visitWatermark.summarizeUnseen(data.jobs.freshStamps));
   const filterSnapshot = $derived<PresetFilterSnapshot>({
     q: filterStore.state.q,
     sources: filterStore.state.sources,
@@ -99,7 +99,7 @@
   });
 
   $effect(() => {
-    visitWatermark.init();
+    const cleanupWatermark = visitWatermark.init();
 
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden') {
@@ -114,6 +114,7 @@
     window.addEventListener('pagehide', handlePageHide);
 
     return () => {
+      cleanupWatermark();
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
     };
@@ -226,11 +227,16 @@
   }
 
   function handleMarkAllSeen() {
-    visitWatermark.markAllSeen();
+    visitWatermark.markAllSeen(unseenSummary.total);
     if (filterStore.state.since !== null) {
       filterStore.state.since = null;
+      last24hSinceMs = null;
       navigateWithFilters(true, false);
     }
+  }
+
+  function handleUndoMarkAllSeen() {
+    visitWatermark.undoMarkAllSeen();
   }
 
   function handlePageChange(nextPage: number) {
@@ -529,17 +535,22 @@
       selectedJobId={previewJob?.id ?? null}
       {busyJobId}
       hasActiveFilters={filterStore.activeFilterCount > 0 || onlyNewActive}
-      {unseenNewCount}
+      {unseenSummary}
+      watermarkMs={visitWatermark.watermarkMs}
+      undoSnapshot={visitWatermark.undoSnapshot}
       {onlyNewActive}
-      isJobNew={(job) => visitWatermark.isJobNew(job)}
+      getJobFreshness={(job) => visitWatermark.getFreshness(job)}
       onSelect={handleSelectJob}
       onStatusChange={handleStatusChange}
+      onMarkJobRead={(id) => visitWatermark.markRead(id)}
       onTagClick={handleTagClick}
       onSortChange={handleSortChange}
       onPresetSelect={handlePresetSelect}
       onRemoveFilterChip={handleRemoveFilterChip}
       onToggleOnlyNew={handleToggleOnlyNew}
       onMarkAllSeen={handleMarkAllSeen}
+      onUndoMarkAllSeen={handleUndoMarkAllSeen}
+      onSelectFreshSource={handleStatsSelectSource}
       onPageChange={handlePageChange}
       onPageSizeChange={handlePageSizeChange}
       onResetFilters={handleReset}

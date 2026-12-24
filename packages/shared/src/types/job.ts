@@ -71,9 +71,12 @@ export interface JobRecord extends NormalizedJob {
   duplicateSources?: DuplicateSourceLink[];
 }
 
+export type FreshnessLevel = 'none' | 'new' | 'just-in';
+
 export interface FreshJobStamp {
   id: number;
   createdAt: number;
+  source: SourceSlug;
 }
 
 export interface JobsFilterParams {
