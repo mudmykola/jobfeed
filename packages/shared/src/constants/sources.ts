@@ -234,9 +234,12 @@ export const POPULAR_TAGS: readonly string[] = [
   'Remote'
 ] as const;
 
+export type StackPresetKind = 'reset' | 'stack' | 'modifier';
+
 export interface StackPreset {
   id: string;
   label: string;
+  kind: StackPresetKind;
   tags?: string[];
   workFormat?: WorkFormat;
   minScore?: number | null;
@@ -244,10 +247,16 @@ export interface StackPreset {
 }
 
 export const STACK_PRESETS: readonly StackPreset[] = [
-  { id: 'all', label: 'Усі', tags: [], workFormat: 'all', minScore: null },
-  { id: 'top-match', label: 'Топ під профіль (50%+)', tags: [], workFormat: 'all', minScore: 50, requiresProfile: true },
-  { id: 'vue-nuxt', label: 'Vue / Nuxt', tags: ['Vue'], workFormat: 'all', minScore: null },
-  { id: 'shopify', label: 'Shopify', tags: ['Shopify'], workFormat: 'all', minScore: null },
-  { id: 'react', label: 'React', tags: ['React'], workFormat: 'all', minScore: null },
-  { id: 'remote', label: 'Тільки Remote', tags: [], workFormat: 'remote', minScore: null }
+  { id: 'all', label: 'Усі', kind: 'reset' },
+  { id: 'vue-nuxt', label: 'Vue / Nuxt', kind: 'stack', tags: ['Vue', 'Nuxt'] },
+  { id: 'shopify', label: 'Shopify / Liquid', kind: 'stack', tags: ['Shopify', 'Liquid'] },
+  { id: 'react', label: 'React', kind: 'stack', tags: ['React'] },
+  { id: 'remote', label: 'Тільки Remote', kind: 'modifier', workFormat: 'remote' },
+  {
+    id: 'top-match',
+    label: 'Топ під профіль (50%+)',
+    kind: 'modifier',
+    minScore: 50,
+    requiresProfile: true
+  }
 ] as const;
