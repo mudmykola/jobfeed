@@ -1,7 +1,14 @@
-import { createDb, getActiveSources } from '@jobfeed/db';
+import {
+  clearSourceCooldown,
+  createDb,
+  getActiveSources,
+  getAllSources,
+  setSourceCooldown
+} from '@jobfeed/db';
 import type { NormalizedJob, SourceSlug } from '@jobfeed/shared';
 import { getParser } from '../../parsers/core/parserRegistry.ts';
-import { fetchHtml } from '../../services/fetcher/fetchHtml.ts';
+import { normalizeLinkedInSearchUrl } from '../../parsers/linkedin/LinkedInParser.ts';
+import { fetchHtml, HttpFetchError } from '../../services/fetcher/fetchHtml.ts';
 import { saveParsedJobs } from '../../services/storage/saveParsedJobs.ts';
 import { splitSourceUrls } from '../scheduled/handleCron.ts';
 
@@ -28,20 +35,26 @@ function buildPagedUrl(baseUrl: string, page: number): string {
   return parsed.toString();
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
  * Виконує прямий парсинг активних HTML-джерел (використовується для локального запуску
- * без Cloudflare Queues або ручної перевірки парсерів).
+ * без Cloudflare Queues або ручної перевірки окремого парсера).
  */
 export async function runDirectScrape(
   d1: D1Database,
-  options: { pagesPerSource?: number } = {}
+  options: { pagesPerSource?: number; sourceSlug?: SourceSlug } = {}
 ): Promise<DirectScrapeSummary> {
   const pagesPerSource = Math.max(1, options.pagesPerSource ?? 1);
   const db = createDb(d1);
-  const activeSources = await getActiveSources(db);
+  const targetSources = options.sourceSlug
+    ? (await getAllSources(db)).filter((s) => s.slug === options.sourceSlug)
+    : await getActiveSources(db);
   const results: DirectScrapeSourceResult[] = [];
 
-  for (const source of activeSources) {
+  for (const source of targetSources) {
     const startedAt = Date.now();
     const parser = getParser(source.slug);
 
@@ -76,12 +89,20 @@ export async function runDirectScrape(
       const collected: NormalizedJob[] = [];
       const seenIds = new Set<string>();
       const urls = splitSourceUrls(source.baseUrl);
+      let urlIndex = 0;
 
       for (const targetUrl of urls) {
+        if (source.slug === 'linkedin' && urlIndex > 0) {
+          await sleep(1500);
+        }
+        urlIndex += 1;
+
         for (let page = 1; page <= pagesPerSource; page += 1) {
-          const pageUrl = buildPagedUrl(targetUrl, page);
-          const html = await fetchHtml(pageUrl);
-          const parsed = parser.parse(html, pageUrl);
+          const pagedUrl = buildPagedUrl(targetUrl, page);
+          const fetchUrl =
+            source.slug === 'linkedin' ? normalizeLinkedInSearchUrl(pagedUrl) : pagedUrl;
+          const html = await fetchHtml(fetchUrl);
+          const parsed = parser.parse(html, fetchUrl);
 
           for (const job of parsed) {
             if (!seenIds.has(job.externalId)) {
@@ -92,20 +113,54 @@ export async function runDirectScrape(
         }
       }
 
+      // Локальне збагачення деталей (обмежене, щоб не перевищувати rate-limit)
+      const enriched: NormalizedJob[] = [];
+      let enrichedCount = 0;
+      let rateLimited = false;
+      const maxEnrichments = source.slug === 'linkedin' ? 3 : 6;
+
+      for (const job of collected) {
+        if (
+          !parser.enrichJobFromDetailHtml ||
+          rateLimited ||
+          job.fullDescription ||
+          enrichedCount >= maxEnrichments
+        ) {
+          enriched.push(job);
+          continue;
+        }
+        if (source.slug === 'linkedin' && enrichedCount > 0) {
+          await sleep(900);
+        }
+        enrichedCount += 1;
+        try {
+          const detailUrl = parser.getDetailFetchUrl ? parser.getDetailFetchUrl(job) : job.url;
+          const detailHtml = await fetchHtml(detailUrl, { timeoutMs: 8_000 });
+          enriched.push(parser.enrichJobFromDetailHtml(job, detailHtml));
+        } catch (detailErr) {
+          if (detailErr instanceof HttpFetchError && detailErr.status === 429) {
+            rateLimited = true;
+          }
+          enriched.push(job);
+        }
+      }
+
       const durationMs = Date.now() - startedAt;
       const saved = await saveParsedJobs({
         d1,
         source: source.slug,
-        jobsFound: collected.length,
-        newJobs: collected,
+        jobsFound: enriched.length,
+        newJobs: enriched,
         durationMs,
         status: 'success'
       });
 
+      await clearSourceCooldown(db, source.slug);
+
       results.push({
         source: source.slug,
         status: 'success',
-        jobsFound: collected.length,
+        jobsFound: enriched.length,
         jobsCreated: saved.jobsCreated,
         durationMs,
         errorMessage: null
@@ -123,6 +178,10 @@ export async function runDirectScrape(
         status: 'error',
         errorMessage
       });
+
+      if (err instanceof HttpFetchError && err.status === 429) {
+        await setSourceCooldown(db, source.slug, new Date(Date.now() + 2 * 60 * 60 * 1000));
+      }
 
       results.push({
         source: source.slug,

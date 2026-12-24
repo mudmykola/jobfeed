@@ -91,7 +91,7 @@ export async function handleCron(
     for (const targetUrl of urls) {
       for (let page = 1; page <= PAGES_PER_SOURCE; page += 1) {
         const delaySeconds =
-          source.slug === 'linkedin' ? Math.min(120, linkedInSlot * 20) : 0;
+          source.slug === 'linkedin' ? Math.min(300, linkedInSlot * 60) : 0;
         if (source.slug === 'linkedin') linkedInSlot += 1;
 
         messages.push({
