@@ -1,14 +1,18 @@
 import type { BrowserWorker } from '@cloudflare/puppeteer';
-import { clearSourceCooldown, createDb, setSourceCooldown } from '@jobfeed/db';
+import { clearSourceCooldown, createDb, getSourceBySlug, setSourceCooldown } from '@jobfeed/db';
 import type { NormalizedJob, ScrapeQueueMessage } from '@jobfeed/shared';
 import { getParser } from '../../parsers/core/parserRegistry.ts';
-import { normalizeLinkedInSearchUrl } from '../../parsers/linkedin/LinkedInParser.ts';
 import {
   filterNewJobsWithKv,
   markJobsSeenInKv
 } from '../../services/deduplication/kvDedupService.ts';
 import { fetchBrowser } from '../../services/fetcher/fetchBrowser.ts';
 import { fetchHtml, HttpFetchError, isRetryableError } from '../../services/fetcher/fetchHtml.ts';
+import {
+  computeCooldownDurationMs,
+  fetchLinkedInHtml,
+  type LinkedInFetchStrategy
+} from '../../services/fetcher/fetchLinkedIn.ts';
 import { fetchRssViaJson, isDouRssFeedUrl } from '../../services/fetcher/fetchRssViaJson.ts';
 import { saveParsedJobs } from '../../services/storage/saveParsedJobs.ts';
 
@@ -23,6 +27,8 @@ export async function handleQueueBatch(
   batch: MessageBatch<ScrapeQueueMessage>,
   env: QueueHandlerEnv
 ): Promise<void> {
+  const db = createDb(env.DB);
+
   for (const message of batch.messages) {
     const payload = message.body;
     const startedAt = Date.now();
@@ -43,36 +49,56 @@ export async function handleQueueBatch(
         continue;
       }
 
-      const fetchUrl =
-        payload.source === 'linkedin'
-          ? normalizeLinkedInSearchUrl(payload.url)
-          : payload.url;
+      // Не добиваємо джерело, якщо попередній URL у черзі щойно активував cooldown після 429
+      const sourceRow = await getSourceBySlug(db, payload.source);
+      if (sourceRow?.cooldownUntil && sourceRow.cooldownUntil.getTime() > Date.now()) {
+        message.ack();
+        continue;
+      }
 
-      const html =
-        payload.parserType === 'browser'
-          ? await fetchBrowser(env.BROWSER, fetchUrl)
-          : payload.source === 'dou' && isDouRssFeedUrl(fetchUrl)
-            ? await fetchRssViaJson(fetchUrl, {
-                apiKey: env.RSS2JSON_API_KEY,
-                count: 25
-              })
-            : await fetchHtml(fetchUrl);
+      let fetchUrl = payload.url;
+      let html: string;
+      let linkedInStrategy: LinkedInFetchStrategy | null = null;
+
+      if (payload.source === 'linkedin') {
+        const linkedInResult = await fetchLinkedInHtml(payload.url, {
+          browser: env.BROWSER
+        });
+        html = linkedInResult.html;
+        fetchUrl = linkedInResult.resolvedUrl;
+        linkedInStrategy = linkedInResult.strategy;
+      } else if (payload.parserType === 'browser') {
+        html = await fetchBrowser(env.BROWSER, fetchUrl);
+      } else if (payload.source === 'dou' && isDouRssFeedUrl(fetchUrl)) {
+        html = await fetchRssViaJson(fetchUrl, {
+          apiKey: env.RSS2JSON_API_KEY,
+          count: 25
+        });
+      } else {
+        html = await fetchHtml(fetchUrl);
+      }
 
       const parsedJobs = parser.parse(html, fetchUrl);
       const uniqueJobs = await filterNewJobsWithKv(env.JOBFEED_DEDUP_KV, parsedJobs);
 
-      const enrichedJobs =
-        parser.enrichJobFromDetailHtml && uniqueJobs.length > 0
-          ? await enrichNewJobsWithDetails(
-              uniqueJobs,
-              (job) => (parser.getDetailFetchUrl ? parser.getDetailFetchUrl(job) : job.url),
-              (job, detailHtml) => parser.enrichJobFromDetailHtml!(job, detailHtml),
-              {
-                maxEnrichments: payload.source === 'linkedin' ? 5 : 10,
-                delayMs: payload.source === 'linkedin' ? 1200 : 0
-              }
-            )
-          : uniqueJobs;
+      // Якщо для LinkedIn спрацював SSR/Browser fallback через 429 на guest API —
+      // не смикаємо guest detail endpoint, щоб не спровокувати повторний rate-limit
+      const shouldEnrich =
+        Boolean(parser.enrichJobFromDetailHtml) &&
+        uniqueJobs.length > 0 &&
+        !(payload.source === 'linkedin' && linkedInStrategy !== 'guest');
+
+      const enrichedJobs = shouldEnrich
+        ? await enrichNewJobsWithDetails(
+            uniqueJobs,
+            (job) => (parser.getDetailFetchUrl ? parser.getDetailFetchUrl(job) : job.url),
+            (job, detailHtml) => parser.enrichJobFromDetailHtml!(job, detailHtml),
+            {
+              maxEnrichments: payload.source === 'linkedin' ? 3 : 10,
+              delayMs: payload.source === 'linkedin' ? 2000 : 0
+            }
+          )
+        : uniqueJobs;
 
       await saveParsedJobs({
         d1: env.DB,
@@ -83,7 +109,6 @@ export async function handleQueueBatch(
         status: 'success'
       });
 
-      const db = createDb(env.DB);
       await clearSourceCooldown(db, payload.source);
 
       await markJobsSeenInKv(env.JOBFEED_DEDUP_KV, enrichedJobs);
@@ -102,9 +127,9 @@ export async function handleQueueBatch(
       });
 
       if (error instanceof HttpFetchError && error.status === 429) {
-        // При HTTP 429 ставимо джерело на авто-cooldown 2 години замість нескінченного шторму ретраїв
-        const db = createDb(env.DB);
-        const cooldownUntil = new Date(Date.now() + 2 * 60 * 60 * 1000);
+        // При HTTP 429 ставимо джерело на авто-cooldown (з урахуванням Retry-After або 2 год)
+        const cooldownMs = computeCooldownDurationMs(error);
+        const cooldownUntil = new Date(Date.now() + cooldownMs);
         await setSourceCooldown(db, payload.source, cooldownUntil);
         message.ack();
       } else if (isRetryableError(error)) {

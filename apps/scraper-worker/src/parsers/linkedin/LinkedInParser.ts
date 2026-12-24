@@ -25,6 +25,25 @@ export function normalizeLinkedInSearchUrl(rawUrl: string): string {
   }
 }
 
+export function toPublicLinkedInSearchUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    if (!parsed.hostname.includes('linkedin.com')) return rawUrl;
+
+    if (parsed.pathname.startsWith('/jobs-guest/jobs/api/seeMoreJobPostings/search')) {
+      const pub = new URL('https://www.linkedin.com/jobs/search/');
+      for (const [key, value] of parsed.searchParams.entries()) {
+        if (key === 'start' && value === '0') continue;
+        pub.searchParams.set(key, value);
+      }
+      return pub.toString();
+    }
+    return rawUrl;
+  } catch {
+    return rawUrl;
+  }
+}
+
 export class LinkedInParser extends BaseParser {
   readonly source = 'linkedin' as const;
 

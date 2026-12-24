@@ -1,4 +1,5 @@
 import {
+  clearSourceCooldown,
   createDb,
   getActiveSources,
   getAllSources,
@@ -105,7 +106,20 @@ export async function triggerManualSync(
   }
 
   const messages: MessageSendRequest<ScrapeQueueMessage>[] = [];
+  const skippedOnCooldown: string[] = [];
+
   for (const source of targetSources) {
+    // При загальній ручній синхронізації не чіпаємо джерела на активному 429-cooldown;
+    // при точковому запуску одного джерела з /sources — скидаємо cooldown і пробуємо знову
+    if (targetSource) {
+      if (source.cooldownUntil && source.cooldownUntil.getTime() > startedAt) {
+        await clearSourceCooldown(db, source.slug);
+      }
+    } else if (source.cooldownUntil && source.cooldownUntil.getTime() > startedAt) {
+      skippedOnCooldown.push(source.name);
+      continue;
+    }
+
     const urls = source.baseUrl
       .split(/\r?\n/)
       .map((line) => line.trim())
@@ -132,16 +146,22 @@ export async function triggerManualSync(
   }
 
   if (env.SCRAPE_QUEUE) {
-    await env.SCRAPE_QUEUE.sendBatch(messages);
+    if (messages.length > 0) {
+      await env.SCRAPE_QUEUE.sendBatch(messages);
+    }
+    const cooldownNote =
+      skippedOnCooldown.length > 0
+        ? ` (на паузі через ліміт: ${skippedOnCooldown.join(', ')})`
+        : '';
     return {
-      queued: true,
-      sourcesCount: targetSources.length,
+      queued: messages.length > 0,
+      sourcesCount: targetSources.length - skippedOnCooldown.length,
       messagesCount: messages.length,
       mode: 'queue',
       startedAt,
       message: targetSource
         ? `Поставлено в чергу ${messages.length} URL для ${targetSources[0]?.name ?? targetSource}.`
-        : `Поставлено в чергу ${messages.length} завдань парсингу.`
+        : `Поставлено в чергу ${messages.length} завдань парсингу${cooldownNote}.`
     };
   }
 
