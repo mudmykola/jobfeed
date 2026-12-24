@@ -3,6 +3,7 @@ import type {
   JobStatus,
   JobsFilterParams,
   SourceSlug,
+  TagMatchMode,
   WorkFormat
 } from '@jobfeed/shared';
 import { SOURCE_SLUGS } from '@jobfeed/shared';
@@ -11,6 +12,7 @@ export interface JobsFilterState {
   q: string;
   sources: SourceSlug[];
   tags: string[];
+  tagMode: TagMatchMode;
   experienceMax: number | null;
   workFormat: WorkFormat;
   salaryMin: number;
@@ -27,6 +29,7 @@ export function createJobsFilterState(initial?: Partial<JobsFilterState>) {
     q: initial?.q ?? '',
     sources: initial?.sources ?? [],
     tags: initial?.tags ?? [],
+    tagMode: initial?.tagMode ?? 'any',
     experienceMax: initial?.experienceMax ?? null,
     workFormat: initial?.workFormat ?? 'all',
     salaryMin: initial?.salaryMin ?? 0,
@@ -42,6 +45,7 @@ export function createJobsFilterState(initial?: Partial<JobsFilterState>) {
     state.q = next.q ?? '';
     state.sources = next.sources ?? [];
     state.tags = next.tags ?? [];
+    state.tagMode = next.tagMode ?? 'any';
     state.experienceMax = next.experienceMax ?? null;
     state.workFormat = next.workFormat ?? 'all';
     state.salaryMin = next.salaryMin ?? 0;
@@ -57,7 +61,10 @@ export function createJobsFilterState(initial?: Partial<JobsFilterState>) {
     const params = new URLSearchParams();
     if (state.q.trim()) params.set('q', state.q.trim());
     if (state.sources.length > 0) params.set('sources', state.sources.join(','));
-    if (state.tags.length > 0) params.set('tags', state.tags.join(','));
+    if (state.tags.length > 0) {
+      params.set('tags', state.tags.join(','));
+      if (state.tagMode === 'all') params.set('tagMode', 'all');
+    }
     if (state.experienceMax !== null) params.set('exp', String(state.experienceMax));
     if (state.workFormat !== 'all') params.set('format', state.workFormat);
     if (state.salaryMin > 0) params.set('salaryMin', String(state.salaryMin));
@@ -123,6 +130,9 @@ export function parseFiltersFromUrl(url: URL): JobsFilterParams {
         .filter(Boolean)
     : undefined;
 
+  const tagModeRaw = url.searchParams.get('tagMode');
+  const tagMode: TagMatchMode = tagModeRaw === 'all' ? 'all' : 'any';
+
   const expRaw = url.searchParams.get('exp');
   const experienceMax =
     expRaw !== null && expRaw !== '' && Number.isFinite(Number(expRaw))
@@ -182,6 +192,7 @@ export function parseFiltersFromUrl(url: URL): JobsFilterParams {
     q,
     sources,
     tags,
+    tagMode,
     experienceMax,
     workFormat,
     salaryMin,

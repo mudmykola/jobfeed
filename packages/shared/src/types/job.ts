@@ -19,6 +19,8 @@ export type WorkFormat = 'all' | 'remote' | 'hybrid' | 'office';
 
 export type JobSort = 'relevance' | 'newest' | 'salary';
 
+export type TagMatchMode = 'any' | 'all';
+
 export type RelevanceTier = 'high' | 'medium' | 'low';
 
 export interface JobRelevance {
@@ -78,6 +80,7 @@ export interface JobsFilterParams {
   q?: string;
   sources?: SourceSlug[];
   tags?: string[];
+  tagMode?: TagMatchMode;
   experienceMax?: number | null;
   workFormat?: WorkFormat;
   salaryMin?: number | null;
@@ -94,6 +97,7 @@ export interface JobsStats {
   addedLast24h: number;
   savedCount: number;
   bySource: Record<SourceSlug, number>;
+  byTag: Record<string, number>;
   dbLatencyMs: number;
   lastRunAt: Date | null;
   lastRunStatus: 'success' | 'partial' | 'error' | null;
