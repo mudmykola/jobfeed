@@ -146,6 +146,117 @@ export interface MarketPulseAnalytics {
   blockers: BlockerStat[];
 }
 
+export type AnalyticsSegment = 'all' | 'profile' | 'tracker';
+export type AnalyticsPeriod = '7d' | '30d' | 'all';
+export type AnalyticsWorkFormat = 'remote' | 'hybrid' | 'office' | 'unknown';
+
+export interface MarketJobPoint {
+  id: number;
+  source: SourceSlug;
+  company: string;
+  status: JobStatus;
+  skills: string[];
+  salaryUsd: number | null;
+  workFormat: AnalyticsWorkFormat;
+  experienceYears: number | null;
+  relevanceScore: number | null;
+  warnings: string[];
+  createdAtMs: number;
+}
+
+export interface StackMarketStat {
+  skill: string;
+  count: number;
+  percent: number;
+  medianSalaryUsd: number | null;
+  p25SalaryUsd: number | null;
+  p75SalaryUsd: number | null;
+  salarySamples: number;
+  remotePercent: number;
+  bySource: Partial<Record<SourceSlug, number>>;
+  isProfileSkill: boolean;
+}
+
+export interface StackPairStat {
+  left: string;
+  right: string;
+  count: number;
+  percent: number;
+}
+
+export interface SalaryQuartiles {
+  samples: number;
+  disclosureRate: number;
+  min: number | null;
+  p25: number | null;
+  median: number | null;
+  p75: number | null;
+  max: number | null;
+}
+
+export interface SalaryBucketStat {
+  id: string;
+  label: string;
+  count: number;
+  percent: number;
+}
+
+export interface SourceSalaryStat {
+  source: SourceSlug;
+  total: number;
+  salarySamples: number;
+  disclosureRate: number;
+  medianSalaryUsd: number | null;
+  remotePercent: number;
+}
+
+export interface WorkFormatStat {
+  format: AnalyticsWorkFormat;
+  label: string;
+  count: number;
+  percent: number;
+}
+
+export interface ExperienceSalaryStat {
+  id: string;
+  label: string;
+  count: number;
+  percent: number;
+  medianSalaryUsd: number | null;
+  salarySamples: number;
+}
+
+export interface DailyVolumePoint {
+  dateKey: string;
+  label: string;
+  weekday: string;
+  count: number;
+}
+
+export interface CompanyActivityStat {
+  company: string;
+  count: number;
+  sources: SourceSlug[];
+  medianSalaryUsd: number | null;
+  remoteCount: number;
+}
+
+export interface MarketInsights {
+  totalInSlice: number;
+  totalPool: number;
+  quartiles: SalaryQuartiles;
+  salaryBuckets: SalaryBucketStat[];
+  stacks: StackMarketStat[];
+  stackPairs: StackPairStat[];
+  bySource: SourceSalaryStat[];
+  workFormats: WorkFormatStat[];
+  experience: ExperienceSalaryStat[];
+  dailyVolume: DailyVolumePoint[];
+  topCompanies: CompanyActivityStat[];
+  skillGaps: SkillGapStat[];
+  blockers: BlockerStat[];
+}
+
 export interface TrackerAnalytics {
   counts: Record<TrackerStatus, number>;
   totalInTracker: number;
@@ -158,4 +269,5 @@ export interface TrackerAnalytics {
   weeklyGoal: number;
   bySource: SourceConversionStat[];
   marketPulse: MarketPulseAnalytics;
+  marketPoints: MarketJobPoint[];
 }
