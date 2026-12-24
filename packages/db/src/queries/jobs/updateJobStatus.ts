@@ -1,0 +1,53 @@
+import type { JobStatus } from '@jobfeed/shared';
+import { eq } from 'drizzle-orm';
+import type { JobFeedDb } from '../../client/createDb.ts';
+import { jobs, type JobRow } from '../../schema/jobs.ts';
+
+export interface UpdateJobPayload {
+  status?: JobStatus;
+  notes?: string | null;
+  contact?: string | null;
+}
+
+export async function updateJobStatus(
+  db: JobFeedDb,
+  jobId: number,
+  statusOrPayload: JobStatus | UpdateJobPayload
+): Promise<JobRow | null> {
+  const payload: UpdateJobPayload =
+    typeof statusOrPayload === 'string' ? { status: statusOrPayload } : statusOrPayload;
+
+  const patch: Partial<typeof jobs.$inferInsert> = {};
+  const now = new Date();
+
+  if (payload.status !== undefined) {
+    patch.status = payload.status;
+    patch.stageUpdatedAt = now;
+    if (payload.status === 'applied') {
+      patch.appliedAt = now;
+    }
+  }
+
+  if (payload.notes !== undefined) {
+    const trimmed = payload.notes?.trim() ?? '';
+    patch.notes = trimmed.length > 0 ? trimmed : null;
+  }
+
+  if (payload.contact !== undefined) {
+    const trimmed = payload.contact?.trim() ?? '';
+    patch.contact = trimmed.length > 0 ? trimmed : null;
+  }
+
+  if (Object.keys(patch).length === 0) {
+    const existing = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
+    return existing[0] ?? null;
+  }
+
+  const updated = await db
+    .update(jobs)
+    .set(patch)
+    .where(eq(jobs.id, jobId))
+    .returning();
+
+  return updated[0] ?? null;
+}

@@ -1,0 +1,354 @@
+<script lang="ts">
+  import { invalidateAll } from '$app/navigation';
+  import {
+    parseCvText,
+    PROFILE_PRESETS,
+    type CandidateProfile,
+    type EnglishLevel,
+    type ProfilePreset,
+    type WorkFormat
+  } from '@jobfeed/shared';
+  import { Check, FileText, RotateCcw, Sliders, Sparkles } from 'lucide-svelte';
+  import Button from '$lib/components/ui/button/Button.svelte';
+  import Drawer from '$lib/components/ui/drawer/Drawer.svelte';
+  import Input from '$lib/components/ui/input/Input.svelte';
+  import Select from '$lib/components/ui/select/Select.svelte';
+  import ProfileSkillPicker from './ProfileSkillPicker.svelte';
+
+  type ProfileTab = 'presets' | 'cv' | 'custom';
+
+  interface Props {
+    open: boolean;
+    profile: CandidateProfile | null;
+    onClose: () => void;
+  }
+
+  let { open, profile, onClose }: Props = $props();
+
+  let activeTab = $state<ProfileTab>('presets');
+  let selectedPresetId = $state<string | null>(null);
+  let name = $state('');
+  let coreSkills = $state<string[]>([]);
+  let secondarySkills = $state<string[]>([]);
+  let experienceYears = $state<string>('');
+  let preferredFormat = $state<WorkFormat>('all');
+  let englishLevel = $state<EnglishLevel>('any');
+  let stopWordsInput = $state('');
+  let cvText = $state('');
+  let cvNotice = $state<string | null>(null);
+  let saving = $state(false);
+
+  $effect(() => {
+    if (open) {
+      name = profile?.name ?? '';
+      coreSkills = [...(profile?.coreSkills ?? [])];
+      secondarySkills = [...(profile?.secondarySkills ?? [])];
+      experienceYears =
+        profile?.experienceYears !== null && profile?.experienceYears !== undefined
+          ? String(profile.experienceYears)
+          : '';
+      preferredFormat = profile?.preferredFormat ?? 'all';
+      englishLevel = profile?.englishLevel ?? 'any';
+      stopWordsInput = (profile?.stopWords ?? []).join(', ');
+      cvNotice = null;
+
+      const matchedPreset = PROFILE_PRESETS.find(
+        (preset) =>
+          (preset.profile === null && profile === null) ||
+          (preset.profile?.name && preset.profile.name === profile?.name)
+      );
+      selectedPresetId = matchedPreset?.id ?? null;
+      activeTab = profile ? 'custom' : 'presets';
+    }
+  });
+
+  const isNeutralDraft = $derived(
+    coreSkills.length === 0 &&
+      secondarySkills.length === 0 &&
+      experienceYears.trim() === '' &&
+      preferredFormat === 'all' &&
+      englishLevel === 'any' &&
+      stopWordsInput.trim() === ''
+  );
+
+  const summaryText = $derived.by(() => {
+    if (isNeutralDraft) return 'Нейтральний режим (без скорингу)';
+    const parts: string[] = [];
+    if (coreSkills.length > 0) parts.push(`${coreSkills.length} ★`);
+    if (secondarySkills.length > 0) parts.push(`${secondarySkills.length} дод.`);
+    if (preferredFormat !== 'all') parts.push(preferredFormat);
+    if (englishLevel !== 'any') parts.push(`EN ${englishLevel.toUpperCase()}`);
+    return parts.join(' · ') || 'Налаштований профіль';
+  });
+
+  function applyPreset(preset: ProfilePreset) {
+    selectedPresetId = preset.id;
+    cvNotice = null;
+    if (!preset.profile) {
+      name = '';
+      coreSkills = [];
+      secondarySkills = [];
+      experienceYears = '';
+      preferredFormat = 'all';
+      englishLevel = 'any';
+      stopWordsInput = '';
+      return;
+    }
+    name = preset.profile.name ?? preset.label;
+    coreSkills = [...preset.profile.coreSkills];
+    secondarySkills = [...preset.profile.secondarySkills];
+    experienceYears =
+      preset.profile.experienceYears !== null ? String(preset.profile.experienceYears) : '';
+    preferredFormat = preset.profile.preferredFormat;
+    englishLevel = preset.profile.englishLevel;
+    stopWordsInput = preset.profile.stopWords.join(', ');
+  }
+
+  function handleParseCv() {
+    if (!cvText.trim()) return;
+    const extracted = parseCvText(cvText);
+    selectedPresetId = null;
+    name = extracted.name ?? 'Профіль із CV';
+    coreSkills = extracted.coreSkills;
+    secondarySkills = extracted.secondarySkills;
+    experienceYears = extracted.experienceYears !== null ? String(extracted.experienceYears) : '';
+    preferredFormat = extracted.preferredFormat;
+    englishLevel = extracted.englishLevel;
+    stopWordsInput = extracted.stopWords.join(', ');
+    cvNotice = `Витягнуто: ${extracted.coreSkills.length} основних та ${extracted.secondarySkills.length} додаткових навичок`;
+    activeTab = 'custom';
+  }
+
+  async function saveProfile() {
+    saving = true;
+    try {
+      if (isNeutralDraft) {
+        await fetch('/api/profile', { method: 'DELETE' });
+      } else {
+        const parsedExp = experienceYears.trim() === '' ? null : Number(experienceYears);
+        const stopWords = stopWordsInput
+          .split(',')
+          .map((w) => w.trim())
+          .filter(Boolean);
+
+        const payload: CandidateProfile = {
+          name: name.trim() || undefined,
+          coreSkills,
+          secondarySkills,
+          experienceYears: parsedExp !== null && Number.isFinite(parsedExp) ? parsedExp : null,
+          preferredFormat,
+          englishLevel,
+          stopWords
+        };
+
+        await fetch('/api/profile', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      }
+      await invalidateAll();
+      onClose();
+    } finally {
+      saving = false;
+    }
+  }
+
+  async function clearProfile() {
+    saving = true;
+    try {
+      await fetch('/api/profile', { method: 'DELETE' });
+      await invalidateAll();
+      onClose();
+    } finally {
+      saving = false;
+    }
+  }
+</script>
+
+<Drawer
+  {open}
+  title="Персоналізація видачі"
+  subtitle="Зберігається лише в твоєму браузері (cookie) — без реєстрації"
+  {onClose}
+>
+  <div class="profile-drawer space-y-4">
+    <div
+      role="tablist"
+      aria-label="Спосіб налаштування профілю"
+      class="profile-drawer__tabs grid grid-cols-3 gap-1 rounded-control border border-border-subtle bg-canvas p-1"
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'presets'}
+        onclick={() => (activeTab = 'presets')}
+        class="profile-drawer__tab {activeTab === 'presets' ? 'profile-drawer__tab--active bg-surface text-primary shadow-sm' : 'text-secondary hover:text-primary'} inline-flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer"
+      >
+        <Sparkles class="h-3.5 w-3.5" />
+        <span>Шаблони</span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'cv'}
+        onclick={() => (activeTab = 'cv')}
+        class="profile-drawer__tab {activeTab === 'cv' ? 'profile-drawer__tab--active bg-surface text-primary shadow-sm' : 'text-secondary hover:text-primary'} inline-flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer"
+      >
+        <FileText class="h-3.5 w-3.5" />
+        <span>Із CV</span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'custom'}
+        onclick={() => (activeTab = 'custom')}
+        class="profile-drawer__tab {activeTab === 'custom' ? 'profile-drawer__tab--active bg-surface text-primary shadow-sm' : 'text-secondary hover:text-primary'} inline-flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer"
+      >
+        <Sliders class="h-3.5 w-3.5" />
+        <span>Налаштування</span>
+      </button>
+    </div>
+
+    {#if cvNotice}
+      <div
+        role="status"
+        class="profile-drawer__notice rounded-control border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300"
+      >
+        ✓ {cvNotice}. Перевір параметри нижче та натисни «Застосувати».
+      </div>
+    {/if}
+
+    {#if activeTab === 'presets'}
+      <div role="tabpanel" class="profile-drawer__presets space-y-2">
+        {#each PROFILE_PRESETS as preset}
+          <button
+            type="button"
+            aria-pressed={selectedPresetId === preset.id}
+            onclick={() => applyPreset(preset)}
+            class="profile-drawer__preset {selectedPresetId === preset.id ? 'profile-drawer__preset--active border-accent bg-accent-soft/60' : 'border-border-subtle bg-canvas hover:border-border-strong hover:bg-surface-hover'} flex w-full items-start justify-between gap-3 rounded-card border p-3 text-left transition-colors cursor-pointer"
+          >
+            <div class="min-w-0 space-y-1">
+              <div class="profile-drawer__preset-title text-xs font-semibold text-primary">
+                {preset.label}
+              </div>
+              <p class="profile-drawer__preset-desc text-[11px] leading-relaxed text-secondary">
+                {preset.description}
+              </p>
+              {#if preset.profile}
+                <div class="flex flex-wrap gap-1 pt-0.5">
+                  {#each preset.profile.coreSkills as skill}
+                    <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                      ★ {skill}
+                    </span>
+                  {/each}
+                </div>
+              {/if}
+            </div>
+
+            <span
+              class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border {selectedPresetId === preset.id ? 'border-accent bg-accent text-white' : 'border-border-strong'}"
+              aria-hidden="true"
+            >
+              {#if selectedPresetId === preset.id}
+                <Check class="h-3 w-3" />
+              {/if}
+            </span>
+          </button>
+        {/each}
+      </div>
+    {:else if activeTab === 'cv'}
+      <div role="tabpanel" class="profile-drawer__cv-panel space-y-3">
+        <p class="text-xs leading-relaxed text-secondary">
+          Встав текст свого резюме — браузер локально витягне технології, роки досвіду, формат та рівень англійської. Текст нікуди не відправляється.
+        </p>
+        <textarea
+          id="profile-cv-text"
+          rows="9"
+          bind:value={cvText}
+          aria-label="Текст резюме для розбору"
+          placeholder="Скопіюй сюди Summary, Skills, Experience, Languages зі свого CV…"
+          class="profile-drawer__cv-textarea w-full rounded-control border border-border-subtle bg-canvas p-3 text-xs leading-relaxed text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        ></textarea>
+        <Button variant="primary" size="sm" disabled={!cvText.trim()} onclick={handleParseCv}>
+          <Sparkles class="h-3.5 w-3.5" />
+          <span>Розібрати CV і перейти до перевірки</span>
+        </Button>
+      </div>
+    {:else}
+      <div role="tabpanel" class="profile-drawer__custom space-y-4">
+        <ProfileSkillPicker bind:coreSkills bind:secondarySkills />
+
+        <div class="profile-drawer__grid grid grid-cols-1 gap-3 border-t border-border-subtle pt-4 sm:grid-cols-3">
+          <div class="profile-drawer__field space-y-1">
+            <label for="profile-exp" class="block text-xs font-medium text-secondary">Досвід (років)</label>
+            <Input
+              id="profile-exp"
+              type="number"
+              min="0"
+              max="25"
+              bind:value={experienceYears}
+              placeholder="напр. 4"
+              class="h-8 text-xs font-mono"
+            />
+          </div>
+
+          <div class="profile-drawer__field space-y-1">
+            <label for="profile-format" class="block text-xs font-medium text-secondary">Формат</label>
+            <Select id="profile-format" bind:value={preferredFormat} class="h-8 text-xs">
+              <option value="all">Будь-який</option>
+              <option value="remote">Тільки Remote</option>
+              <option value="hybrid">Гібрид</option>
+              <option value="office">Офіс</option>
+            </Select>
+          </div>
+
+          <div class="profile-drawer__field space-y-1">
+            <label for="profile-eng" class="block text-xs font-medium text-secondary">Англійська</label>
+            <Select id="profile-eng" bind:value={englishLevel} class="h-8 text-xs">
+              <option value="any">Не перевіряти</option>
+              <option value="a2">A2 (Pre-Int)</option>
+              <option value="b1">B1 (Intermediate)</option>
+              <option value="b2">B2 (Upper-Int)</option>
+              <option value="c1">C1+ (Fluent)</option>
+            </Select>
+          </div>
+        </div>
+
+        <div class="profile-drawer__field space-y-1.5">
+          <label for="profile-stopwords" class="block text-xs font-medium text-secondary">
+            Стоп-слова (через кому)
+          </label>
+          <Input
+            id="profile-stopwords"
+            bind:value={stopWordsInput}
+            placeholder="gambling, arbitrage, Project Manager"
+            class="h-8 text-xs"
+          />
+        </div>
+      </div>
+    {/if}
+  </div>
+
+  {#snippet footer()}
+    <div class="profile-drawer__footer space-y-2.5">
+      <div class="profile-drawer__summary flex items-center justify-between text-[11px]">
+        <span class="text-text-muted">Обрано:</span>
+        <span class="font-mono tabular-nums text-primary">{summaryText}</span>
+      </div>
+
+      <div class="profile-drawer__actions flex items-center justify-between gap-2">
+        <Button variant="ghost" size="sm" disabled={saving} onclick={clearProfile}>
+          <RotateCcw class="h-3.5 w-3.5" />
+          <span>Нейтрально</span>
+        </Button>
+
+        <Button variant="primary" size="sm" disabled={saving} onclick={saveProfile}>
+          {saving ? 'Збереження…' : 'Застосувати'}
+        </Button>
+      </div>
+    </div>
+  {/snippet}
+</Drawer>

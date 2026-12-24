@@ -1,0 +1,33 @@
+<script lang="ts">
+  import { page } from '$app/state';
+  import { Kanban, LayoutList, SlidersHorizontal } from 'lucide-svelte';
+
+  const pathname = $derived(page.url.pathname);
+  const isFeed = $derived(pathname === '/');
+  const isTracker = $derived(pathname.startsWith('/tracker'));
+  const isSources = $derived(pathname.startsWith('/sources'));
+</script>
+
+<nav class="header-nav flex items-center gap-1" aria-label="Основна навігація">
+  <a
+    href="/"
+    class="header-nav__link {isFeed ? 'header-nav__link--active bg-surface-hover text-primary border border-border-subtle' : 'text-secondary hover:bg-surface-hover hover:text-primary'} inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+  >
+    <LayoutList class="header-nav__icon h-3.5 w-3.5" />
+    <span class="header-nav__label">Стрічка</span>
+  </a>
+  <a
+    href="/tracker"
+    class="header-nav__link {isTracker ? 'header-nav__link--active bg-surface-hover text-primary border border-border-subtle' : 'text-secondary hover:bg-surface-hover hover:text-primary'} inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+  >
+    <Kanban class="header-nav__icon h-3.5 w-3.5" />
+    <span class="header-nav__label">Трекер</span>
+  </a>
+  <a
+    href="/sources"
+    class="header-nav__link {isSources ? 'header-nav__link--active bg-surface-hover text-primary border border-border-subtle' : 'text-secondary hover:bg-surface-hover hover:text-primary'} inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+  >
+    <SlidersHorizontal class="header-nav__icon h-3.5 w-3.5" />
+    <span class="header-nav__label">Джерела</span>
+  </a>
+</nav>

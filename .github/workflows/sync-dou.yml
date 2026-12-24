@@ -1,0 +1,23 @@
+name: Sync DOU RSS to JobFeed
+
+on:
+  workflow_dispatch:
+
+jobs:
+  sync-dou:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Fetch DOU RSS and push to JobFeed Worker
+        env:
+          INGEST_TOKEN: ${{ secrets.INGEST_TOKEN }}
+          JOBFEED_INGEST_URL: ${{ vars.JOBFEED_INGEST_URL }}
+        run: node apps/scraper-worker/scripts/syncDou.mjs

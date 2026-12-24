@@ -1,0 +1,143 @@
+-- Seed data для локальної перевірки JobFeed (Cloudflare D1)
+-- Ідемпотентне заповнення джерел, тестових вакансій та історії запусків
+
+INSERT OR IGNORE INTO sources (slug, name, base_url, is_active, parser_type, last_synced_at) VALUES
+  ('djinni', 'Djinni', 'https://djinni.co/jobs/?all_keywords=Vue', 1, 'html', CAST(strftime('%s', 'now', '-25 minutes') AS INTEGER) * 1000),
+  ('dou', 'DOU', 'https://jobs.dou.ua/vacancies/feeds/?search=Vue', 1, 'html', CAST(strftime('%s', 'now', '-24 minutes') AS INTEGER) * 1000),
+  ('linkedin', 'LinkedIn', 'https://www.linkedin.com/jobs/search/?keywords=Vue%20OR%20Nuxt', 0, 'browser', CAST(strftime('%s', 'now', '-4 hours') AS INTEGER) * 1000);
+
+INSERT OR IGNORE INTO jobs (
+  source, external_id, title, company, salary_min, salary_max, currency,
+  location, experience_years, tags, description_snippet, full_description,
+  url, status, published_at, created_at
+) VALUES
+  (
+    'djinni',
+    'djinni-701241',
+    'Senior Frontend Engineer (Svelte 5 / TypeScript)',
+    'NovaEdge Labs',
+    4200,
+    5800,
+    'USD',
+    'Віддалено (Україна / ЄС)',
+    4,
+    '["Svelte","TypeScript","Tailwind","Cloudflare","Remote"]',
+    'Шукаємо Senior Frontend-інженера для розвитку високошвидкісного SaaS-дашборду на SvelteKit, Svelte 5 Runes та Cloudflare Workers.',
+    'NovaEdge Labs будує аналітичну платформу реального часу для e-commerce команд. Ми перейшли на Svelte 5 Runes, Tailwind CSS v4 та Cloudflare D1/Workers для мінімальної затримки інтерфейсу.\n\nЩо ви будете робити:\n• Проєктувати модульну UI-систему та складні інтерактивні таблиці.\n• Оптимізувати SSR та кешування на Edge.\n• Співпрацювати напряму з продуктовою командою без зайвої бюрократії.\n\nВимоги:\n• 4+ роки комерційного досвіду з TypeScript.\n• Глибоке розуміння реактивності Svelte або сучасних фреймворків.\n• Досвід з REST/GraphQL та базовим SQL.',
+    'https://djinni.co/jobs/701241-senior-frontend-engineer-svelte/',
+    'new',
+    CAST(strftime('%s', 'now', '-2 hours') AS INTEGER) * 1000,
+    CAST(strftime('%s', 'now', '-2 hours') AS INTEGER) * 1000
+  ),
+  (
+    'djinni',
+    'djinni-701298',
+    'Full-Stack TypeScript Developer (Cloudflare / Node.js)',
+    'Skyline Fintech',
+    3500,
+    4800,
+    'USD',
+    'Київ / Гібрид',
+    3,
+    '["TypeScript","Node.js","Cloudflare","PostgreSQL","React"]',
+    'Розробка платіжних сервісів, мікросервісів на Cloudflare Workers та внутрішніх інструментів адміністрування.',
+    'Skyline Fintech створює B2B-інфраструктуру для миттєвих транзакцій. Шукаємо Full-Stack розробника, який однаково впевнено почувається в TypeScript на бекенді й фронтенді.\n\nСтек: TypeScript, Cloudflare Workers, Queues, Drizzle ORM, PostgreSQL, React.\nПропонуємо гнучкий гібридний графік, 20 робочих днів відпустки та бюджет на навчання.',
+    'https://djinni.co/jobs/701298-fullstack-typescript-developer/',
+    'saved',
+    CAST(strftime('%s', 'now', '-5 hours') AS INTEGER) * 1000,
+    CAST(strftime('%s', 'now', '-5 hours') AS INTEGER) * 1000
+  ),
+  (
+    'dou',
+    'dou-184512',
+    'Middle Front-End Developer (TypeScript / SvelteKit)',
+    'Krono Product Studio',
+    2600,
+    3600,
+    'USD',
+    'Віддалено',
+    2,
+    '["Svelte","TypeScript","Tailwind","Vite","Remote"]',
+    'Продуктова команда у пошуку Middle Front-End розробника для платформи моніторингу логістики та карт у реальному часі.',
+    'Krono Product Studio розробляє власний продукт для автоматизації європейської логістики.\n\nНаші задачі:\n• Створення швидких інтерфейсів на SvelteKit + Tailwind CSS.\n• Інтеграція WebSockets для live-оновлень маршрутів.\n• Написання юніт-тестів у Vitest та участь у code review.',
+    'https://jobs.dou.ua/companies/krono-studio/vacancies/184512/',
+    'new',
+    CAST(strftime('%s', 'now', '-7 hours') AS INTEGER) * 1000,
+    CAST(strftime('%s', 'now', '-7 hours') AS INTEGER) * 1000
+  ),
+  (
+    'dou',
+    'dou-184601',
+    'Lead Backend Engineer (Go / Distributed Queues)',
+    'Vector Data Systems',
+    5200,
+    6800,
+    'USD',
+    'Львів / Гібрид',
+    5,
+    '["Go","PostgreSQL","Cloudflare","Queues","Docker"]',
+    'Архітектура високонавантаженого пайплайну збору та агрегації даних із мільйонами подій на годину.',
+    'Vector Data Systems обробляє телеметрію та пошукові індекси для клієнтів у США та Європі.\n\nПотрібен Lead Backend Engineer із досвідом побудови черг повідомлень, дедуплікації та оптимізації SQLite/PostgreSQL.\nМи цінуємо інженерну культуру, прозорість і відсутність мікроменеджменту.',
+    'https://jobs.dou.ua/companies/vector-data/vacancies/184601/',
+    'applied',
+    CAST(strftime('%s', 'now', '-14 hours') AS INTEGER) * 1000,
+    CAST(strftime('%s', 'now', '-14 hours') AS INTEGER) * 1000
+  ),
+  (
+    'linkedin',
+    'li-394810224',
+    'Staff Product Engineer (Edge / TypeScript)',
+    'Linearity EU',
+    5500,
+    7200,
+    'EUR',
+    'Remote (Europe)',
+    6,
+    '["TypeScript","Svelte","Cloudflare","PostgreSQL","Remote"]',
+    'Приєднуйтесь до невеликої розподіленої європейської команди, що створює швидкі девелоперські інструменти на Edge-інфраструктурі.',
+    'Linearity EU — повністю віддалена продуктова компанія, орієнтована на якість UX та субмілісекундну швидкодію.\n\nВи будете відповідати за end-to-end фічі від схеми БД до полірування анімацій у браузері.\nКомпенсація в EUR + опціони + щорічні командні ретріти.',
+    'https://www.linkedin.com/jobs/view/394810224/',
+    'saved',
+    CAST(strftime('%s', 'now', '-1 day') AS INTEGER) * 1000,
+    CAST(strftime('%s', 'now', '-1 day') AS INTEGER) * 1000
+  ),
+  (
+    'djinni',
+    'djinni-700912',
+    'Python Backend Engineer (Scraping & Data Pipelines)',
+    'PulseMetrics AI',
+    3000,
+    4300,
+    'USD',
+    'Віддалено',
+    3,
+    '["Python","PostgreSQL","Docker","Remote"]',
+    'Побудова масштабованих краулерів, нормалізація неструктурованих HTML-даних та моніторинг якості пайплайнів.',
+    'PulseMetrics AI збирає ринкову аналітику з відкритих джерел по всьому світу.\n\nПотрібен інженер, який вміє писати стійкі парсери, працювати з чергами, проксі та антибот-механізмами, а також підтримувати чисту тестовану архітектуру.',
+    'https://djinni.co/jobs/700912-python-backend-engineer/',
+    'new',
+    CAST(strftime('%s', 'now', '-2 days') AS INTEGER) * 1000,
+    CAST(strftime('%s', 'now', '-2 days') AS INTEGER) * 1000
+  ),
+  (
+    'dou',
+    'dou-183990',
+    'DevOps / Cloudflare Platform Engineer',
+    'CloudBridge UA',
+    3800,
+    5000,
+    'USD',
+    'Київ / Гібрид',
+    3,
+    '["Cloudflare","Node.js","TypeScript","Terraform"]',
+    'Налаштування Cloudflare Workers, D1, Queues, CI/CD пайплайнів та спостережуваності для SaaS-клієнтів.',
+    'CloudBridge UA допомагає продуктовим стартапам мігрувати на serverless edge-архітектуру.\n\nСтек: Cloudflare Workers, Wrangler, D1, KV, R2, GitHub Actions, Terraform.',
+    'https://jobs.dou.ua/companies/cloudbridge/vacancies/183990/',
+    'new',
+    CAST(strftime('%s', 'now', '-3 days') AS INTEGER) * 1000,
+    CAST(strftime('%s', 'now', '-3 days') AS INTEGER) * 1000
+  );
+
+INSERT INTO scrape_runs (source, status, jobs_found, jobs_created, duration_ms, error_message, created_at) VALUES
+  ('djinni', 'success', 24, 3, 840, NULL, CAST(strftime('%s', 'now', '-25 minutes') AS INTEGER) * 1000),
+  ('dou', 'success', 19, 3, 620, NULL, CAST(strftime('%s', 'now', '-24 minutes') AS INTEGER) * 1000);

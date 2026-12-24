@@ -1,0 +1,472 @@
+import type {
+  CandidateProfile,
+  DuplicateSourceLink,
+  FreshJobStamp,
+  JobRecord,
+  JobSort,
+  JobsFilterParams,
+  JobsStats,
+  JobStatus,
+  SourceSlug
+} from '@jobfeed/shared';
+import {
+  isProfileConfigured,
+  scoreJobRelevance,
+  SOURCE_SLUGS,
+  TRACKER_STATUSES
+} from '@jobfeed/shared';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL
+} from 'drizzle-orm';
+import type { JobFeedDb } from '../../client/createDb.ts';
+import { jobs } from '../../schema/jobs.ts';
+import { scrapeRuns } from '../../schema/scrapeRuns.ts';
+
+export interface JobsListResult {
+  items: JobRecord[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  freshStamps: FreshJobStamp[];
+}
+
+const DEFAULT_PAGE_SIZE = 12;
+export const STALE_FEED_DAYS = 7;
+const INGEST_WAVE_BUCKET_MS = 15 * 60 * 1000;
+
+export const PROCESSED_STATUSES: ReadonlySet<JobStatus> = new Set<JobStatus>([
+  'applied',
+  'interview',
+  'offer',
+  'rejected'
+]);
+
+export function isProcessedJobStatus(status: JobStatus): boolean {
+  return PROCESSED_STATUSES.has(status);
+}
+
+/**
+ * 3-рівневий пріоритет стрічки:
+ * 0 — свіжі активні (new/saved, <= 7 днів) -> завжди зверху
+ * 1 — старіші активні (new/saved, > 7 днів) -> середина
+ * 2 — вже опрацьовані (applied/interview/offer/rejected) -> завжди вниз
+ */
+export function getFeedPriorityTier(
+  job: Pick<JobRecord, 'status' | 'publishedAt' | 'createdAt'>,
+  nowMs = Date.now()
+): 0 | 1 | 2 {
+  if (isProcessedJobStatus(job.status)) return 2;
+
+  const staleCutoffMs = nowMs - STALE_FEED_DAYS * 24 * 60 * 60 * 1000;
+  const freshestTs = Math.max(job.createdAt.getTime(), job.publishedAt.getTime());
+  return freshestTs >= staleCutoffMs ? 0 : 1;
+}
+
+export function sortJobsForFeed(
+  items: JobRecord[],
+  options: {
+    sort: JobSort;
+    hasProfile: boolean;
+    applyTieredRanking?: boolean;
+    nowMs?: number;
+  }
+): JobRecord[] {
+  const nowMs = options.nowMs ?? Date.now();
+  const applyTiered = options.applyTieredRanking ?? true;
+
+  const compareNewest = (a: JobRecord, b: JobRecord): number => {
+    const waveA = Math.floor(a.createdAt.getTime() / INGEST_WAVE_BUCKET_MS);
+    const waveB = Math.floor(b.createdAt.getTime() / INGEST_WAVE_BUCKET_MS);
+    if (waveB !== waveA) return waveB - waveA;
+
+    const pubDiff = b.publishedAt.getTime() - a.publishedAt.getTime();
+    if (pubDiff !== 0) return pubDiff;
+
+    return b.id - a.id;
+  };
+
+  return [...items].sort((a, b) => {
+    if (applyTiered) {
+      const tierDiff = getFeedPriorityTier(a, nowMs) - getFeedPriorityTier(b, nowMs);
+      if (tierDiff !== 0) return tierDiff;
+    }
+
+    if (options.sort === 'relevance' && options.hasProfile) {
+      const scoreDiff = (b.relevance?.score ?? 0) - (a.relevance?.score ?? 0);
+      if (scoreDiff !== 0) return scoreDiff;
+      return compareNewest(a, b);
+    }
+
+    if (options.sort === 'salary') {
+      const salDiff = toUsdComparableSalary(b) - toUsdComparableSalary(a);
+      if (salDiff !== 0) return salDiff;
+      return compareNewest(a, b);
+    }
+
+    return compareNewest(a, b);
+  });
+}
+
+const STATUS_PRIORITY: Record<JobStatus, number> = {
+  offer: 6,
+  interview: 5,
+  applied: 4,
+  saved: 3,
+  new: 2,
+  rejected: 1,
+  hidden: 0
+};
+
+function normalizeDedupeToken(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function buildCrossSourceKey(job: JobRecord): string {
+  const company = normalizeDedupeToken(job.company).split(' ')[0] ?? '';
+  const title = normalizeDedupeToken(job.title);
+  if (!company || title.length < 6) return `id:${job.id}`;
+  return `${company}::${title}`;
+}
+
+/**
+ * Склеює однакові вакансії з різних джерел (наприклад, Djinni + DOU) в одну картку,
+ * зберігаючи посилання на всі оригінали та обираючи найповніший опис і зарплату.
+ */
+export function mergeCrossSourceDuplicates(records: JobRecord[]): JobRecord[] {
+  const byKey = new Map<string, JobRecord>();
+  const ordered: JobRecord[] = [];
+
+  for (const job of records) {
+    const key = buildCrossSourceKey(job);
+    const existing = byKey.get(key);
+
+    if (!existing) {
+      const initial: JobRecord = {
+        ...job,
+        duplicateSources: [{ source: job.source, url: job.url, jobId: job.id }]
+      };
+      byKey.set(key, initial);
+      ordered.push(initial);
+      continue;
+    }
+
+    // Не склеюємо дві різні вакансії з одного джерела
+    const existingLinks = existing.duplicateSources ?? [];
+    if (existingLinks.some((link) => link.source === job.source)) {
+      const standalone: JobRecord = {
+        ...job,
+        duplicateSources: [{ source: job.source, url: job.url, jobId: job.id }]
+      };
+      ordered.push(standalone);
+      continue;
+    }
+
+    const mergedLinks: DuplicateSourceLink[] = [
+      ...existingLinks,
+      { source: job.source, url: job.url, jobId: job.id }
+    ];
+
+    const preferIncomingStatus = STATUS_PRIORITY[job.status] > STATUS_PRIORITY[existing.status];
+    const hasSalary = existing.salaryMin !== null || existing.salaryMax !== null;
+    const incomingHasSalary = job.salaryMin !== null || job.salaryMax !== null;
+    const preferIncomingDesc =
+      (job.fullDescription?.length ?? 0) > (existing.fullDescription?.length ?? 0);
+
+    const mergedTags = Array.from(new Set([...existing.tags, ...job.tags])).slice(0, 8);
+
+    existing.duplicateSources = mergedLinks;
+    existing.tags = mergedTags;
+    if (!hasSalary && incomingHasSalary) {
+      existing.salaryMin = job.salaryMin;
+      existing.salaryMax = job.salaryMax;
+      existing.currency = job.currency;
+    }
+    if (preferIncomingDesc && job.fullDescription) {
+      existing.fullDescription = job.fullDescription;
+    }
+    if (!existing.location && job.location) {
+      existing.location = job.location;
+    }
+    if (existing.experienceYears === null && job.experienceYears !== null) {
+      existing.experienceYears = job.experienceYears;
+    }
+    if (preferIncomingStatus) {
+      existing.status = job.status;
+    }
+    if (!existing.notes && job.notes) {
+      existing.notes = job.notes;
+    }
+    if (job.publishedAt.getTime() > existing.publishedAt.getTime()) {
+      existing.publishedAt = job.publishedAt;
+    }
+  }
+
+  return ordered;
+}
+
+function toUsdComparableSalary(job: JobRecord): number {
+  const val = job.salaryMax ?? job.salaryMin ?? 0;
+  if (val <= 0) return 0;
+  if (job.currency === 'UAH') return Math.round(val / 41);
+  if (job.currency === 'EUR') return Math.round(val * 1.08);
+  return val;
+}
+
+export async function getJobsList(
+  db: JobFeedDb,
+  filters: JobsFilterParams = {},
+  profile: CandidateProfile | null = null
+): Promise<JobsListResult> {
+  const page = Math.max(1, filters.page ?? 1);
+  const pageSize = Math.min(50, Math.max(1, filters.pageSize ?? DEFAULT_PAGE_SIZE));
+  const hasProfile = isProfileConfigured(profile);
+  const sort = filters.sort ?? 'newest';
+  const minScore =
+    hasProfile &&
+    typeof filters.minScore === 'number' &&
+    Number.isFinite(filters.minScore) &&
+    filters.minScore > 0
+      ? filters.minScore
+      : null;
+  const sinceMs =
+    typeof filters.since === 'number' && Number.isFinite(filters.since) && filters.since > 0
+      ? filters.since
+      : null;
+
+  const conditions: SQL[] = [];
+
+  if (filters.status && filters.status !== 'all') {
+    conditions.push(eq(jobs.status, filters.status));
+  } else {
+    conditions.push(ne(jobs.status, 'hidden'));
+  }
+
+  if (filters.sources && filters.sources.length > 0) {
+    conditions.push(inArray(jobs.source, filters.sources));
+  }
+
+  if (filters.q && filters.q.trim().length > 0) {
+    const pattern = `%${filters.q.trim().toLowerCase()}%`;
+    const searchClause = or(
+      sql`lower(${jobs.title}) like ${pattern}`,
+      sql`lower(${jobs.company}) like ${pattern}`,
+      sql`lower(${jobs.descriptionSnippet}) like ${pattern}`,
+      sql`lower(${jobs.fullDescription}) like ${pattern}`,
+      sql`lower(${jobs.tags}) like ${pattern}`
+    );
+    if (searchClause) conditions.push(searchClause);
+  }
+
+  if (filters.tags && filters.tags.length > 0) {
+    for (const tag of filters.tags) {
+      const pattern = `%${tag.toLowerCase()}%`;
+      const tagClause = or(
+        sql`lower(${jobs.tags}) like ${pattern}`,
+        sql`lower(${jobs.title}) like ${pattern}`,
+        sql`lower(${jobs.descriptionSnippet}) like ${pattern}`
+      );
+      if (tagClause) conditions.push(tagClause);
+    }
+  }
+
+  if (typeof filters.experienceMax === 'number' && Number.isFinite(filters.experienceMax)) {
+    const expClause = or(
+      lte(jobs.experienceYears, filters.experienceMax),
+      sql`${jobs.experienceYears} is null`
+    );
+    if (expClause) conditions.push(expClause);
+  }
+
+  if (filters.workFormat && filters.workFormat !== 'all') {
+    if (filters.workFormat === 'remote') {
+      const remoteClause = or(
+        sql`lower(${jobs.location}) like '%віддалено%'`,
+        sql`lower(${jobs.location}) like '%remote%'`,
+        sql`lower(${jobs.location}) like '%весь світ%'`
+      );
+      if (remoteClause) conditions.push(remoteClause);
+    } else if (filters.workFormat === 'hybrid') {
+      const hybridClause = or(
+        sql`lower(${jobs.location}) like '%гібрид%'`,
+        sql`lower(${jobs.location}) like '%hybrid%'`
+      );
+      if (hybridClause) conditions.push(hybridClause);
+    } else if (filters.workFormat === 'office') {
+      const officeClause = or(
+        sql`lower(${jobs.location}) like '%офіс%'`,
+        sql`lower(${jobs.location}) like '%office%'`
+      );
+      if (officeClause) conditions.push(officeClause);
+    }
+  }
+
+  if (typeof filters.salaryMin === 'number' && filters.salaryMin > 0) {
+    const salaryClause = or(
+      gte(jobs.salaryMax, filters.salaryMin),
+      gte(jobs.salaryMin, filters.salaryMin)
+    );
+    if (salaryClause) conditions.push(salaryClause);
+  }
+
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const rawRows = await db
+    .select()
+    .from(jobs)
+    .where(whereClause)
+    .orderBy(desc(jobs.publishedAt), desc(jobs.id))
+    .limit(300);
+
+  const normalizedRows: JobRecord[] = rawRows.map((row) => ({
+    ...row,
+    tags: Array.isArray(row.tags) ? row.tags : []
+  }));
+
+  const merged = mergeCrossSourceDuplicates(normalizedRows);
+
+  let enriched: JobRecord[] = merged.map((job) => ({
+    ...job,
+    relevance: scoreJobRelevance(job, profile)
+  }));
+
+  if (minScore !== null) {
+    enriched = enriched.filter((item) => (item.relevance?.score ?? 0) >= minScore);
+  }
+
+  // Збираємо мітки всіх активних «нових» вакансій у поточній вибірці до пагінації та since-фільтра
+  const freshStamps: FreshJobStamp[] = enriched
+    .filter((item) => item.status === 'new')
+    .map((item) => ({ id: item.id, createdAt: item.createdAt.getTime() }));
+
+  if (sinceMs !== null) {
+    enriched = enriched.filter(
+      (item) => item.status === 'new' && item.createdAt.getTime() > sinceMs
+    );
+  }
+
+  const applyTieredRanking = !filters.status || filters.status === 'all';
+  enriched = sortJobsForFeed(enriched, {
+    sort,
+    hasProfile,
+    applyTieredRanking
+  });
+
+  const total = enriched.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * pageSize;
+  const items = enriched.slice(start, start + pageSize);
+
+  return {
+    items,
+    total,
+    page: safePage,
+    pageSize,
+    totalPages,
+    freshStamps
+  };
+}
+
+export async function getTrackerJobs(
+  db: JobFeedDb,
+  profile: CandidateProfile | null = null
+): Promise<JobRecord[]> {
+  const rows = await db
+    .select()
+    .from(jobs)
+    .where(inArray(jobs.status, [...TRACKER_STATUSES]))
+    .orderBy(desc(jobs.stageUpdatedAt), desc(jobs.appliedAt), desc(jobs.createdAt));
+
+  return rows.map((row) => {
+    const normalized: JobRecord = {
+      ...row,
+      tags: Array.isArray(row.tags) ? row.tags : []
+    };
+    return {
+      ...normalized,
+      relevance: scoreJobRelevance(normalized, profile)
+    };
+  });
+}
+
+/**
+ * Автоархівація: ховає непрочитані ('new') вакансії, старіші за `maxAgeDays` днів.
+ */
+export async function archiveStaleJobs(
+  db: JobFeedDb,
+  maxAgeDays = 21
+): Promise<number> {
+  const cutoff = new Date(Date.now() - maxAgeDays * 24 * 60 * 60 * 1000);
+  const archived = await db
+    .update(jobs)
+    .set({ status: 'hidden' })
+    .where(and(eq(jobs.status, 'new'), lt(jobs.publishedAt, cutoff)))
+    .returning({ id: jobs.id });
+
+  return archived.length;
+}
+
+export async function getJobsStats(db: JobFeedDb): Promise<JobsStats> {
+  const startedAt = Date.now();
+  const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
+
+  const [totalRows, last24hRows, savedRows, sourceRows, latestRunRows] = await Promise.all([
+    db.select({ total: count() }).from(jobs).where(ne(jobs.status, 'hidden')),
+    db
+      .select({ total: count() })
+      .from(jobs)
+      .where(and(ne(jobs.status, 'hidden'), gte(jobs.createdAt, since24h))),
+    db
+      .select({ total: count() })
+      .from(jobs)
+      .where(inArray(jobs.status, [...TRACKER_STATUSES])),
+    db
+      .select({ source: jobs.source, total: count() })
+      .from(jobs)
+      .where(ne(jobs.status, 'hidden'))
+      .groupBy(jobs.source),
+    db.select().from(scrapeRuns).orderBy(desc(scrapeRuns.createdAt)).limit(1)
+  ]);
+
+  const dbLatencyMs = Math.max(1, Date.now() - startedAt);
+
+  const bySource = SOURCE_SLUGS.reduce<Record<SourceSlug, number>>(
+    (acc, slug) => {
+      acc[slug] = 0;
+      return acc;
+    },
+    { djinni: 0, dou: 0, happymonday: 0, linkedin: 0, manual: 0 }
+  );
+
+  for (const row of sourceRows) {
+    bySource[row.source] = row.total;
+  }
+
+  const latestRun = latestRunRows[0];
+
+  return {
+    total: totalRows[0]?.total ?? 0,
+    addedLast24h: last24hRows[0]?.total ?? 0,
+    savedCount: savedRows[0]?.total ?? 0,
+    bySource,
+    dbLatencyMs,
+    lastRunAt: latestRun?.createdAt ?? null,
+    lastRunStatus: latestRun?.status ?? null
+  };
+}

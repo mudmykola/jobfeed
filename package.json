@@ -1,0 +1,29 @@
+{
+  "name": "jobfeed",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.28.2",
+  "scripts": {
+    "dev": "pnpm --filter @jobfeed/web dev",
+    "dev:worker": "pnpm --filter @jobfeed/scraper-worker dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "db:generate": "pnpm --filter @jobfeed/db drizzle-kit generate",
+    "db:migrate:local": "node packages/db/scripts/applyLocalD1.mjs",
+    "db:seed:local": "node packages/db/scripts/applyLocalD1.mjs --seed",
+    "db:migrate:wrangler": "pnpm --filter @jobfeed/scraper-worker db:migrate:local",
+    "db:seed:wrangler": "pnpm --filter @jobfeed/scraper-worker db:seed:local",
+    "scrape:local": "pnpm --filter @jobfeed/scraper-worker scrape:local",
+    "scrape:reset": "pnpm --filter @jobfeed/scraper-worker scrape:reset",
+    "sync:dou": "node apps/scraper-worker/scripts/syncDou.mjs",
+    "deploy:worker": "pnpm --filter @jobfeed/scraper-worker run deploy",
+    "deploy:web": "pnpm --filter @jobfeed/web run deploy",
+    "db:migrate:remote": "pnpm --filter @jobfeed/scraper-worker exec wrangler d1 migrations apply jobfeed-db --remote"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250404.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

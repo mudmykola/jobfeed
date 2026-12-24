@@ -1,0 +1,27 @@
+{
+  "name": "@jobfeed/scraper-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --persist-to ../../.wrangler/state",
+    "build": "XDG_CONFIG_HOME=../../.wrangler/config WRANGLER_LOG=none wrangler deploy --dry-run --outdir dist",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply jobfeed-db --local --persist-to ../../.wrangler/state",
+    "db:seed:local": "wrangler d1 execute jobfeed-db --local --persist-to ../../.wrangler/state --file=../../packages/db/seed.sql",
+    "scrape:local": "node scripts/scrapeLocal.mjs",
+    "scrape:reset": "node scripts/scrapeLocal.mjs --clear"
+  },
+  "dependencies": {
+    "@jobfeed/db": "workspace:*",
+    "@jobfeed/shared": "workspace:*",
+    "linkedom": "^0.18.9"
+  },
+  "devDependencies": {
+    "@cloudflare/puppeteer": "^0.0.15",
+    "@cloudflare/workers-types": "^4.20250404.0",
+    "typescript": "^5.8.2",
+    "wrangler": "^4.10.0"
+  }
+}

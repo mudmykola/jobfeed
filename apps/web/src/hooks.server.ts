@@ -1,0 +1,148 @@
+import type { Handle } from '@sveltejs/kit';
+
+let cachedLocalD1: D1Database | null = null;
+
+function normalizeParam(value: unknown): string | number | bigint | Uint8Array | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'boolean') return value ? 1 : 0;
+  if (value instanceof Date) return value.getTime();
+  if (
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'bigint' ||
+    value instanceof Uint8Array
+  ) {
+    return value;
+  }
+  return String(value);
+}
+
+async function getDevLocalD1(): Promise<D1Database> {
+  if (cachedLocalD1) return cachedLocalD1;
+
+  const sqliteModule = 'node:sqlite';
+  const pathModule = 'node:path';
+  const { DatabaseSync } = (await import(/* @vite-ignore */ sqliteModule)) as {
+    DatabaseSync: new (filename: string) => {
+      exec(sql: string): void;
+      prepare(sql: string): {
+        all(...params: unknown[]): Record<string, unknown>[];
+        get(...params: unknown[]): Record<string, unknown> | undefined;
+        run(...params: unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint };
+        setReturnArrays?: (enabled: boolean) => void;
+      };
+    };
+  };
+  const path = (await import(/* @vite-ignore */ pathModule)) as {
+    resolve(...paths: string[]): string;
+  };
+
+  const dbPath = path.resolve(process.cwd(), '../../.wrangler/state/local-d1.sqlite');
+  const sqlite = new DatabaseSync(dbPath);
+  sqlite.exec('PRAGMA foreign_keys = ON;');
+
+  const createStatement = (sqlText: string, boundParams: unknown[] = []): D1PreparedStatement => {
+    const stmtProxy = {
+      bind(...values: unknown[]) {
+        return createStatement(sqlText, values.map(normalizeParam));
+      },
+      async first<T = unknown>(colName?: string): Promise<T | null> {
+        const stmt = sqlite.prepare(sqlText);
+        const row = stmt.get(...boundParams);
+        if (!row) return null;
+        if (colName) return (row[colName] as T) ?? null;
+        return row as T;
+      },
+      async run<T = Record<string, unknown>>() {
+        const stmt = sqlite.prepare(sqlText);
+        const info = stmt.run(...boundParams);
+        return {
+          results: [] as T[],
+          success: true,
+          meta: {
+            duration: 1,
+            size_after: 0,
+            rows_read: 0,
+            rows_written: Number(info.changes ?? 0),
+            last_row_id: Number(info.lastInsertRowid ?? 0),
+            changed_db: Number(info.changes ?? 0) > 0,
+            changes: Number(info.changes ?? 0)
+          }
+        };
+      },
+      async all<T = Record<string, unknown>>() {
+        const stmt = sqlite.prepare(sqlText);
+        const rows = stmt.all(...boundParams);
+        return {
+          results: rows as T[],
+          success: true,
+          meta: {
+            duration: 1,
+            size_after: 0,
+            rows_read: rows.length,
+            rows_written: 0,
+            last_row_id: 0,
+            changed_db: false,
+            changes: 0
+          }
+        };
+      },
+      async raw<T = unknown[]>(options?: { columnNames?: boolean }) {
+        const stmt = sqlite.prepare(sqlText);
+        if (typeof stmt.setReturnArrays === 'function') {
+          stmt.setReturnArrays(true);
+          const rows = stmt.all(...boundParams) as unknown as T[];
+          return rows;
+        }
+        const rows = stmt.all(...boundParams);
+        const mapped = rows.map((row) => Object.values(row)) as unknown as T[];
+        if (options?.columnNames && rows[0]) {
+          return [Object.keys(rows[0]) as unknown as T, ...mapped];
+        }
+        return mapped;
+      }
+    };
+
+    return stmtProxy as unknown as D1PreparedStatement;
+  };
+
+  cachedLocalD1 = {
+    prepare(query: string) {
+      return createStatement(query);
+    },
+    async batch<T = unknown>(statements: D1PreparedStatement[]) {
+      const results = [];
+      for (const stmt of statements) {
+        results.push(await stmt.all<T>());
+      }
+      return results;
+    },
+    async exec(query: string) {
+      sqlite.exec(query);
+      return { count: 1, duration: 1 };
+    },
+    async dump() {
+      return new ArrayBuffer(0);
+    },
+    withSession() {
+      return cachedLocalD1 as unknown as D1DatabaseSession;
+    }
+  } as unknown as D1Database;
+
+  return cachedLocalD1;
+}
+
+export const handle: Handle = async ({ event, resolve }) => {
+  if (import.meta.env.DEV && !event.platform?.env?.DB) {
+    const localDb = await getDevLocalD1();
+    event.platform = {
+      ...(event.platform ?? ({} as App.Platform)),
+      env: {
+        ...(event.platform?.env ?? {}),
+        DB: localDb
+      }
+    };
+  }
+
+  return resolve(event);
+};

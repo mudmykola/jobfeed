@@ -1,0 +1,67 @@
+import type { ParserType, SourceSlug } from '@jobfeed/shared';
+import { and, asc, eq, ne } from 'drizzle-orm';
+import type { JobFeedDb } from '../../client/createDb.ts';
+import { sources, type SourceRow } from '../../schema/sources.ts';
+
+export async function getActiveSources(db: JobFeedDb): Promise<SourceRow[]> {
+  return db
+    .select()
+    .from(sources)
+    .where(and(eq(sources.isActive, true), ne(sources.slug, 'manual')))
+    .orderBy(asc(sources.id));
+}
+
+export async function getAllSources(db: JobFeedDb): Promise<SourceRow[]> {
+  return db
+    .select()
+    .from(sources)
+    .where(ne(sources.slug, 'manual'))
+    .orderBy(asc(sources.id));
+}
+
+export interface UpsertSourceInput {
+  slug: SourceSlug;
+  name: string;
+  baseUrl: string;
+  parserType: ParserType;
+  isActive?: boolean;
+}
+
+export async function upsertSource(
+  db: JobFeedDb,
+  input: UpsertSourceInput
+): Promise<SourceRow | null> {
+  const existing = await db
+    .select()
+    .from(sources)
+    .where(eq(sources.slug, input.slug))
+    .limit(1);
+
+  if (existing[0]) {
+    const updated = await db
+      .update(sources)
+      .set({
+        name: input.name,
+        baseUrl: input.baseUrl,
+        parserType: input.parserType,
+        isActive: input.isActive ?? existing[0].isActive
+      })
+      .where(eq(sources.id, existing[0].id))
+      .returning();
+
+    return updated[0] ?? null;
+  }
+
+  const inserted = await db
+    .insert(sources)
+    .values({
+      slug: input.slug,
+      name: input.name,
+      baseUrl: input.baseUrl,
+      parserType: input.parserType,
+      isActive: input.isActive ?? true
+    })
+    .returning();
+
+  return inserted[0] ?? null;
+}

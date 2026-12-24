@@ -1,0 +1,28 @@
+name = "jobfeed-web"
+main = ".svelte-kit/cloudflare/_worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+binding = "ASSETS"
+directory = ".svelte-kit/cloudflare"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "jobfeed-db"
+database_id = "fb145a99-6755-4a41-9259-511a5fdfa4ef"
+migrations_dir = "../../packages/db/migrations"
+
+[[kv_namespaces]]
+binding = "JOBFEED_DEDUP_KV"
+id = "ffe7bb1f23d641bc9fe1052f210a7f3b"
+
+[[queues.producers]]
+binding = "SCRAPE_QUEUE"
+queue = "jobfeed-scrape-queue"

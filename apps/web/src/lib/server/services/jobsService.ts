@@ -1,0 +1,95 @@
+import {
+  createDb,
+  createManualJob,
+  getAllSources,
+  getJobsList,
+  getJobsStats,
+  getTrackerAnalytics,
+  getTrackerJobs,
+  toggleSource,
+  updateJobStatus,
+  upsertSource,
+  type CreateManualJobInput,
+  type JobsListResult,
+  type UpdateJobPayload,
+  type UpsertSourceInput
+} from '@jobfeed/db';
+import type {
+  CandidateProfile,
+  JobRecord,
+  JobsFilterParams,
+  JobsStats,
+  JobStatus,
+  TrackerAnalytics
+} from '@jobfeed/shared';
+
+export interface DashboardPayload {
+  jobs: JobsListResult;
+  stats: JobsStats;
+  sourcesCount: number;
+  activeSourcesCount: number;
+}
+
+export interface TrackerPagePayload {
+  jobs: JobRecord[];
+  analytics: TrackerAnalytics;
+}
+
+export async function loadDashboardData(
+  d1: D1Database,
+  filters: JobsFilterParams,
+  profile: CandidateProfile | null = null
+): Promise<DashboardPayload> {
+  const db = createDb(d1);
+  const [jobs, stats, allSources] = await Promise.all([
+    getJobsList(db, filters, profile),
+    getJobsStats(db),
+    getAllSources(db)
+  ]);
+
+  return {
+    jobs,
+    stats,
+    sourcesCount: allSources.length,
+    activeSourcesCount: allSources.filter((s) => s.isActive).length
+  };
+}
+
+export async function loadTrackerPageData(
+  d1: D1Database,
+  profile: CandidateProfile | null = null
+): Promise<TrackerPagePayload> {
+  const db = createDb(d1);
+  const trackerJobs = await getTrackerJobs(db, profile);
+  const analytics = await getTrackerAnalytics(db, trackerJobs, profile);
+  return { jobs: trackerJobs, analytics };
+}
+
+export async function addManualJob(d1: D1Database, input: CreateManualJobInput) {
+  const db = createDb(d1);
+  return createManualJob(db, input);
+}
+
+export async function changeJobStatus(
+  d1: D1Database,
+  jobId: number,
+  statusOrPayload: JobStatus | UpdateJobPayload
+) {
+  const db = createDb(d1);
+  return updateJobStatus(db, jobId, statusOrPayload);
+}
+
+export async function listSources(d1: D1Database) {
+  const db = createDb(d1);
+  return getAllSources(db);
+}
+
+export async function setSourceActive(d1: D1Database, sourceId: number, isActive: boolean) {
+  const db = createDb(d1);
+  return toggleSource(db, sourceId, isActive);
+}
+
+export async function saveSourceConfig(d1: D1Database, input: UpsertSourceInput) {
+  const db = createDb(d1);
+  return upsertSource(db, input);
+}
