@@ -1,6 +1,7 @@
 import type { JobRecord } from '@jobfeed/shared';
 import { describe, expect, it } from 'vitest';
 import {
+  countTagsFromRows,
   getFeedPriorityTier,
   mergeCrossSourceDuplicates,
   sortJobsForFeed
@@ -120,5 +121,21 @@ describe('sortJobsForFeed (3-tier freshness & processed ranking)', () => {
     );
     // Fresh tier (3, 4) still stays above stale (2) and applied (1) even with lower score!
     expect(sortedRelevance.map((j) => j.id)).toEqual([3, 4, 2, 1]);
+  });
+});
+
+describe('countTagsFromRows', () => {
+  it('tallies unique tags per job across active rows', () => {
+    const counts = countTagsFromRows([
+      { tags: ['Vue', 'TypeScript', 'Vue'] },
+      { tags: ['Shopify', 'TypeScript'] },
+      { tags: null }
+    ]);
+
+    expect(counts).toEqual({
+      Vue: 1,
+      TypeScript: 2,
+      Shopify: 1
+    });
   });
 });

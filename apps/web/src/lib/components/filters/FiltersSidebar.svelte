@@ -1,9 +1,9 @@
 <script lang="ts">
   import {
     JOB_STATUS_LABELS,
-    POPULAR_TAGS,
     type JobStatus,
     type SourceSlug,
+    type TagMatchMode,
     type WorkFormat
   } from '@jobfeed/shared';
   import { RotateCcw } from 'lucide-svelte';
@@ -13,18 +13,22 @@
   import FilterSalaryRange from './FilterSalaryRange.svelte';
   import FilterSearchInput from './FilterSearchInput.svelte';
   import FilterSourceSelect from './FilterSourceSelect.svelte';
+  import FilterTagsSelect from './FilterTagsSelect.svelte';
 
   interface Props {
     q: string;
     sources: SourceSlug[];
     tags: string[];
+    tagMode: TagMatchMode;
     experienceMax: number | null;
     workFormat: WorkFormat;
     salaryMin: number;
     status: JobStatus | 'all';
     minScore: number | null;
     hasProfile: boolean;
+    profileCoreSkills?: string[];
     sourceCounts?: Record<SourceSlug, number>;
+    tagCounts?: Record<string, number>;
     activeCount: number;
     onApply: () => void;
     onReset: () => void;
@@ -34,13 +38,16 @@
     q = $bindable(''),
     sources = $bindable([]),
     tags = $bindable([]),
+    tagMode = $bindable('any'),
     experienceMax = $bindable(null),
     workFormat = $bindable('all'),
     salaryMin = $bindable(0),
     status = $bindable('all'),
     minScore = $bindable(null),
     hasProfile,
+    profileCoreSkills = [],
     sourceCounts,
+    tagCounts,
     activeCount,
     onApply,
     onReset
@@ -52,15 +59,6 @@
   function handleMinScoreChange(event: Event) {
     const raw = (event.currentTarget as HTMLSelectElement).value;
     minScore = raw === '' ? null : Number(raw);
-    onApply();
-  }
-
-  function toggleTag(tag: string) {
-    if (tags.includes(tag)) {
-      tags = tags.filter((item) => item !== tag);
-    } else {
-      tags = [...tags, tag];
-    }
     onApply();
   }
 
@@ -115,20 +113,20 @@
       }}
     />
 
-    <div class="filters-sidebar__group filters-sidebar__group--tags space-y-1.5">
-      <span class="filters-sidebar__label block text-xs font-medium text-secondary">Стек / Теги</span>
-      <div class="filters-sidebar__tags flex flex-wrap gap-1.5">
-        {#each POPULAR_TAGS as tag}
-          <button
-            type="button"
-            onclick={() => toggleTag(tag)}
-            class="filters-sidebar__tag {tags.includes(tag) ? 'filters-sidebar__tag--active border-accent bg-accent-soft text-accent' : 'border-border-subtle bg-canvas text-secondary hover:border-border-strong hover:text-primary'} rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-          >
-            {tag}
-          </button>
-        {/each}
-      </div>
-    </div>
+    <FilterTagsSelect
+      selected={tags}
+      {tagMode}
+      {tagCounts}
+      {profileCoreSkills}
+      onChangeTags={(next) => {
+        tags = next;
+        onApply();
+      }}
+      onChangeMode={(next) => {
+        tagMode = next;
+        if (tags.length > 0) onApply();
+      }}
+    />
 
     <div class="filters-sidebar__row grid grid-cols-2 gap-2.5">
       <div class="filters-sidebar__group filters-sidebar__group--experience space-y-1.5">

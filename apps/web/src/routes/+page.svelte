@@ -71,6 +71,7 @@
       q: data.filters.q ?? '',
       sources: data.filters.sources ?? [],
       tags: data.filters.tags ?? [],
+      tagMode: data.filters.tagMode ?? 'any',
       experienceMax: data.filters.experienceMax ?? null,
       workFormat: data.filters.workFormat ?? 'all',
       salaryMin: data.filters.salaryMin ?? 0,
@@ -342,13 +343,16 @@
       bind:q={filterStore.state.q}
       bind:sources={filterStore.state.sources}
       bind:tags={filterStore.state.tags}
+      bind:tagMode={filterStore.state.tagMode}
       bind:experienceMax={filterStore.state.experienceMax}
       bind:workFormat={filterStore.state.workFormat}
       bind:salaryMin={filterStore.state.salaryMin}
       bind:status={filterStore.state.status}
       bind:minScore={filterStore.state.minScore}
       {hasProfile}
+      profileCoreSkills={data.profile?.coreSkills ?? []}
       sourceCounts={data.stats.bySource}
+      tagCounts={data.stats.byTag}
       activeCount={filterStore.activeFilterCount + (onlyNewActive ? 1 : 0)}
       onApply={() => navigateWithFilters(true, false)}
       onReset={handleReset}

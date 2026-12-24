@@ -274,6 +274,7 @@ export async function getJobsList(
   }
 
   if (filters.tags && filters.tags.length > 0) {
+    const tagClauses: SQL[] = [];
     for (const tag of filters.tags) {
       const pattern = `%${tag.toLowerCase()}%`;
       const tagClause = or(
@@ -281,7 +282,16 @@ export async function getJobsList(
         sql`lower(${jobs.title}) like ${pattern}`,
         sql`lower(${jobs.descriptionSnippet}) like ${pattern}`
       );
-      if (tagClause) conditions.push(tagClause);
+      if (tagClause) tagClauses.push(tagClause);
+    }
+
+    if (tagClauses.length > 0) {
+      if (filters.tagMode === 'all') {
+        conditions.push(...tagClauses);
+      } else {
+        const anyTagClause = or(...tagClauses);
+        if (anyTagClause) conditions.push(anyTagClause);
+      }
     }
   }
 
@@ -422,11 +432,30 @@ export async function archiveStaleJobs(
   return archived.length;
 }
 
+export function countTagsFromRows(
+  rows: ReadonlyArray<{ tags: string[] | null | undefined }>
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    if (!Array.isArray(row.tags)) continue;
+    const seenInRow = new Set<string>();
+    for (const rawTag of row.tags) {
+      const tag = rawTag.trim();
+      if (!tag) continue;
+      const key = tag.toLowerCase();
+      if (seenInRow.has(key)) continue;
+      seenInRow.add(key);
+      counts[tag] = (counts[tag] ?? 0) + 1;
+    }
+  }
+  return counts;
+}
+
 export async function getJobsStats(db: JobFeedDb): Promise<JobsStats> {
   const startedAt = Date.now();
   const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-  const [totalRows, last24hRows, savedRows, sourceRows, latestRunRows] = await Promise.all([
+  const [totalRows, last24hRows, savedRows, sourceRows, tagRows, latestRunRows] = await Promise.all([
     db.select({ total: count() }).from(jobs).where(ne(jobs.status, 'hidden')),
     db
       .select({ total: count() })
@@ -441,6 +470,7 @@ export async function getJobsStats(db: JobFeedDb): Promise<JobsStats> {
       .from(jobs)
       .where(ne(jobs.status, 'hidden'))
       .groupBy(jobs.source),
+    db.select({ tags: jobs.tags }).from(jobs).where(ne(jobs.status, 'hidden')),
     db.select().from(scrapeRuns).orderBy(desc(scrapeRuns.createdAt)).limit(1)
   ]);
 
@@ -458,6 +488,7 @@ export async function getJobsStats(db: JobFeedDb): Promise<JobsStats> {
     bySource[row.source] = row.total;
   }
 
+  const byTag = countTagsFromRows(tagRows);
   const latestRun = latestRunRows[0];
 
   return {
@@ -465,6 +496,7 @@ export async function getJobsStats(db: JobFeedDb): Promise<JobsStats> {
     addedLast24h: last24hRows[0]?.total ?? 0,
     savedCount: savedRows[0]?.total ?? 0,
     bySource,
+    byTag,
     dbLatencyMs,
     lastRunAt: latestRun?.createdAt ?? null,
     lastRunStatus: latestRun?.status ?? null
