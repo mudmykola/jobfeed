@@ -1,10 +1,12 @@
 import {
   AVAILABLE_SKILLS,
+  detectWorkFormat,
   isProfileConfigured,
   scoreJobRelevance,
   type BlockerStat,
   type CandidateProfile,
   type JobRecord,
+  type MarketJobPoint,
   type SkillGapStat,
   type SourceConversionStat,
   type SourceSlug,
@@ -20,16 +22,19 @@ const WEEKLY_GOAL_DEFAULT = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function toUsdComparable(job: Pick<JobRecord, 'salaryMin' | 'salaryMax' | 'currency'>): number | null {
-  const min = job.salaryMin;
-  const max = job.salaryMax;
+  const min = job.salaryMin && job.salaryMin > 0 ? job.salaryMin : null;
+  const max = job.salaryMax && job.salaryMax > 0 ? job.salaryMax : null;
   if (min === null && max === null) return null;
 
   const mid = min !== null && max !== null ? (min + max) / 2 : (min ?? max ?? 0);
   if (mid <= 0) return null;
 
-  if (job.currency === 'UAH') return Math.round(mid / 41);
-  if (job.currency === 'EUR') return Math.round(mid * 1.08);
-  return Math.round(mid);
+  let usd = mid;
+  if (job.currency === 'UAH') usd = mid / 41;
+  else if (job.currency === 'EUR') usd = mid * 1.08;
+
+  if (usd < 200 || usd > 30000) return null;
+  return Math.round(usd);
 }
 
 function computeMedian(sortedAsc: number[]): number | null {
@@ -44,6 +49,38 @@ function computeMedian(sortedAsc: number[]): number | null {
 function buildSkillRegex(skill: string): RegExp {
   const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, 'iu');
+}
+
+const COMPILED_SKILLS: ReadonlyArray<{ skill: string; regex: RegExp }> = AVAILABLE_SKILLS.map(
+  (skill) => ({
+    skill,
+    regex: buildSkillRegex(skill)
+  })
+);
+
+function extractNormalizedSkills(job: JobRecord): string[] {
+  const text = `${job.title} ${job.descriptionSnippet} ${job.fullDescription ?? ''} ${job.tags.join(' ')}`;
+  const found: string[] = [];
+  const seenLower = new Set<string>();
+
+  for (const entry of COMPILED_SKILLS) {
+    if (entry.regex.test(text)) {
+      found.push(entry.skill);
+      seenLower.add(entry.skill.toLowerCase());
+    }
+  }
+
+  // Keep any extra short technical tags from parser that are not in AVAILABLE_SKILLS
+  for (const rawTag of job.tags) {
+    const clean = rawTag.trim();
+    if (!clean || clean.length > 24) continue;
+    const key = clean.toLowerCase();
+    if (seenLower.has(key)) continue;
+    seenLower.add(key);
+    found.push(clean);
+  }
+
+  return found;
 }
 
 export function computeTrackerAnalytics(
@@ -141,10 +178,10 @@ export function computeTrackerAnalytics(
 
   for (const entry of samplePoolForSkills) {
     const text = `${entry.job.title} ${entry.job.descriptionSnippet} ${entry.job.fullDescription ?? ''} ${entry.job.tags.join(' ')}`;
-    for (const skill of AVAILABLE_SKILLS) {
-      if (ownedLower.has(skill.toLowerCase())) continue;
-      if (buildSkillRegex(skill).test(text)) {
-        skillCounts.set(skill, (skillCounts.get(skill) ?? 0) + 1);
+    for (const compiled of COMPILED_SKILLS) {
+      if (ownedLower.has(compiled.skill.toLowerCase())) continue;
+      if (compiled.regex.test(text)) {
+        skillCounts.set(compiled.skill, (skillCounts.get(compiled.skill) ?? 0) + 1);
       }
     }
   }
@@ -181,6 +218,20 @@ export function computeTrackerAnalytics(
       percent: scoredPool.length > 0 ? Math.round((count / scoredPool.length) * 100) : 0
     }));
 
+  const marketPoints: MarketJobPoint[] = scoredPool.map((entry) => ({
+    id: entry.job.id,
+    source: entry.job.source,
+    company: entry.job.company,
+    status: entry.job.status,
+    skills: extractNormalizedSkills(entry.job),
+    salaryUsd: toUsdComparable(entry.job),
+    workFormat: detectWorkFormat(entry.job.location, entry.job.descriptionSnippet),
+    experienceYears: entry.job.experienceYears,
+    relevanceScore: entry.relevance?.score ?? null,
+    warnings: entry.relevance?.warnings ?? [],
+    createdAtMs: entry.job.createdAt.getTime()
+  }));
+
   return {
     counts,
     totalInTracker: trackerJobs.length,
@@ -202,7 +253,8 @@ export function computeTrackerAnalytics(
       maxSalaryUsd: salariesUsd[salariesUsd.length - 1] ?? null,
       skillGaps,
       blockers
-    }
+    },
+    marketPoints
   };
 }
 
@@ -216,7 +268,7 @@ export async function getTrackerAnalytics(
     .from(jobs)
     .where(ne(jobs.status, 'hidden'))
     .orderBy(desc(jobs.publishedAt))
-    .limit(200);
+    .limit(1000);
 
   const poolJobs: JobRecord[] = poolRows.map((row) => ({
     ...row,

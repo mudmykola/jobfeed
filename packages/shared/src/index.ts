@@ -8,3 +8,4 @@ export * from './utils/salary/parseSalaryRange.ts';
 export * from './utils/text/cleanHtmlText.ts';
 export * from './utils/matching/scoreJobRelevance.ts';
 export * from './utils/matching/parseCvText.ts';
+export * from './utils/analytics/computeMarketInsights.ts';

@@ -1,11 +1,21 @@
 <script lang="ts">
-  import { invalidateAll } from '$app/navigation';
-  import type { JobRecord, JobStatus } from '@jobfeed/shared';
-  import { ArrowLeft, Plus, Search } from 'lucide-svelte';
+  import { invalidateAll, replaceState } from '$app/navigation';
+  import {
+    computeMarketInsights,
+    type AnalyticsPeriod,
+    type AnalyticsSegment,
+    type JobRecord,
+    type JobStatus,
+    type SourceSlug
+  } from '@jobfeed/shared';
+  import { ArrowLeft, BarChart3, Kanban, Plus, Search } from 'lucide-svelte';
   import JobDetailsDrawer from '$lib/components/jobs/details/JobDetailsDrawer.svelte';
   import ManualJobModal from '$lib/components/tracker/ManualJobModal.svelte';
-  import TrackerAnalyticsPanel from '$lib/components/tracker/TrackerAnalyticsPanel.svelte';
   import TrackerBoard from '$lib/components/tracker/TrackerBoard.svelte';
+  import TrackerAnalyticsHub, {
+    type AnalyticsSubTab
+  } from '$lib/components/tracker/analytics/TrackerAnalyticsHub.svelte';
+  import TrackerKpiStrip from '$lib/components/tracker/analytics/TrackerKpiStrip.svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
   import type { PageData } from './$types';
 
@@ -22,7 +32,24 @@
   let searchQuery = $state('');
   let onlyStale = $state(false);
 
+  // Main page view + analytics slice state (initialized from SSR URL params)
+  let activeView = $state<'board' | 'analytics'>('analytics');
+  let activeTab = $state<AnalyticsSubTab>('stacks');
+  let segment = $state<AnalyticsSegment>('all');
+  let sourceFilter = $state<SourceSlug | 'all'>('all');
+  let period = $state<AnalyticsPeriod>('all');
+  let initializedFromServer = $state(false);
+
   $effect(() => {
+    if (!initializedFromServer) {
+      activeView = data.initialUi.view;
+      activeTab = data.initialUi.tab;
+      segment = data.initialUi.segment;
+      sourceFilter = data.initialUi.source;
+      period = data.initialUi.period;
+      initializedFromServer = true;
+    }
+
     localJobs = data.jobs.map((item) => ({ ...item }));
     if (selectedJob) {
       const updated = data.jobs.find((item) => item.id === selectedJob?.id);
@@ -30,7 +57,17 @@
     }
   });
 
+  const hasProfile = $derived(data.profile !== null);
   const staleIdSet = $derived(new Set(data.analytics.staleJobIds));
+
+  const marketInsights = $derived(
+    computeMarketInsights(data.analytics.marketPoints, {
+      segment,
+      source: sourceFilter,
+      period,
+      profile: data.profile
+    })
+  );
 
   const filteredJobs = $derived.by(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -46,10 +83,60 @@
     });
   });
 
+  function syncUrlState() {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams();
+    if (activeView !== 'analytics') params.set('view', activeView);
+    if (activeTab !== 'stacks') params.set('tab', activeTab);
+    if (segment !== 'all') params.set('segment', segment);
+    if (sourceFilter !== 'all') params.set('source', sourceFilter);
+    if (period !== 'all') params.set('period', period);
+    const qs = params.toString();
+    replaceState(qs ? `/tracker?${qs}` : '/tracker', {});
+  }
+
+  function handleViewChange(nextView: 'board' | 'analytics') {
+    activeView = nextView;
+    syncUrlState();
+  }
+
+  function handleTabChange(nextTab: AnalyticsSubTab) {
+    activeTab = nextTab;
+    syncUrlState();
+  }
+
+  function handleSegmentChange(next: AnalyticsSegment) {
+    segment = next;
+    syncUrlState();
+  }
+
+  function handleSourceChange(next: SourceSlug | 'all') {
+    sourceFilter = next;
+    syncUrlState();
+  }
+
+  function handlePeriodChange(next: AnalyticsPeriod) {
+    period = next;
+    syncUrlState();
+  }
+
+  function handleToggleStaleFromStrip() {
+    onlyStale = !onlyStale;
+    if (onlyStale && activeView !== 'board') {
+      activeView = 'board';
+      syncUrlState();
+    }
+  }
+
+  function handleOpenSalaryTab() {
+    activeView = 'analytics';
+    activeTab = 'salary';
+    syncUrlState();
+  }
+
   async function handleMove(jobId: number, nextStatus: JobStatus) {
     const snapshot = localJobs.map((j) => ({ ...j }));
 
-    // Оптимістичне оновлення дошки миттєво (без стрибка картки)
     if (nextStatus === 'new' || nextStatus === 'hidden') {
       localJobs = localJobs.filter((j) => j.id !== jobId);
     } else {
@@ -117,13 +204,55 @@
   }
 </script>
 
-<div class="tracker-page space-y-5">
+<div class="tracker-page space-y-4">
   <div class="tracker-page__header flex flex-wrap items-center justify-between gap-3">
-    <div class="tracker-page__heading">
-      <h1 class="tracker-page__title text-lg font-semibold text-primary">Трекер і аналітика</h1>
-      <p class="tracker-page__subtitle mt-0.5 text-xs text-secondary">
-        Особиста воронка відгуків, контроль follow-up, ринковий пульс під твій профіль та Kanban у D1.
-      </p>
+    <div class="tracker-page__heading flex flex-wrap items-center gap-3">
+      <div>
+        <h1 class="tracker-page__title text-lg font-semibold text-primary">Трекер і аналітика</h1>
+        <p class="tracker-page__subtitle mt-0.5 text-xs text-secondary">
+          Стеки технологій, зарплати, ринкові тренди та Kanban-воронка відгуків.
+        </p>
+      </div>
+
+      <!-- Primary View Switcher: Analytics vs Kanban Board -->
+      <div
+        class="tracker-page__view-tabs inline-flex items-center gap-1 rounded-control border border-border-subtle bg-surface p-1"
+        role="tablist"
+        aria-label="Режим сторінки трекера"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === 'analytics'}
+          onclick={() => handleViewChange('analytics')}
+          class="tracker-page__view-tab inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer {activeView === 'analytics'
+            ? 'bg-accent text-white'
+            : 'text-secondary hover:bg-surface-hover hover:text-primary'}"
+        >
+          <BarChart3 class="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Аналітика ринку</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeView === 'board'}
+          onclick={() => handleViewChange('board')}
+          class="tracker-page__view-tab inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer {activeView === 'board'
+            ? 'bg-accent text-white'
+            : 'text-secondary hover:bg-surface-hover hover:text-primary'}"
+        >
+          <Kanban class="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Канбан-дошка</span>
+          <span
+            class="rounded px-1.5 py-0.2 font-mono tabular-nums text-[10px] {activeView === 'board'
+              ? 'bg-white/20 text-white'
+              : 'bg-muted text-text-muted'}"
+          >
+            {localJobs.length}
+          </span>
+        </button>
+      </div>
     </div>
 
     <div class="tracker-page__actions flex flex-wrap items-center gap-2">
@@ -141,36 +270,60 @@
     </div>
   </div>
 
-  <TrackerAnalyticsPanel
+  <!-- Compact 1-row KPI Strip -->
+  <TrackerKpiStrip
     analytics={data.analytics}
+    medianSalaryUsd={marketInsights.quartiles.median}
+    salarySamples={marketInsights.quartiles.samples}
     {onlyStale}
-    onToggleStale={() => (onlyStale = !onlyStale)}
+    onToggleStale={handleToggleStaleFromStrip}
+    onOpenSalaryTab={handleOpenSalaryTab}
   />
 
-  <div class="tracker-page__toolbar flex flex-wrap items-center justify-between gap-2">
-    <div class="relative w-full max-w-xs">
-      <Search class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
-      <input
-        type="search"
-        bind:value={searchQuery}
-        placeholder="Пошук по компанії, контакту, нотатках…"
-        aria-label="Пошук по трекеру"
-        class="tracker-page__search h-8 w-full rounded-control border border-border-subtle bg-surface pl-8 pr-3 text-xs text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+  {#if activeView === 'analytics'}
+    <TrackerAnalyticsHub
+      analytics={data.analytics}
+      insights={marketInsights}
+      {hasProfile}
+      {activeTab}
+      {segment}
+      source={sourceFilter}
+      {period}
+      onTabChange={handleTabChange}
+      onSegmentChange={handleSegmentChange}
+      onSourceChange={handleSourceChange}
+      onPeriodChange={handlePeriodChange}
+    />
+  {:else}
+    <div class="tracker-page__board-section space-y-3">
+      <div class="tracker-page__toolbar flex flex-wrap items-center justify-between gap-2">
+        <div class="relative w-full max-w-xs">
+          <Search
+            class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted"
+          />
+          <input
+            type="search"
+            bind:value={searchQuery}
+            placeholder="Пошук по компанії, контакту, нотатках…"
+            aria-label="Пошук по трекеру"
+            class="tracker-page__search h-8 w-full rounded-control border border-border-subtle bg-surface pl-8 pr-3 text-xs text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          />
+        </div>
+
+        <span class="font-mono tabular-nums text-xs text-text-muted">
+          Показано: <strong class="text-primary">{filteredJobs.length}</strong> з {localJobs.length}
+        </span>
+      </div>
+
+      <TrackerBoard
+        jobs={filteredJobs}
+        staleIds={staleIdSet}
+        {busyJobId}
+        onSelect={(job) => (selectedJob = job)}
+        onMove={handleMove}
       />
     </div>
-
-    <span class="font-mono tabular-nums text-xs text-text-muted">
-      Показано: <strong class="text-primary">{filteredJobs.length}</strong> з {localJobs.length}
-    </span>
-  </div>
-
-  <TrackerBoard
-    jobs={filteredJobs}
-    staleIds={staleIdSet}
-    {busyJobId}
-    onSelect={(job) => (selectedJob = job)}
-    onMove={handleMove}
-  />
+  {/if}
 </div>
 
 <ManualJobModal
