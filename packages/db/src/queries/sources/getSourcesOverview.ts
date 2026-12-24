@@ -1,11 +1,21 @@
 import { SOURCE_SLUGS, type ScrapeRunStatus, type SourceSlug } from '@jobfeed/shared';
-import { asc, count, desc, gte, inArray, ne } from 'drizzle-orm';
+import { asc, count, desc, gte, inArray, lt, ne } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { jobs } from '../../schema/jobs.ts';
 import { scrapeRuns, type ScrapeRunRow } from '../../schema/scrapeRuns.ts';
 import { sources, type SourceRow } from '../../schema/sources.ts';
 
 export interface SourceLatestRunInfo {
+  status: ScrapeRunStatus;
+  jobsFound: number;
+  jobsCreated: number;
+  durationMs: number;
+  errorMessage: string | null;
+  createdAt: Date;
+}
+
+export interface SourceUptimePoint {
+  id: number;
   status: ScrapeRunStatus;
   jobsFound: number;
   jobsCreated: number;
@@ -30,13 +40,16 @@ export interface SourcesOverviewPayload {
   jobCountsBySource: Record<SourceSlug, number>;
   recentRuns: ScrapeRunRow[];
   latestBySource: Partial<Record<SourceSlug, SourceLatestRunInfo>>;
+  uptimeBySource: Partial<Record<SourceSlug, SourceUptimePoint[]>>;
   health24h: SourcesHealth24h;
 }
+
+const UPTIME_POINTS_PER_SOURCE = 12;
 
 export async function getSourcesOverview(db: JobFeedDb): Promise<SourcesOverviewPayload> {
   const since24h = new Date(Date.now() - 24 * 60 * 60 * 1000);
 
-  const [sourceRows, jobCountRows, recentRuns, runs24h] = await Promise.all([
+  const [sourceRows, jobCountRows, rawRecentRuns, runs24h] = await Promise.all([
     db
       .select()
       .from(sources)
@@ -47,7 +60,7 @@ export async function getSourcesOverview(db: JobFeedDb): Promise<SourcesOverview
       .from(jobs)
       .where(ne(jobs.status, 'hidden'))
       .groupBy(jobs.source),
-    db.select().from(scrapeRuns).orderBy(desc(scrapeRuns.createdAt)).limit(40),
+    db.select().from(scrapeRuns).orderBy(desc(scrapeRuns.createdAt)).limit(120),
     db
       .select({
         status: scrapeRuns.status,
@@ -71,7 +84,9 @@ export async function getSourcesOverview(db: JobFeedDb): Promise<SourcesOverview
   }
 
   const latestBySource: Partial<Record<SourceSlug, SourceLatestRunInfo>> = {};
-  for (const run of recentRuns) {
+  const uptimeBySource: Partial<Record<SourceSlug, SourceUptimePoint[]>> = {};
+
+  for (const run of rawRecentRuns) {
     if (!latestBySource[run.source]) {
       latestBySource[run.source] = {
         status: run.status,
@@ -81,6 +96,27 @@ export async function getSourcesOverview(db: JobFeedDb): Promise<SourcesOverview
         errorMessage: run.errorMessage,
         createdAt: run.createdAt
       };
+    }
+
+    const list = uptimeBySource[run.source] ?? [];
+    if (list.length < UPTIME_POINTS_PER_SOURCE) {
+      list.push({
+        id: run.id,
+        status: run.status,
+        jobsFound: run.jobsFound,
+        jobsCreated: run.jobsCreated,
+        durationMs: run.durationMs,
+        errorMessage: run.errorMessage,
+        createdAt: run.createdAt
+      });
+      uptimeBySource[run.source] = list;
+    }
+  }
+
+  // Chronological order (oldest -> newest) for left-to-right uptime bar
+  for (const slug of SOURCE_SLUGS) {
+    if (uptimeBySource[slug]) {
+      uptimeBySource[slug] = [...uptimeBySource[slug]!].reverse();
     }
   }
 
@@ -95,13 +131,14 @@ export async function getSourcesOverview(db: JobFeedDb): Promise<SourcesOverview
     jobsCreated += run.jobsCreated;
   }
 
-  const latestOverall = recentRuns[0];
+  const latestOverall = rawRecentRuns[0];
 
   return {
     sources: sourceRows,
     jobCountsBySource,
-    recentRuns,
+    recentRuns: rawRecentRuns.slice(0, 80),
     latestBySource,
+    uptimeBySource,
     health24h: {
       totalRuns: runs24h.length,
       successRuns,
@@ -113,4 +150,16 @@ export async function getSourcesOverview(db: JobFeedDb): Promise<SourcesOverview
       lastRunStatus: latestOverall?.status ?? null
     }
   };
+}
+
+export async function pruneOldScrapeRuns(
+  db: JobFeedDb,
+  retentionDays: number = 7
+): Promise<number> {
+  const cutoff = new Date(Date.now() - Math.max(1, retentionDays) * 24 * 60 * 60 * 1000);
+  const deleted = await db
+    .delete(scrapeRuns)
+    .where(lt(scrapeRuns.createdAt, cutoff))
+    .returning({ id: scrapeRuns.id });
+  return deleted.length;
 }

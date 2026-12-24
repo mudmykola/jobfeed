@@ -7,8 +7,10 @@ import {
   getSourcesOverview,
   getTrackerAnalytics,
   getTrackerJobs,
+  pruneOldScrapeRuns,
   toggleSource,
   updateJobStatus,
+  updateSourceInterval,
   upsertSource,
   type CreateManualJobInput,
   type JobsListResult,
@@ -94,6 +96,20 @@ export async function loadSourcesOverview(d1: D1Database): Promise<SourcesOvervi
 export async function setSourceActive(d1: D1Database, sourceId: number, isActive: boolean) {
   const db = createDb(d1);
   return toggleSource(db, sourceId, isActive);
+}
+
+export async function setSourceInterval(
+  d1: D1Database,
+  sourceId: number,
+  syncIntervalMinutes: number
+) {
+  const db = createDb(d1);
+  return updateSourceInterval(db, sourceId, syncIntervalMinutes);
+}
+
+export async function clearOldScrapeRuns(d1: D1Database, retentionDays = 7): Promise<number> {
+  const db = createDb(d1);
+  return pruneOldScrapeRuns(db, retentionDays);
 }
 
 export async function saveSourceConfig(d1: D1Database, input: UpsertSourceInput) {

@@ -1,4 +1,5 @@
 import type { BrowserWorker } from '@cloudflare/puppeteer';
+import { clearSourceCooldown, createDb, setSourceCooldown } from '@jobfeed/db';
 import type { NormalizedJob, ScrapeQueueMessage } from '@jobfeed/shared';
 import { getParser } from '../../parsers/core/parserRegistry.ts';
 import { normalizeLinkedInSearchUrl } from '../../parsers/linkedin/LinkedInParser.ts';
@@ -82,6 +83,9 @@ export async function handleQueueBatch(
         status: 'success'
       });
 
+      const db = createDb(env.DB);
+      await clearSourceCooldown(db, payload.source);
+
       await markJobsSeenInKv(env.JOBFEED_DEDUP_KV, enrichedJobs);
       message.ack();
     } catch (error) {
@@ -97,7 +101,13 @@ export async function handleQueueBatch(
         errorMessage
       });
 
-      if (isRetryableError(error)) {
+      if (error instanceof HttpFetchError && error.status === 429) {
+        // При HTTP 429 ставимо джерело на авто-cooldown 2 години замість нескінченного шторму ретраїв
+        const db = createDb(env.DB);
+        const cooldownUntil = new Date(Date.now() + 2 * 60 * 60 * 1000);
+        await setSourceCooldown(db, payload.source, cooldownUntil);
+        message.ack();
+      } else if (isRetryableError(error)) {
         const retryDelay = payload.source === 'linkedin' ? 90 : 60;
         message.retry({ delaySeconds: retryDelay });
       } else {

@@ -161,6 +161,25 @@ export const SOURCE_CONFIGS: Record<SourceSlug, SourceConfig> = {
   }
 };
 
+export const SYNC_INTERVAL_OPTIONS: ReadonlyArray<{ minutes: number; label: string; shortLabel: string }> = [
+  { minutes: 60, label: 'Щогодини', shortLabel: '1г' },
+  { minutes: 120, label: 'Раз на 2 год', shortLabel: '2г' },
+  { minutes: 240, label: 'Раз на 4 год', shortLabel: '4г' },
+  { minutes: 360, label: 'Раз на 6 год', shortLabel: '6г' },
+  { minutes: 720, label: 'Раз на 12 год', shortLabel: '12г' },
+  { minutes: 1440, label: 'Раз на добу', shortLabel: '24г' }
+] as const;
+
+export const ALLOWED_SYNC_INTERVALS = new Set<number>(
+  SYNC_INTERVAL_OPTIONS.map((opt) => opt.minutes)
+);
+
+export function getDefaultSyncInterval(slug: SourceSlug): number {
+  if (slug === 'linkedin') return 240;
+  if (slug === 'happymonday') return 120;
+  return 60;
+}
+
 export function getSourceConfig(slug: string): SourceConfig {
   const known = SOURCE_CONFIGS[slug as SourceSlug];
   if (known) return known;

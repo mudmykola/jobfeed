@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { deserialize } from '$app/forms';
   import { invalidateAll, replaceState } from '$app/navigation';
   import { SOURCE_SLUGS, type SourceRecord, type SourceSlug } from '@jobfeed/shared';
   import { ArrowLeft, History, Plus, SlidersHorizontal } from 'lucide-svelte';
@@ -20,6 +21,8 @@
   let editingSource = $state<SourceRecord | null>(null);
   let syncingAll = $state(false);
   let syncingSourceSlug = $state<SourceSlug | null>(null);
+  let pruningRuns = $state(false);
+  let pruneMessage = $state<string | null>(null);
   let sourceFeedback = $state<Partial<Record<SourceSlug, string>>>({});
   let globalBanner = $state<string | null>(null);
 
@@ -73,6 +76,44 @@
     });
     if (response.ok) {
       await invalidateAll();
+    }
+  }
+
+  async function handleIntervalChange(source: SourceRecord, minutes: number) {
+    const formData = new FormData();
+    formData.set('id', String(source.id));
+    formData.set('syncIntervalMinutes', String(minutes));
+
+    const response = await fetch('?/interval', {
+      method: 'POST',
+      body: formData
+    });
+    if (response.ok) {
+      sourceFeedback = {
+        ...sourceFeedback,
+        [source.slug]: `Cron: ${minutes >= 60 ? `${minutes / 60}г` : `${minutes}хв`} ✓`
+      };
+      await invalidateAll();
+    }
+  }
+
+  async function handlePruneRuns() {
+    if (pruningRuns) return;
+    pruningRuns = true;
+    pruneMessage = null;
+    try {
+      const response = await fetch('?/pruneRuns', { method: 'POST', body: new FormData() });
+      const result = deserialize(await response.text());
+      if (result.type === 'success') {
+        const deleted = Number(result.data?.deleted ?? 0);
+        pruneMessage =
+          deleted > 0
+            ? `Видалено ${deleted} старих записів журналу (>7 дн.).`
+            : 'Старих записів (>7 дн.) немає.';
+        await invalidateAll();
+      }
+    } finally {
+      pruningRuns = false;
     }
   }
 
@@ -229,16 +270,23 @@
           {source}
           jobCount={data.jobCountsBySource[source.slug] ?? 0}
           latestRun={data.latestBySource[source.slug]}
+          uptimePoints={data.uptimeBySource[source.slug] ?? []}
           isSyncing={syncingSourceSlug === source.slug}
           syncFeedback={sourceFeedback[source.slug] ?? null}
           onEdit={openEdit}
           onToggle={handleToggleSource}
+          onIntervalChange={handleIntervalChange}
           onSyncOne={handleSyncOne}
         />
       {/each}
     </div>
   {:else}
-    <ScrapeRunsLog runs={data.recentRuns} />
+    <ScrapeRunsLog
+      runs={data.recentRuns}
+      pruning={pruningRuns}
+      {pruneMessage}
+      onPrune={handlePruneRuns}
+    />
   {/if}
 </div>
 
