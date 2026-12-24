@@ -48,7 +48,7 @@
 <header class="app-header sticky top-0 z-30 border-b border-border-subtle bg-canvas/90 backdrop-blur-md">
   <div class="app-header__inner mx-auto flex max-w-9xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 2xl:px-8">
     <div class="app-header__brand flex items-center gap-4">
-      <HeaderLogo />
+      <HeaderLogo isSyncing={syncToast?.phase === 'loading'} />
       <div class="app-header__nav-desktop hidden md:block">
         <HeaderNav />
       </div>
