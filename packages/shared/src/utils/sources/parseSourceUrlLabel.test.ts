@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { getSourceConfig } from '../../constants/sources.ts';
 import { parseSourceUrlLabel } from './parseSourceUrlLabel.ts';
+
+describe('getSourceConfig', () => {
+  it('returns fallback config for legacy or unknown source slugs instead of undefined', () => {
+    const legacy = getSourceConfig('workua');
+    expect(legacy.name).toBe('workua');
+    expect(legacy.colorVar).toBe('var(--text-muted)');
+  });
+});
 
 describe('parseSourceUrlLabel', () => {
   it('extracts concise human labels for all supported platforms', () => {

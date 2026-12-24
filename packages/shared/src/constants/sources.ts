@@ -161,6 +161,20 @@ export const SOURCE_CONFIGS: Record<SourceSlug, SourceConfig> = {
   }
 };
 
+export function getSourceConfig(slug: string): SourceConfig {
+  const known = SOURCE_CONFIGS[slug as SourceSlug];
+  if (known) return known;
+  return {
+    slug: slug as SourceSlug,
+    name: slug,
+    defaultBaseUrl: '',
+    parserType: 'html',
+    colorVar: 'var(--text-muted)',
+    colorHex: '#71717a',
+    description: 'Архівне або зовнішнє джерело.'
+  };
+}
+
 export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
   new: 'Нові',
   saved: 'Збережені',

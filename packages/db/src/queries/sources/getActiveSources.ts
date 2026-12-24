@@ -1,5 +1,5 @@
-import type { ParserType, SourceSlug } from '@jobfeed/shared';
-import { and, asc, eq, ne } from 'drizzle-orm';
+import { SOURCE_SLUGS, type ParserType, type SourceSlug } from '@jobfeed/shared';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { sources, type SourceRow } from '../../schema/sources.ts';
 
@@ -7,7 +7,7 @@ export async function getActiveSources(db: JobFeedDb): Promise<SourceRow[]> {
   return db
     .select()
     .from(sources)
-    .where(and(eq(sources.isActive, true), ne(sources.slug, 'manual')))
+    .where(and(eq(sources.isActive, true), inArray(sources.slug, [...SOURCE_SLUGS])))
     .orderBy(asc(sources.id));
 }
 
@@ -15,7 +15,7 @@ export async function getAllSources(db: JobFeedDb): Promise<SourceRow[]> {
   return db
     .select()
     .from(sources)
-    .where(ne(sources.slug, 'manual'))
+    .where(inArray(sources.slug, [...SOURCE_SLUGS]))
     .orderBy(asc(sources.id));
 }
 

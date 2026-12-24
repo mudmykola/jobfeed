@@ -144,5 +144,12 @@ export const handle: Handle = async ({ event, resolve }) => {
     };
   }
 
-  return resolve(event);
+  const response = await resolve(event);
+  if (
+    response.headers.get('content-type')?.includes('text/html') &&
+    !response.headers.has('cache-control')
+  ) {
+    response.headers.set('cache-control', 'private, no-store');
+  }
+  return response;
 };
