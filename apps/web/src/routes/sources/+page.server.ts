@@ -1,10 +1,18 @@
-import { SOURCE_SLUGS, type ParserType, type SourceSlug } from '@jobfeed/shared';
+import {
+  ALLOWED_SYNC_INTERVALS,
+  getDefaultSyncInterval,
+  SOURCE_SLUGS,
+  type ParserType,
+  type SourceSlug
+} from '@jobfeed/shared';
 import { fail } from '@sveltejs/kit';
 import { getEnv } from '$lib/server/platform/getEnv';
 import {
+  clearOldScrapeRuns,
   loadSourcesOverview,
   saveSourceConfig,
-  setSourceActive
+  setSourceActive,
+  setSourceInterval
 } from '$lib/server/services/jobsService';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -59,6 +67,29 @@ export const actions: Actions = {
     return { ok: true };
   },
 
+  interval: async ({ request, platform }) => {
+    const env = getEnv(platform);
+    const formData = await request.formData();
+    const id = Number(formData.get('id'));
+    const minutes = Number(formData.get('syncIntervalMinutes'));
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return fail(400, { error: 'Некоректний ID джерела' });
+    }
+    if (!ALLOWED_SYNC_INTERVALS.has(minutes)) {
+      return fail(400, { error: 'Непідтримуваний інтервал синхронізації' });
+    }
+
+    await setSourceInterval(env.DB, id, minutes);
+    return { ok: true };
+  },
+
+  pruneRuns: async ({ platform }) => {
+    const env = getEnv(platform);
+    const deleted = await clearOldScrapeRuns(env.DB, 7);
+    return { ok: true, deleted };
+  },
+
   save: async ({ request, platform }) => {
     const env = getEnv(platform);
     const formData = await request.formData();
@@ -67,6 +98,7 @@ export const actions: Actions = {
     const name = String(formData.get('name') ?? '').trim();
     const baseUrl = String(formData.get('baseUrl') ?? '').trim();
     const parserRaw = String(formData.get('parserType') ?? 'html').trim();
+    const intervalRaw = Number(formData.get('syncIntervalMinutes'));
 
     if (!(SOURCE_SLUGS as readonly string[]).includes(slugRaw)) {
       return fail(400, { error: 'Непідтримувана платформа джерела' });
@@ -84,12 +116,16 @@ export const actions: Actions = {
     }
 
     const parserType: ParserType = parserRaw === 'browser' ? 'browser' : 'html';
+    const syncIntervalMinutes = ALLOWED_SYNC_INTERVALS.has(intervalRaw)
+      ? intervalRaw
+      : getDefaultSyncInterval(slug);
 
     await saveSourceConfig(env.DB, {
       slug,
       name,
       baseUrl: sanitizedBaseUrl,
-      parserType
+      parserType,
+      syncIntervalMinutes
     });
 
     return { ok: true };

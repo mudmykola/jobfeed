@@ -24,6 +24,7 @@ export interface UpsertSourceInput {
   name: string;
   baseUrl: string;
   parserType: ParserType;
+  syncIntervalMinutes?: number;
   isActive?: boolean;
 }
 
@@ -44,6 +45,7 @@ export async function upsertSource(
         name: input.name,
         baseUrl: input.baseUrl,
         parserType: input.parserType,
+        syncIntervalMinutes: input.syncIntervalMinutes ?? existing[0].syncIntervalMinutes,
         isActive: input.isActive ?? existing[0].isActive
       })
       .where(eq(sources.id, existing[0].id))
@@ -59,6 +61,7 @@ export async function upsertSource(
       name: input.name,
       baseUrl: input.baseUrl,
       parserType: input.parserType,
+      syncIntervalMinutes: input.syncIntervalMinutes ?? 60,
       isActive: input.isActive ?? true
     })
     .returning();

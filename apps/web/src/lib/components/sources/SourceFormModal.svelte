@@ -3,9 +3,11 @@
   import { invalidateAll } from '$app/navigation';
   import {
     buildSourceSearchUrl,
+    getDefaultSyncInterval,
     SOURCE_CONFIGS,
     SOURCE_QUERY_PRESETS,
     SOURCE_SLUGS,
+    SYNC_INTERVAL_OPTIONS,
     type ParserType,
     type SourceRecord,
     type SourceSlug
@@ -36,6 +38,7 @@
   let name = $state('Djinni');
   let baseUrl = $state(SOURCE_CONFIGS.djinni.defaultBaseUrl);
   let parserType = $state<ParserType>('html');
+  let syncIntervalMinutes = $state<string>('60');
   let customKeyword = $state('');
   let linkedInLocation = $state('Ukraine');
   let linkedInPeriod = $state<'24h' | '7d'>('7d');
@@ -81,6 +84,7 @@
       name = editing.name;
       baseUrl = editing.baseUrl;
       parserType = editing.parserType;
+      syncIntervalMinutes = String(editing.syncIntervalMinutes ?? getDefaultSyncInterval(editing.slug));
       advancedOpen = editing.parserType === 'browser';
     } else if (open) {
       const initialSlug = selectableSlugs[0] ?? 'djinni';
@@ -88,6 +92,7 @@
       name = SOURCE_CONFIGS[initialSlug].name;
       baseUrl = SOURCE_CONFIGS[initialSlug].defaultBaseUrl;
       parserType = SOURCE_CONFIGS[initialSlug].parserType;
+      syncIntervalMinutes = String(getDefaultSyncInterval(initialSlug));
       advancedOpen = false;
     }
     customKeyword = '';
@@ -102,6 +107,7 @@
     name = cfg.name;
     baseUrl = cfg.defaultBaseUrl;
     parserType = cfg.parserType;
+    syncIntervalMinutes = String(getDefaultSyncInterval(next));
     serverError = null;
   }
 
@@ -156,6 +162,7 @@
       formData.set('name', name.trim());
       formData.set('baseUrl', Array.from(new Set(activeUrlList)).join('\n'));
       formData.set('parserType', parserType);
+      formData.set('syncIntervalMinutes', String(syncIntervalMinutes));
 
       const response = await fetch('?/save', {
         method: 'POST',
@@ -227,7 +234,7 @@
       {/if}
 
       <form onsubmit={handleSubmit} class="source-modal__form mt-4 space-y-4">
-        <div class="source-modal__grid grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="source-modal__grid grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div class="source-modal__field space-y-1.5">
             <label for="source-slug" class="source-modal__label block text-xs font-medium text-secondary">
               Платформа
@@ -251,6 +258,22 @@
               Назва
             </label>
             <Input id="source-name" name="name" bind:value={name} required class="source-modal__input" />
+          </div>
+
+          <div class="source-modal__field space-y-1.5">
+            <label for="source-interval" class="source-modal__label block text-xs font-medium text-secondary">
+              Інтервал Cron
+            </label>
+            <Select
+              id="source-interval"
+              name="syncIntervalMinutes"
+              bind:value={syncIntervalMinutes}
+              class="source-modal__select"
+            >
+              {#each SYNC_INTERVAL_OPTIONS as opt (opt.minutes)}
+                <option value={String(opt.minutes)}>{opt.label}</option>
+              {/each}
+            </Select>
           </div>
         </div>
 

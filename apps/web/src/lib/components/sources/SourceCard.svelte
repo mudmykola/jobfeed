@@ -1,8 +1,9 @@
 <script lang="ts">
-  import type { SourceLatestRunInfo } from '@jobfeed/db';
+  import type { SourceLatestRunInfo, SourceUptimePoint } from '@jobfeed/db';
   import {
     getSourceConfig,
     parseSourceUrlLabel,
+    SYNC_INTERVAL_OPTIONS,
     type SourceRecord,
     type SourceSlug
   } from '@jobfeed/shared';
@@ -13,23 +14,28 @@
     Clock,
     Copy,
     ExternalLink,
+    PauseCircle,
     Pencil,
-    RefreshCw
+    RefreshCw,
+    Timer
   } from 'lucide-svelte';
-  import { formatRelativeDate } from '$lib/utils/format/formatDate';
+  import { formatRelativeDate, formatShortTime } from '$lib/utils/format/formatDate';
   import Badge from '$lib/components/ui/badge/Badge.svelte';
   import SourceBadge from '$lib/components/ui/badge/SourceBadge.svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
   import Card from '$lib/components/ui/card/Card.svelte';
+  import SourceUptimeBar from './SourceUptimeBar.svelte';
 
   interface Props {
     source: SourceRecord;
     jobCount: number;
     latestRun?: SourceLatestRunInfo;
+    uptimePoints?: SourceUptimePoint[];
     isSyncing?: boolean;
     syncFeedback?: string | null;
     onEdit: (source: SourceRecord) => void;
     onToggle: (source: SourceRecord, nextActive: boolean) => Promise<void>;
+    onIntervalChange: (source: SourceRecord, minutes: number) => Promise<void>;
     onSyncOne: (slug: SourceSlug) => Promise<void>;
   }
 
@@ -37,19 +43,32 @@
     source,
     jobCount,
     latestRun,
+    uptimePoints = [],
     isSyncing = false,
     syncFeedback = null,
     onEdit,
     onToggle,
+    onIntervalChange,
     onSyncOne
   }: Props = $props();
 
   let urlsExpanded = $state(false);
   let toggling = $state(false);
+  let updatingInterval = $state(false);
   let copiedUrl = $state<string | null>(null);
 
   const sourceConfig = $derived(getSourceConfig(source.slug));
   const colorVar = $derived(sourceConfig.colorVar);
+
+  const activeCooldownLabel = $derived.by(() => {
+    if (!source.cooldownUntil) return null;
+    const untilMs =
+      source.cooldownUntil instanceof Date
+        ? source.cooldownUntil.getTime()
+        : new Date(source.cooldownUntil).getTime();
+    if (!Number.isFinite(untilMs) || untilMs <= Date.now()) return null;
+    return formatShortTime(new Date(untilMs));
+  });
 
   const urlItems = $derived(
     source.baseUrl
@@ -102,6 +121,17 @@
     }
   }
 
+  async function handleCadenceSelect(event: Event) {
+    const minutes = Number((event.currentTarget as HTMLSelectElement).value);
+    if (!Number.isFinite(minutes) || minutes === source.syncIntervalMinutes) return;
+    updatingInterval = true;
+    try {
+      await onIntervalChange(source, minutes);
+    } finally {
+      updatingInterval = false;
+    }
+  }
+
   async function handleCopyUrl(url: string) {
     try {
       await navigator.clipboard.writeText(url);
@@ -122,7 +152,7 @@
     : 'source-card--inactive opacity-80'} flex flex-col justify-between gap-3"
 >
   <div class="source-card__top space-y-2.5" style="--src-color: {colorVar}">
-    <!-- Header row: Source badge + status + Branded Toggle Switch -->
+    <!-- Header row: Source badge + job count + Branded Toggle Switch -->
     <div class="source-card__header flex items-center justify-between gap-3">
       <div class="source-card__badges flex flex-wrap items-center gap-1.5">
         <SourceBadge source={source.slug} />
@@ -172,14 +202,29 @@
         <p class="text-[11px] text-text-muted">{sourceConfig.description}</p>
       </div>
 
-      <span
-        class="source-card__run-badge inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono tabular-nums text-[11px] {runBadge.cls}"
-        title={latestRun?.errorMessage ?? undefined}
-      >
-        <span class="h-1.5 w-1.5 rounded-full {runBadge.dot}"></span>
-        {runBadge.label}
-      </span>
+      <div class="flex flex-wrap items-center gap-1.5">
+        {#if activeCooldownLabel}
+          <span
+            class="source-card__cooldown inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/12 px-2 py-0.5 font-mono tabular-nums text-[10px] text-amber-300"
+            title="Автоматична пауза після HTTP 429 — Cron пропустить джерело до цього часу"
+          >
+            <PauseCircle class="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>429 до {activeCooldownLabel}</span>
+          </span>
+        {/if}
+
+        <span
+          class="source-card__run-badge inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono tabular-nums text-[11px] {runBadge.cls}"
+          title={latestRun?.errorMessage ?? undefined}
+        >
+          <span class="h-1.5 w-1.5 rounded-full {runBadge.dot}"></span>
+          {runBadge.label}
+        </span>
+      </div>
     </div>
+
+    <!-- 12-Bar Statuspage Uptime Indicator -->
+    <SourceUptimeBar points={uptimePoints} />
 
     {#if latestRun?.status === 'error' && latestRun.errorMessage}
       <div class="source-card__error flex items-start gap-1.5 rounded-control border border-red-500/30 bg-red-500/8 px-2.5 py-1.5 text-[11px] text-red-300">
@@ -250,10 +295,10 @@
     </div>
   </div>
 
-  <!-- Footer: Sync timestamp + Single-source sync + Edit -->
+  <!-- Footer: Sync timestamp + Cadence Selector + Single-source sync + Edit -->
   <div class="source-card__footer flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-2.5 text-xs text-text-muted">
-    <div class="flex items-center gap-2 min-w-0">
-      <span class="source-card__synced inline-flex items-center gap-1.5 font-mono tabular-nums text-[11px]">
+    <div class="flex flex-wrap items-center gap-2 min-w-0">
+      <span class="source-card__synced inline-flex items-center gap-1 font-mono tabular-nums text-[11px]">
         <Clock class="source-card__synced-icon h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         {latestRun?.createdAt
           ? formatRelativeDate(latestRun.createdAt)
@@ -261,6 +306,23 @@
             ? formatRelativeDate(source.lastSyncedAt)
             : 'ще не синхр.'}
       </span>
+
+      <label class="source-card__cadence inline-flex items-center gap-1 rounded-md border border-border-subtle bg-canvas px-1.5 py-0.5 text-[11px] text-secondary">
+        <Timer class="h-3 w-3 text-text-muted" aria-hidden="true" />
+        <select
+          aria-label={`Інтервал Cron для ${source.name}`}
+          value={source.syncIntervalMinutes}
+          disabled={updatingInterval}
+          onchange={handleCadenceSelect}
+          class="bg-transparent font-mono text-[11px] text-primary focus:outline-none cursor-pointer disabled:opacity-50"
+        >
+          {#each SYNC_INTERVAL_OPTIONS as opt (opt.minutes)}
+            <option value={opt.minutes} class="bg-surface text-primary">
+              {opt.shortLabel}
+            </option>
+          {/each}
+        </select>
+      </label>
 
       {#if syncFeedback}
         <span class="truncate text-[11px] font-medium text-emerald-400">{syncFeedback}</span>

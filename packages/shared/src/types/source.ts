@@ -19,5 +19,7 @@ export interface SourceRecord {
   baseUrl: string;
   isActive: boolean;
   parserType: ParserType;
+  syncIntervalMinutes: number;
+  cooldownUntil: Date | null;
   lastSyncedAt: Date | null;
 }

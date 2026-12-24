@@ -10,3 +10,4 @@ export * from './utils/matching/scoreJobRelevance.ts';
 export * from './utils/matching/parseCvText.ts';
 export * from './utils/analytics/computeMarketInsights.ts';
 export * from './utils/sources/parseSourceUrlLabel.ts';
+export * from './utils/sources/groupScrapeRunsIntoCycles.ts';
