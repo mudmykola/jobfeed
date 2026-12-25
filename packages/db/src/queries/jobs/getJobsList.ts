@@ -389,10 +389,39 @@ export async function getJobsList(
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
+  // Тягнемо обрізаний full_description (1200 символів) для швидкого скорингу пулу,
+  // а повний опис довантажуємо лише для 12 карток поточної сторінки (економія CPU Workers)
+  const listJobSelect = {
+    id: jobs.id,
+    source: jobs.source,
+    externalId: jobs.externalId,
+    title: jobs.title,
+    company: jobs.company,
+    salaryMin: jobs.salaryMin,
+    salaryMax: jobs.salaryMax,
+    currency: jobs.currency,
+    location: jobs.location,
+    experienceYears: jobs.experienceYears,
+    tags: jobs.tags,
+    descriptionSnippet: jobs.descriptionSnippet,
+    fullDescription: sql<string | null>`substr(${jobs.fullDescription}, 1, 900)`,
+    url: jobs.url,
+    status: jobs.status,
+    notes: jobs.notes,
+    contact: jobs.contact,
+    skipReason: jobs.skipReason,
+    skippedAt: jobs.skippedAt,
+    appliedAt: jobs.appliedAt,
+    firstResponseAt: jobs.firstResponseAt,
+    stageUpdatedAt: jobs.stageUpdatedAt,
+    publishedAt: jobs.publishedAt,
+    createdAt: jobs.createdAt
+  };
+
   let normalizedRows: JobRecord[];
   if (workspaceId) {
     const joinedRows = await db
-      .select({ job: jobs, state: userJobStates })
+      .select({ job: listJobSelect, state: userJobStates })
       .from(jobs)
       .leftJoin(
         userJobStates,
@@ -405,7 +434,7 @@ export async function getJobsList(
     normalizedRows = joinedRows.map((entry) => overlayWorkspaceState(entry.job, entry.state));
   } else {
     const rawRows = await db
-      .select()
+      .select(listJobSelect)
       .from(jobs)
       .where(whereClause)
       .orderBy(desc(jobs.publishedAt), desc(jobs.id))
@@ -495,6 +524,21 @@ export async function getJobsList(
   const safePage = Math.min(page, totalPages);
   const start = (safePage - 1) * pageSize;
   const items = enriched.slice(start, start + pageSize);
+
+  // Довантажуємо повний текст опису тільки для карток поточної сторінки
+  if (items.length > 0) {
+    const pageJobIds = items.map((item) => item.id);
+    const fullDescRows = await db
+      .select({ id: jobs.id, fullDescription: jobs.fullDescription })
+      .from(jobs)
+      .where(inArray(jobs.id, pageJobIds));
+    const descById = new Map(fullDescRows.map((r) => [r.id, r.fullDescription]));
+    for (const item of items) {
+      if (descById.has(item.id)) {
+        item.fullDescription = descById.get(item.id) ?? item.fullDescription;
+      }
+    }
+  }
 
   return {
     items,

@@ -2,37 +2,145 @@ import type { JobRelevance, NormalizedJob, RelevanceTier } from '../../types/job
 import type { CandidateProfile } from '../../types/profile.ts';
 import { hasAnyShieldEnabled } from './detectJobRedFlags.ts';
 
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+function isWordCharCode(code: number): boolean {
+  return (
+    (code >= 48 && code <= 57) || // 0-9
+    (code >= 97 && code <= 122) || // a-z
+    (code >= 0x0400 && code <= 0x04ff) || // Cyrillic
+    code === 95 // _
+  );
 }
 
-function buildSkillRegex(skill: string): RegExp {
-  const lower = skill.trim().toLowerCase();
-  if (lower === 'vue') return /\bvue(?:\.?js|\s*[23])?\b/i;
-  if (lower === 'nuxt') return /\bnuxt(?:\.?js|\s*[234])?\b/i;
-  if (lower === 'shopify') return /\bshopify(?:\s+plus)?\b/i;
-  if (lower === 'react') return /\breact(?:\.?js)?\b/i;
-  if (lower === 'next.js' || lower === 'nextjs') return /\bnext\.?js\b/i;
-  if (lower === 'node.js' || lower === 'nodejs') return /\bnode(?:\.?js)?\b/i;
-  if (lower === 'tailwind') return /\btailwind(?:\s*css)?\b/i;
-  if (lower === 'scss') return /\b(?:scss|sass)\b/i;
-  if (lower === 'e-commerce') return /\be-?commerce\b|\bheadless\b|\bstorefront\b|\bdtc\b/i;
-  if (lower === 'ga4') return /\bga4\b|google\s+analytics/i;
-  if (lower === 'c#') return /c#|\bcsharp\b/i;
-  if (lower === '.net') return /\.net\b/i;
-  return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escapeRegex(skill.trim())}(?=$|[^\\p{L}\\p{N}])`, 'iu');
+/**
+ * Надшвидкий word-boundary пошук без RegExp та ICU `\p{L}` (0ms cold start у V8).
+ * Коректно відрізняє `java` від `javascript` і працює однаково для латиниці та кирилиці.
+ */
+function containsWholeToken(haystackLower: string, needleLower: string): boolean {
+  const len = needleLower.length;
+  if (len === 0) return false;
+
+  let pos = haystackLower.indexOf(needleLower);
+  while (pos !== -1) {
+    const beforeOk = pos === 0 || !isWordCharCode(haystackLower.charCodeAt(pos - 1));
+    const afterIdx = pos + len;
+    const afterOk =
+      afterIdx >= haystackLower.length || !isWordCharCode(haystackLower.charCodeAt(afterIdx));
+    if (beforeOk && afterOk) return true;
+    pos = haystackLower.indexOf(needleLower, pos + 1);
+  }
+  return false;
 }
 
-const DEV_ROLE_PATTERN = /\b(?:developer|engineer|architect|розробник|верстальник|programmer)\b/i;
-const NON_DEV_TITLE_PATTERN =
-  /\b(?:project\s+manager|product\s+manager|e-?commerce\s+manager|store\s+manager|content\s+manager|growth|marketing|performance\s+manager|media\s+buyer|customer\s+support|success\s+manager|sales|recruiter|hr\b|account\s+manager)\b/i;
+const SKILL_ALIASES: Record<string, readonly string[]> = {
+  vue: ['vue', 'vue.js', 'vuejs', 'vue 2', 'vue 3', 'vue2', 'vue3'],
+  nuxt: ['nuxt', 'nuxt.js', 'nuxtjs', 'nuxt 2', 'nuxt 3', 'nuxt 4', 'nuxt2', 'nuxt3', 'nuxt4'],
+  shopify: ['shopify', 'shopify plus'],
+  react: ['react', 'react.js', 'reactjs'],
+  'next.js': ['next.js', 'nextjs'],
+  nextjs: ['next.js', 'nextjs'],
+  'node.js': ['node.js', 'nodejs'],
+  nodejs: ['node.js', 'nodejs'],
+  tailwind: ['tailwind', 'tailwindcss', 'tailwind css'],
+  scss: ['scss', 'sass'],
+  'e-commerce': ['e-commerce', 'ecommerce', 'headless', 'storefront', 'dtc'],
+  ga4: ['ga4', 'google analytics'],
+  'c#': ['c#', 'csharp'],
+  '.net': ['.net', 'dotnet']
+};
 
-const HIGH_ENGLISH_PATTERN =
-  /\b(?:c1|c2|fluent|advanced\s+english|upper[\s-]?intermediate|b2\+?)\b|англійськ\w*[\s:-]*(?:b2|c1|c2|upper|fluent|вище\s+середнього)/i;
-const C1_ONLY_PATTERN = /\b(?:c1|c2|fluent|advanced\s+english)\b|англійськ\w*[\s:-]*(?:c1|c2|fluent)/i;
+function matchesSkillLower(haystackLower: string, skillLower: string): boolean {
+  const aliases = SKILL_ALIASES[skillLower];
+  if (aliases) {
+    for (let i = 0; i < aliases.length; i += 1) {
+      const alias = aliases[i]!;
+      if (alias === 'c#' || alias === '.net') {
+        if (haystackLower.includes(alias)) return true;
+      } else if (containsWholeToken(haystackLower, alias)) {
+        return true;
+      }
+    }
+    return false;
+  }
+  return containsWholeToken(haystackLower, skillLower);
+}
 
-const MAJOR_FRAMEWORKS = ['Vue', 'Nuxt', 'Shopify', 'React', 'Next.js', 'Angular', 'Svelte', 'PHP', 'Laravel', 'Python', 'Go', 'Java', 'C#', '.NET', 'Flutter'];
-const HEAVY_BACKEND_STACKS = ['PHP', 'Laravel', 'Symfony', 'C#', '.NET', 'Python', 'Django', 'Java', 'Spring', 'Ruby', 'Rails', 'Go', 'Rust'];
+const DEV_ROLE_TOKENS = [
+  'developer',
+  'engineer',
+  'architect',
+  'programmer',
+  'розробник',
+  'верстальник'
+] as const;
+
+const NON_DEV_TITLE_TOKENS = [
+  'project manager',
+  'product manager',
+  'e-commerce manager',
+  'ecommerce manager',
+  'store manager',
+  'content manager',
+  'growth',
+  'marketing',
+  'performance manager',
+  'media buyer',
+  'customer support',
+  'success manager',
+  'sales',
+  'recruiter',
+  'hr',
+  'account manager'
+] as const;
+
+const HIGH_ENGLISH_TOKENS = [
+  'c1',
+  'c2',
+  'fluent',
+  'advanced english',
+  'upper-intermediate',
+  'upper intermediate',
+  'b2',
+  'b2+',
+  'вище середнього'
+] as const;
+
+const C1_ONLY_TOKENS = ['c1', 'c2', 'fluent', 'advanced english'] as const;
+
+const MAJOR_FRAMEWORKS = [
+  'Vue',
+  'Nuxt',
+  'Shopify',
+  'React',
+  'Next.js',
+  'Angular',
+  'Svelte',
+  'PHP',
+  'Laravel',
+  'Python',
+  'Go',
+  'Java',
+  'C#',
+  '.NET',
+  'Flutter'
+].map((name) => ({ name, lower: name.toLowerCase() }));
+
+const HEAVY_BACKEND_STACKS = [
+  'PHP',
+  'Laravel',
+  'Symfony',
+  'C#',
+  '.NET',
+  'Python',
+  'Django',
+  'Java',
+  'Spring',
+  'Ruby',
+  'Rails',
+  'Go',
+  'Rust'
+].map((name) => ({ name, lower: name.toLowerCase() }));
+
+const MAX_SCORE_DESC_CHARS = 650;
 
 export type ScoreableJob = Pick<
   NormalizedJob,
@@ -48,18 +156,17 @@ export function findMatchingStopWord(
   stopWords: readonly string[] | null | undefined
 ): string | null {
   if (!stopWords || stopWords.length === 0) return null;
-  const title = job.title ?? '';
-  const company = job.company ?? '';
+  const companyLower = (job.company ?? '').trim().toLowerCase();
   const tags = Array.isArray(job.tags) ? job.tags : [];
-  const haystack = `${title} ${company} ${tags.join(' ')}`;
+  const haystackLower = `${job.title ?? ''} ${job.company ?? ''} ${tags.join(' ')}`.toLowerCase();
 
   for (const rawWord of stopWords) {
     const trimmed = rawWord.trim();
     if (!trimmed) continue;
     const lower = trimmed.toLowerCase();
-    if (company.trim().toLowerCase() === lower) return trimmed;
+    if (companyLower === lower) return trimmed;
     if (tags.some((t) => t.trim().toLowerCase() === lower)) return trimmed;
-    if (buildSkillRegex(trimmed).test(haystack)) return trimmed;
+    if (matchesSkillLower(haystackLower, lower)) return trimmed;
   }
 
   return null;
@@ -89,13 +196,15 @@ export function scoreJobRelevance(
 ): JobRelevance | null {
   if (!isProfileConfigured(profile)) return null;
 
-  const titleText = job.title ?? '';
-  const bodyText = `${job.descriptionSnippet ?? ''} ${job.fullDescription ?? ''} ${(job.tags ?? []).join(' ')}`;
-  const combinedText = `${titleText} ${bodyText}`;
-  const locationText = (job.location ?? '').toLowerCase();
+  const titleLower = (job.title ?? '').toLowerCase();
+  const descSlice = job.fullDescription ? job.fullDescription.slice(0, MAX_SCORE_DESC_CHARS) : '';
+  const bodyLower = `${job.descriptionSnippet ?? ''} ${descSlice} ${(job.tags ?? []).join(' ')}`.toLowerCase();
+  const combinedLower = `${titleLower} ${bodyLower}`;
+  const locationLower = (job.location ?? '').toLowerCase();
 
   let score = 12;
   const matchedSkills: string[] = [];
+  const matchedLower = new Set<string>();
   const warnings: string[] = [];
 
   let matchedCoreCount = 0;
@@ -103,26 +212,30 @@ export function scoreJobRelevance(
   let secondaryPoints = 0;
 
   for (const skill of profile.coreSkills) {
-    if (!skill.trim()) continue;
-    const regex = buildSkillRegex(skill);
-    const inTitle = regex.test(titleText);
-    const inBody = regex.test(bodyText);
+    const trimmed = skill.trim();
+    if (!trimmed) continue;
+    const lower = trimmed.toLowerCase();
+    const inTitle = matchesSkillLower(titleLower, lower);
+    const inBody = inTitle ? false : matchesSkillLower(bodyLower, lower);
     if (!inTitle && !inBody) continue;
 
     matchedCoreCount += 1;
     matchedSkills.push(skill);
+    matchedLower.add(lower);
     corePoints += 30 + (inTitle ? 12 : 0);
   }
 
   for (const skill of profile.secondarySkills) {
-    if (!skill.trim()) continue;
-    if (matchedSkills.some((m) => m.toLowerCase() === skill.toLowerCase())) continue;
-    const regex = buildSkillRegex(skill);
-    const inTitle = regex.test(titleText);
-    const inBody = regex.test(bodyText);
+    const trimmed = skill.trim();
+    if (!trimmed) continue;
+    const lower = trimmed.toLowerCase();
+    if (matchedLower.has(lower)) continue;
+    const inTitle = matchesSkillLower(titleLower, lower);
+    const inBody = inTitle ? false : matchesSkillLower(bodyLower, lower);
     if (!inTitle && !inBody) continue;
 
     matchedSkills.push(skill);
+    matchedLower.add(lower);
     secondaryPoints += 8 + (inTitle ? 4 : 0);
   }
 
@@ -130,12 +243,20 @@ export function scoreJobRelevance(
   score += Math.min(28, secondaryPoints);
 
   // Формат роботи відносно бажаного у профілі
-  const isRemote = /віддалено|remote|весь світ/i.test(`${locationText} ${titleText}`);
-  const isHybrid = /гібрид|hybrid/i.test(`${locationText} ${titleText}`);
+  const locAndTitle = `${locationLower} ${titleLower}`;
+  const isRemote =
+    locAndTitle.includes('віддалено') ||
+    locAndTitle.includes('remote') ||
+    locAndTitle.includes('весь світ');
+  const isHybrid =
+    !isRemote && (locAndTitle.includes('гібрид') || locAndTitle.includes('hybrid'));
   const isOfficeOnly =
     !isRemote &&
     !isHybrid &&
-    (/тільки офіс|office only|офіс/i.test(`${locationText} ${bodyText}`) || locationText.length > 0);
+    (locationLower.length > 0 ||
+      bodyLower.includes('тільки офіс') ||
+      bodyLower.includes('office only') ||
+      bodyLower.includes('офіс'));
 
   if (profile.preferredFormat === 'remote') {
     if (isRemote) {
@@ -165,21 +286,21 @@ export function scoreJobRelevance(
   }
 
   // Не-розробницька роль (менеджмент/продажі) при технічних скілах
-  const isNonDevTitle = NON_DEV_TITLE_PATTERN.test(titleText) && !DEV_ROLE_PATTERN.test(titleText);
-  if (isNonDevTitle && profile.coreSkills.length > 0) {
-    score = Math.min(score - 45, 25);
-    warnings.push('Не розробка');
-  }
-
-  // Інший основний стек або важкий бекенд у заголовку, якого немає у профілі
   if (profile.coreSkills.length > 0) {
+    const hasNonDev = NON_DEV_TITLE_TOKENS.some((t) => containsWholeToken(titleLower, t));
+    const hasDev = hasNonDev && DEV_ROLE_TOKENS.some((t) => containsWholeToken(titleLower, t));
+    if (hasNonDev && !hasDev) {
+      score = Math.min(score - 45, 25);
+      warnings.push('Не розробка');
+    }
+
     const userSkillsLower = new Set(
       [...profile.coreSkills, ...profile.secondarySkills].map((s) => s.toLowerCase())
     );
 
     if (matchedCoreCount === 0) {
       const competingInTitle = MAJOR_FRAMEWORKS.some(
-        (fw) => !userSkillsLower.has(fw.toLowerCase()) && buildSkillRegex(fw).test(titleText)
+        (fw) => !userSkillsLower.has(fw.lower) && matchesSkillLower(titleLower, fw.lower)
       );
       if (competingInTitle) {
         score -= 22;
@@ -187,37 +308,42 @@ export function scoreJobRelevance(
       }
     } else {
       const heavyBackendInTitle = HEAVY_BACKEND_STACKS.find(
-        (fw) => !userSkillsLower.has(fw.toLowerCase()) && buildSkillRegex(fw).test(titleText)
+        (fw) => !userSkillsLower.has(fw.lower) && matchesSkillLower(titleLower, fw.lower)
       );
       if (heavyBackendInTitle) {
         score -= 18;
-        warnings.push(`Бекенд у заголовку (${heavyBackendInTitle})`);
+        warnings.push(`Бекенд у заголовку (${heavyBackendInTitle.name})`);
       }
     }
   }
 
-  // Ігнор-лист / стоп-слова користувача (перевіряємо title, company, tags та опис із word-boundary)
-  const matchedIgnoreWord = findMatchingStopWord(job, profile.stopWords);
-  const hitStopWords = matchedIgnoreWord
-    ? [matchedIgnoreWord]
-    : profile.stopWords.filter((word) => {
-        const trimmed = word.trim();
-        if (!trimmed) return false;
-        return buildSkillRegex(trimmed).test(`${combinedText} ${job.company ?? ''}`);
-      });
-  if (hitStopWords.length > 0) {
-    score -= 30;
-    warnings.push(`Ігнор-лист: ${hitStopWords[0]}`);
+  // Ігнор-лист / стоп-слова користувача
+  if (profile.stopWords.length > 0) {
+    let matchedIgnoreWord = findMatchingStopWord(job, profile.stopWords);
+    if (!matchedIgnoreWord) {
+      for (const rawWord of profile.stopWords) {
+        const trimmed = rawWord.trim();
+        if (!trimmed) continue;
+        if (matchesSkillLower(bodyLower, trimmed.toLowerCase())) {
+          matchedIgnoreWord = trimmed;
+          break;
+        }
+      }
+    }
+    if (matchedIgnoreWord) {
+      score -= 30;
+      warnings.push(`Ігнор-лист: ${matchedIgnoreWord}`);
+    }
   }
 
   // Англійська відносно рівня у профілі
   if (profile.englishLevel === 'a2' || profile.englishLevel === 'b1') {
-    if (HIGH_ENGLISH_PATTERN.test(combinedText)) {
+    if (HIGH_ENGLISH_TOKENS.some((t) => containsWholeToken(combinedLower, t))) {
       score -= 14;
       warnings.push('Англійська B2+/C1');
     }
   } else if (profile.englishLevel === 'b2') {
-    if (C1_ONLY_PATTERN.test(combinedText)) {
+    if (C1_ONLY_TOKENS.some((t) => containsWholeToken(combinedLower, t))) {
       score -= 10;
       warnings.push('Англійська C1/Fluent');
     }

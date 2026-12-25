@@ -16,7 +16,7 @@ import {
   type TrackerAnalytics,
   type TrackerStatus
 } from '@jobfeed/shared';
-import { and, desc, eq, isNotNull, ne, or } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, ne, or, sql } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { jobs } from '../../schema/jobs.ts';
 import { userJobStates } from '../../schema/userJobStates.ts';
@@ -52,7 +52,7 @@ function computeMedian(sortedAsc: number[]): number | null {
 
 function buildSkillRegex(skill: string): RegExp {
   const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?:^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, 'iu');
+  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, 'i');
 }
 
 const COMPILED_SKILLS: ReadonlyArray<{ skill: string; regex: RegExp }> = AVAILABLE_SKILLS.map(
@@ -63,7 +63,8 @@ const COMPILED_SKILLS: ReadonlyArray<{ skill: string; regex: RegExp }> = AVAILAB
 );
 
 function extractNormalizedSkills(job: JobRecord): string[] {
-  const text = `${job.title} ${job.descriptionSnippet} ${job.fullDescription ?? ''} ${job.tags.join(' ')}`;
+  const descSlice = job.fullDescription ? job.fullDescription.slice(0, 900) : '';
+  const text = `${job.title} ${job.descriptionSnippet} ${descSlice} ${job.tags.join(' ')}`;
   const found: string[] = [];
   const seenLower = new Set<string>();
 
@@ -178,16 +179,21 @@ export function computeTrackerAnalytics(
       : []
   );
 
+  // Попередньо витягуємо скіли ОДИН раз на вакансію (замість подвійного проходу по 27 regexes)
+  const skillsById = new Map<number, string[]>();
+  for (const job of marketPoolJobs) {
+    skillsById.set(job.id, extractNormalizedSkills(job));
+  }
+
   const skillCounts = new Map<string, number>();
   const samplePoolForSkills = targetPool.length > 0 ? targetPool : scoredPool;
 
   for (const entry of samplePoolForSkills) {
-    const text = `${entry.job.title} ${entry.job.descriptionSnippet} ${entry.job.fullDescription ?? ''} ${entry.job.tags.join(' ')}`;
-    for (const compiled of COMPILED_SKILLS) {
-      if (ownedLower.has(compiled.skill.toLowerCase())) continue;
-      if (compiled.regex.test(text)) {
-        skillCounts.set(compiled.skill, (skillCounts.get(compiled.skill) ?? 0) + 1);
-      }
+    const jobSkills = skillsById.get(entry.job.id) ?? [];
+    for (const skill of jobSkills) {
+      if (ownedLower.has(skill.toLowerCase())) continue;
+      if (!AVAILABLE_SKILLS.includes(skill)) continue;
+      skillCounts.set(skill, (skillCounts.get(skill) ?? 0) + 1);
     }
   }
 
@@ -246,7 +252,7 @@ export function computeTrackerAnalytics(
       appliedAtMs: job.appliedAt ? job.appliedAt.getTime() : null,
       firstResponseAtMs: job.firstResponseAt ? job.firstResponseAt.getTime() : null,
       stageUpdatedAtMs: job.stageUpdatedAt ? job.stageUpdatedAt.getTime() : null,
-      skills: extractNormalizedSkills(job),
+      skills: skillsById.get(job.id) ?? [],
       salaryUsd: toUsdComparable(job),
       workFormat: detectWorkFormat(job.location, job.descriptionSnippet),
       experienceYears: job.experienceYears,
@@ -289,11 +295,39 @@ export async function getTrackerAnalytics(
   profile: CandidateProfile | null = null,
   workspaceId: string | null = null
 ): Promise<TrackerAnalytics> {
+  // Обрізаємо full_description на рівні SQL до 900 символів (економія CPU Workers)
+  const analyticsJobSelect = {
+    id: jobs.id,
+    source: jobs.source,
+    externalId: jobs.externalId,
+    title: jobs.title,
+    company: jobs.company,
+    salaryMin: jobs.salaryMin,
+    salaryMax: jobs.salaryMax,
+    currency: jobs.currency,
+    location: jobs.location,
+    experienceYears: jobs.experienceYears,
+    tags: jobs.tags,
+    descriptionSnippet: jobs.descriptionSnippet,
+    fullDescription: sql<string | null>`substr(${jobs.fullDescription}, 1, 650)`,
+    url: jobs.url,
+    status: jobs.status,
+    notes: jobs.notes,
+    contact: jobs.contact,
+    skipReason: jobs.skipReason,
+    skippedAt: jobs.skippedAt,
+    appliedAt: jobs.appliedAt,
+    firstResponseAt: jobs.firstResponseAt,
+    stageUpdatedAt: jobs.stageUpdatedAt,
+    publishedAt: jobs.publishedAt,
+    createdAt: jobs.createdAt
+  };
+
   let poolJobs: JobRecord[];
 
   if (workspaceId) {
     const joinedRows = await db
-      .select({ job: jobs, state: userJobStates })
+      .select({ job: analyticsJobSelect, state: userJobStates })
       .from(jobs)
       .leftJoin(
         userJobStates,
@@ -301,7 +335,7 @@ export async function getTrackerAnalytics(
       )
       .where(or(ne(jobs.source, 'manual'), isNotNull(userJobStates.jobId)))
       .orderBy(desc(jobs.publishedAt))
-      .limit(1200);
+      .limit(500);
 
     poolJobs = joinedRows.map(({ job, state }) => ({
       ...job,
@@ -317,11 +351,11 @@ export async function getTrackerAnalytics(
     }));
   } else {
     const poolRows = await db
-      .select()
+      .select(analyticsJobSelect)
       .from(jobs)
       .where(ne(jobs.source, 'manual'))
       .orderBy(desc(jobs.publishedAt))
-      .limit(1200);
+      .limit(500);
 
     poolJobs = poolRows.map((row) => ({
       ...row,
