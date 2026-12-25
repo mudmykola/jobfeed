@@ -274,7 +274,7 @@
     <JobsEmptyState {hasActiveFilters} onReset={onResetFilters} />
   {:else}
     <div
-      class="jobs-list__items content-reveal space-y-2.5 transition-opacity duration-150 {isFiltering ? 'opacity-70 pointer-events-none' : 'opacity-100'}"
+      class="jobs-list__items content-reveal--lift space-y-2.5 transition-opacity duration-150 {isFiltering ? 'opacity-70 pointer-events-none' : 'opacity-100'}"
     >
       {#each items as job, idx (job.id)}
         {#if firstSeenBoundaryIndex === idx}
