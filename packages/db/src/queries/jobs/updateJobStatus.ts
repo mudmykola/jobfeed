@@ -9,19 +9,17 @@ export interface UpdateJobPayload {
   skipReason?: SkipReason | null;
   notes?: string | null;
   contact?: string | null;
+  relatedJobIds?: number[];
 }
 
 const RESPONSE_STATUSES = new Set<JobStatus>(['interview', 'offer', 'rejected']);
 
-export async function updateJobStatus(
+async function applySingleJobStatusUpdate(
   db: JobFeedDb,
   jobId: number,
-  statusOrPayload: JobStatus | UpdateJobPayload,
+  payload: Omit<UpdateJobPayload, 'relatedJobIds'>,
   workspaceId: string
 ): Promise<JobRecord | null> {
-  const payload: UpdateJobPayload =
-    typeof statusOrPayload === 'string' ? { status: statusOrPayload } : statusOrPayload;
-
   const jobRows = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
   const job = jobRows[0];
   if (!job) return null;
@@ -52,6 +50,7 @@ export async function updateJobStatus(
 
     if (payload.status === 'applied') {
       nextAppliedAt = nextAppliedAt ?? now;
+      nextFirstResponseAt = null;
       nextSkipReason = null;
       nextSkippedAt = null;
     } else if (payload.status === 'hidden') {
@@ -94,24 +93,27 @@ export async function updateJobStatus(
   }
 
   if (changed) {
-    await db
-      .insert(userJobStates)
-      .values({
-        workspaceId,
-        jobId,
-        status: nextStatus,
-        notes: nextNotes,
-        contact: nextContact,
-        skipReason: nextSkipReason,
-        skippedAt: nextSkippedAt,
-        appliedAt: nextAppliedAt,
-        firstResponseAt: nextFirstResponseAt,
-        stageUpdatedAt: nextStageUpdatedAt ?? now,
-        createdAt: existing?.createdAt ?? now
-      })
-      .onConflictDoUpdate({
-        target: [userJobStates.workspaceId, userJobStates.jobId],
-        set: {
+    const isCleanDefaultState =
+      nextStatus === 'new' &&
+      nextNotes === null &&
+      nextContact === null &&
+      nextSkipReason === null &&
+      nextSkippedAt === null &&
+      nextAppliedAt === null &&
+      nextFirstResponseAt === null &&
+      job.source !== 'manual';
+
+    if (isCleanDefaultState) {
+      await db
+        .delete(userJobStates)
+        .where(and(eq(userJobStates.workspaceId, workspaceId), eq(userJobStates.jobId, jobId)));
+      nextStageUpdatedAt = null;
+    } else {
+      await db
+        .insert(userJobStates)
+        .values({
+          workspaceId,
+          jobId,
           status: nextStatus,
           notes: nextNotes,
           contact: nextContact,
@@ -119,9 +121,23 @@ export async function updateJobStatus(
           skippedAt: nextSkippedAt,
           appliedAt: nextAppliedAt,
           firstResponseAt: nextFirstResponseAt,
-          stageUpdatedAt: nextStageUpdatedAt ?? now
-        }
-      });
+          stageUpdatedAt: nextStageUpdatedAt ?? now,
+          createdAt: existing?.createdAt ?? now
+        })
+        .onConflictDoUpdate({
+          target: [userJobStates.workspaceId, userJobStates.jobId],
+          set: {
+            status: nextStatus,
+            notes: nextNotes,
+            contact: nextContact,
+            skipReason: nextSkipReason,
+            skippedAt: nextSkippedAt,
+            appliedAt: nextAppliedAt,
+            firstResponseAt: nextFirstResponseAt,
+            stageUpdatedAt: nextStageUpdatedAt ?? now
+          }
+        });
+    }
   }
 
   return {
@@ -136,4 +152,44 @@ export async function updateJobStatus(
     firstResponseAt: nextFirstResponseAt,
     stageUpdatedAt: nextStageUpdatedAt
   };
+}
+
+export async function updateJobStatus(
+  db: JobFeedDb,
+  jobId: number,
+  statusOrPayload: JobStatus | UpdateJobPayload,
+  workspaceId: string
+): Promise<JobRecord | null> {
+  const payload: UpdateJobPayload =
+    typeof statusOrPayload === 'string' ? { status: statusOrPayload } : statusOrPayload;
+
+  const { relatedJobIds, ...singlePayload } = payload;
+  const primary = await applySingleJobStatusUpdate(db, jobId, singlePayload, workspaceId);
+  if (!primary) return null;
+
+  if (
+    relatedJobIds &&
+    relatedJobIds.length > 0 &&
+    (singlePayload.status !== undefined || singlePayload.skipReason !== undefined)
+  ) {
+    const uniqueRelated = Array.from(
+      new Set(
+        relatedJobIds.filter((id) => Number.isInteger(id) && id > 0 && id !== jobId)
+      )
+    ).slice(0, 10);
+
+    for (const relatedId of uniqueRelated) {
+      await applySingleJobStatusUpdate(
+        db,
+        relatedId,
+        {
+          status: singlePayload.status,
+          skipReason: singlePayload.skipReason
+        },
+        workspaceId
+      );
+    }
+  }
+
+  return primary;
 }

@@ -59,10 +59,17 @@
   let skipToastStartedAt = 0;
   let skipToastSeq = 0;
   let pendingSkipSnapshot: JobRecord[] | null = null;
+  let statusWriteQueue: Promise<void> = Promise.resolve();
+
+  function enqueueStatusWrite(task: () => Promise<void>): Promise<void> {
+    const next = statusWriteQueue.then(task, task);
+    statusWriteQueue = next.catch(() => {});
+    return next;
+  }
 
   $effect(() => {
     const handlePageHide = () => {
-      void commitPendingSkipToast({ keepalive: true });
+      clearSkipToastTimer();
     };
     window.addEventListener('pagehide', handlePageHide);
     return () => {
@@ -75,7 +82,10 @@
   });
 
   beforeNavigate(() => {
-    void commitPendingSkipToast({ keepalive: true });
+    clearSkipToastTimer();
+    skipToast = null;
+    skipToastPaused = false;
+    pendingSkipSnapshot = null;
   });
 
   $effect(() => {
@@ -231,7 +241,7 @@
     skipToastStartedAt = Date.now();
     skipToastTimer = setTimeout(() => {
       skipToastTimer = null;
-      void commitPendingSkipToast();
+      void finishSkipToast();
     }, durationMs);
   }
 
@@ -247,43 +257,23 @@
     }
   }
 
-  async function commitPendingSkipToast(
-    options: { keepalive?: boolean; skipInvalidate?: boolean } = {}
-  ) {
+  async function finishSkipToast(options: { skipInvalidate?: boolean } = {}) {
     const pending = skipToast;
-    const rollbackSnapshot = pendingSkipSnapshot;
     clearSkipToastTimer();
     skipToast = null;
     skipToastPaused = false;
     pendingSkipSnapshot = null;
     if (!pending) return;
 
-    try {
-      const res = await fetch(`/api/jobs/${pending.jobId}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        keepalive: Boolean(options.keepalive),
-        body: JSON.stringify({
-          status: pending.targetStatus,
-          ...(pending.selectedReason ? { skipReason: pending.selectedReason } : {})
-        })
-      });
-      if (!res.ok && !options.keepalive && rollbackSnapshot) {
-        localJobs = rollbackSnapshot;
-        return;
-      }
-      if (!options.keepalive && !options.skipInvalidate) {
-        await invalidateAll();
-      }
-    } catch {
-      if (!options.keepalive && rollbackSnapshot) {
-        localJobs = rollbackSnapshot;
-      }
+    await statusWriteQueue;
+    if (!options.skipInvalidate) {
+      await invalidateAll();
     }
   }
 
   function handleUndoSkipToast(jobId: number) {
-    if (skipToast?.jobId !== jobId) return;
+    const pending = skipToast?.jobId === jobId ? skipToast : null;
+    if (!pending) return;
     clearSkipToastTimer();
     skipToast = null;
     skipToastPaused = false;
@@ -291,11 +281,29 @@
       localJobs = pendingSkipSnapshot;
       pendingSkipSnapshot = null;
     }
+
+    const { previousStatus } = pending;
+    void enqueueStatusWrite(async () => {
+      try {
+        await fetch(`/api/jobs/${jobId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            status: previousStatus,
+            skipReason: null
+          })
+        });
+        await invalidateAll();
+      } catch {
+        // ignore rollback network errors
+      }
+    });
   }
 
   function handleConfirmSkipToast(jobId: number) {
     if (skipToast?.jobId !== jobId) return;
-    void commitPendingSkipToast();
+    void finishSkipToast();
   }
 
   function handleSelectSkipReason(jobId: number, reason: SkipReason) {
@@ -308,6 +316,7 @@
           ? 5000
           : 3000;
 
+    const targetStatus = skipToast.targetStatus;
     skipToast = {
       ...skipToast,
       selectedReason: nextReason,
@@ -321,6 +330,22 @@
     } else {
       startSkipToastCountdown(nextDuration);
     }
+
+    void enqueueStatusWrite(async () => {
+      try {
+        await fetch(`/api/jobs/${jobId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            status: targetStatus,
+            skipReason: nextReason
+          })
+        });
+      } catch {
+        // ignore transient errors
+      }
+    });
   }
 
   async function handleMuteCompanyFromToast(company: string) {
@@ -328,7 +353,7 @@
       skipToast?.selectedReason === 'gambling_scam'
         ? 'Гемблінг / Скам'
         : 'Токсична компанія';
-    await commitPendingSkipToast({ skipInvalidate: true });
+    await finishSkipToast({ skipInvalidate: true });
     await handleAcceptNudge({
       kind: 'company',
       value: company,
@@ -370,9 +395,11 @@
     nextStatus: JobStatus,
     options: { silentToast?: boolean; presetSkipReason?: SkipReason } = {}
   ) {
-    // Якщо попередній скіп ще чекає у тості — фіксуємо його в БД перед новою дією
     if (skipToast && skipToast.jobId !== jobId) {
-      await commitPendingSkipToast({ skipInvalidate: true });
+      clearSkipToastTimer();
+      skipToast = null;
+      skipToastPaused = false;
+      pendingSkipSnapshot = null;
     }
 
     const snapshot = localJobs.map((j) => ({ ...j }));
@@ -401,7 +428,8 @@
           : { ...selectedJob, status: nextStatus };
     }
 
-    // Відкладений коміт для скіпів/відмов із тостом: у БД пишемо лише після таймера або «Готово»
+    // Миттєвий write-through для скіпів/відмов із тостом: одразу пишемо в D1,
+    // а Undo / × виконує чистий відкат.
     if (
       !options.silentToast &&
       targetJob &&
@@ -429,24 +457,45 @@
         token: ++skipToastSeq
       };
       startSkipToastCountdown(5000);
+
+      void enqueueStatusWrite(async () => {
+        try {
+          const res = await fetch(`/api/jobs/${jobId}/status`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({
+              status: nextStatus,
+              ...(options.presetSkipReason ? { skipReason: options.presetSkipReason } : {})
+            })
+          });
+          if (!res.ok) {
+            localJobs = snapshot;
+          }
+        } catch {
+          localJobs = snapshot;
+        }
+      });
       return;
     }
 
     busyJobId = jobId;
     try {
-      const res = await fetch(`/api/jobs/${jobId}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          status: nextStatus,
-          ...(options.presetSkipReason ? { skipReason: options.presetSkipReason } : {})
-        })
+      await enqueueStatusWrite(async () => {
+        const res = await fetch(`/api/jobs/${jobId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            status: nextStatus,
+            ...(options.presetSkipReason ? { skipReason: options.presetSkipReason } : {})
+          })
+        });
+        if (!res.ok) {
+          localJobs = snapshot;
+          return;
+        }
+        await invalidateAll();
       });
-      if (!res.ok) {
-        localJobs = snapshot;
-        return;
-      }
-      await invalidateAll();
     } catch {
       localJobs = snapshot;
     } finally {
