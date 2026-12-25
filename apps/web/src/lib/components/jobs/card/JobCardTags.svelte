@@ -2,6 +2,7 @@
   import type { JobRedFlag, ShieldKey } from '@jobfeed/shared';
   import { AlertTriangle, Crown, EyeOff, Globe, GraduationCap, ShieldAlert } from 'lucide-svelte';
   import Badge from '$lib/components/ui/badge/Badge.svelte';
+  import TechIcon from '$lib/components/ui/tech/TechIcon.svelte';
 
   interface Props {
     tags: string[];
@@ -42,12 +43,16 @@
       <button
         type="button"
         onclick={() => onTagClick(tag)}
-        class="job-card-tags__item job-card-tags__item--interactive rounded-md border border-border-subtle bg-muted px-2 py-0.5 text-[11px] font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 cursor-pointer"
+        class="job-card-tags__item job-card-tags__item--interactive inline-flex items-center gap-1 rounded-md border border-border-subtle bg-muted px-2 py-0.5 text-[11px] font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 cursor-pointer"
       >
-        {tag}
+        <TechIcon {tag} size="xs" />
+        <span>{tag}</span>
       </button>
     {:else}
-      <Badge class="job-card-tags__item">{tag}</Badge>
+      <Badge class="job-card-tags__item inline-flex items-center gap-1">
+        <TechIcon {tag} size="xs" />
+        <span>{tag}</span>
+      </Badge>
     {/if}
   {/each}
 

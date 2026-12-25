@@ -11,6 +11,7 @@
   } from '@jobfeed/shared';
   import { Globe2, Loader2, RotateCcw, Search, Sparkles, X } from 'lucide-svelte';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
+  import TechIcon from '$lib/components/ui/tech/TechIcon.svelte';
 
   export type FilterChipRemoveAction =
     | { kind: 'q' }
@@ -92,7 +93,7 @@
     for (const tag of filterState.tags) {
       chips.push({
         key: `tag-${tag.toLowerCase()}`,
-        label: `#${tag}`,
+        label: tag,
         tone: 'accent',
         action: { kind: 'tag', value: tag }
       });
@@ -188,6 +189,8 @@
       >
         {#if pendingPresetId === preset.id}
           <Loader2 class="h-3 w-3 animate-spin" aria-hidden="true" />
+        {:else if preset.tags && preset.tags.length > 0}
+          <TechIcon tag={preset.tags[0]} size="xs" />
         {/if}
         <span>{preset.label}</span>
       </button>
@@ -241,6 +244,8 @@
         >
           {#if chip.source}
             <SourceLogo source={chip.source} size="xs" />
+          {:else if chip.action.kind === 'tag'}
+            <TechIcon tag={chip.action.value} size="xs" />
           {:else if chip.action.kind === 'q'}
             <Search class="h-2.5 w-2.5 opacity-80" aria-hidden="true" />
           {/if}

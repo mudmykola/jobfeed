@@ -57,6 +57,9 @@ importers:
       lucide-svelte:
         specifier: ^0.511.0
         version: 0.511.0(svelte@5.63.0)
+      simple-icons:
+        specifier: ^16.41.0
+        version: 16.41.0
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^4.20250404.0
@@ -2122,6 +2125,10 @@ packages:
   siginfo@2.0.0:
     resolution: {integrity: sha512-ybx0WO1/8bSBLEWXZvEd7gMW3Sn3JFlW3TvX1nREbDLRNQNaeNN8WK0meBwPdAaOI7TtRRRJn/Es1zhrrCHu7g==}
 
+  simple-icons@16.41.0:
+    resolution: {integrity: sha512-29nOUWjDlGmcPn2IOPbYRsvDDPnQgtI3WHv2Fm/BD4eVe8rtdf+h07v4rAEco0B/jx9H3vsFjPbKZzrbzs/xbQ==}
+    engines: {node: '>=0.12.18'}
+
   sirv@3.0.2:
     resolution: {integrity: sha512-2wcC/oGxHis/BoHkkPwldgiPSYcpZK3JU28WoMVv55yHJgcZ8rlXvuG9iZggz+sU1d4bRgIGASwyWqjxu3FM0g==}
     engines: {node: '>=18'}
@@ -3984,6 +3991,8 @@ snapshots:
   shell-quote@1.12.0: {}
 
   siginfo@2.0.0: {}
+
+  simple-icons@16.41.0: {}
 
   sirv@3.0.2:
     dependencies:

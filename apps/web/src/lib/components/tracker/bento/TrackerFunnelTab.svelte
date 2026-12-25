@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { SkipNudge, TrackerBentoInsights } from '@jobfeed/shared';
   import { Ban, EyeOff, TrendingUp } from 'lucide-svelte';
+  import TechIcon from '$lib/components/ui/tech/TechIcon.svelte';
   import FunnelCascadeChart from './FunnelCascadeChart.svelte';
   import SalaryComparisonChart from './SalaryComparisonChart.svelte';
 
@@ -143,6 +144,7 @@
                   title="Не показувати вакансії з тегом «{item.tag}» у стрічці"
                   class="inline-flex h-6 items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 text-[11px] font-medium text-primary transition-colors hover:border-rose-400 hover:bg-rose-500/20 disabled:opacity-50 cursor-pointer"
                 >
+                  <TechIcon tag={item.tag} size="xs" />
                   <span>{item.tag}</span>
                   <span class="font-mono tabular-nums text-[10px] text-rose-300">×{item.count}</span>
                   <EyeOff class="h-2.5 w-2.5 text-text-muted" />
