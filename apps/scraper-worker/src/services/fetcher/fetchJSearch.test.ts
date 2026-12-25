@@ -2,15 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { buildJSearchRequestParams, fetchLinkedInViaJSearch } from './fetchJSearch.ts';
 
 describe('fetchJSearch', () => {
-  it('maps LinkedIn search URL parameters to JSearch /search-v2 query params accurately', () => {
+  it('maps LinkedIn search URL parameters to high-recall JSearch /search-v2 query params', () => {
     const uaParams = buildJSearchRequestParams(
       'https://www.linkedin.com/jobs/search/?keywords=Shopify%20Liquid&location=Ukraine&f_WT=2&f_TPR=r604800'
     );
     expect(uaParams).toEqual({
-      query: 'Shopify Liquid in Ukraine via linkedin',
+      query: 'Shopify Liquid Ukraine',
       num_pages: '1',
-      date_posted: 'week',
-      work_from_home: 'true',
+      date_posted: 'month',
       country: 'ua'
     });
 
@@ -18,12 +17,11 @@ describe('fetchJSearch', () => {
       'https://www.linkedin.com/jobs/search/?keywords=Shopify%20Developer&location=European%20Union&f_WT=2&f_TPR=r86400'
     );
     expect(euParams).toEqual({
-      query: 'Shopify Developer in Europe via linkedin',
+      query: 'Shopify Developer remote Europe',
       num_pages: '1',
-      date_posted: 'today',
-      work_from_home: 'true',
-      country: 'de'
+      date_posted: 'today'
     });
+    expect(euParams.country).toBeUndefined();
   });
 
   it('calls /search-v2 with RapidAPI headers and returns raw JSON payload on HTTP 200', async () => {
@@ -50,8 +48,7 @@ describe('fetchJSearch', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
     const [calledUrl, init] = mockFetch.mock.calls[0]!;
     expect(String(calledUrl)).toContain('https://jsearch.p.rapidapi.com/search-v2?');
-    expect(String(calledUrl)).toContain('query=Vue+Nuxt+in+Ukraine+via+linkedin');
-    expect(String(calledUrl)).toContain('work_from_home=true');
+    expect(String(calledUrl)).toContain('query=Vue+Nuxt+Ukraine');
     expect(String(calledUrl)).toContain('country=ua');
     expect((init?.headers as Record<string, string>)['x-rapidapi-key']).toBe('test-rapidapi-key');
   });
