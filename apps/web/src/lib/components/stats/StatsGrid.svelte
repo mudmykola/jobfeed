@@ -1,13 +1,12 @@
 <script lang="ts">
   import {
-    SOURCE_CONFIGS,
     SOURCE_SLUGS,
     type JobsStats,
     type SourceSlug
   } from '@jobfeed/shared';
   import { Activity, BookmarkCheck, Briefcase, Layers } from 'lucide-svelte';
   import { formatRelativeDate } from '$lib/utils/format/formatDate';
-  import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
+  import SourcesMiniChart from './SourcesMiniChart.svelte';
   import StatCard from './StatCard.svelte';
   import StatsSparkline from './StatsSparkline.svelte';
 
@@ -42,17 +41,6 @@
       (slug) => slug !== 'manual' || stats.bySource.manual > 0 || selectedSources.includes('manual')
     )
   );
-
-  const barSegments = $derived.by(() => {
-    const denominator = Math.max(1, stats.total);
-    return visibleSources
-      .map((slug) => ({
-        slug,
-        count: stats.bySource[slug] ?? 0,
-        percent: ((stats.bySource[slug] ?? 0) / denominator) * 100
-      }))
-      .filter((seg) => seg.count > 0);
-  });
 
   const workerStatusMeta = $derived.by(() => {
     switch (stats.lastRunStatus) {
@@ -108,10 +96,6 @@
       return `$${formatted}k`;
     }
     return `$${amount}`;
-  }
-
-  function isSourceActive(slug: SourceSlug): boolean {
-    return selectedSources.includes(slug);
   }
 </script>
 
@@ -188,38 +172,13 @@
       {/if}
     </div>
 
-    <div
-      class="stats-grid__bar flex h-1.5 w-full overflow-hidden rounded-full bg-canvas/80 gap-px"
-      aria-hidden="true"
-    >
-      {#each barSegments as seg (seg.slug)}
-        <span
-          class="stats-grid__bar-seg h-full transition-opacity duration-150"
-          style="width: {seg.percent}%; background-color: {SOURCE_CONFIGS[seg.slug].colorVar}; opacity: {selectedSources.length > 0 && !isSourceActive(seg.slug) ? 0.25 : 0.9}"
-        ></span>
-      {/each}
-    </div>
-
-    <div class="stats-grid__sources-list flex flex-wrap items-center gap-1.5">
-      {#each visibleSources as slug (slug)}
-        <button
-          type="button"
-          onclick={() => onSelectSource?.(slug)}
-          aria-pressed={isSourceActive(slug)}
-          aria-label={`Фільтрувати за ${SOURCE_CONFIGS[slug].name}: ${stats.bySource[slug]}`}
-          title={`${SOURCE_CONFIGS[slug].name} — натисни для фільтрації`}
-          style="--src-color: {SOURCE_CONFIGS[slug].colorVar}"
-          class="stats-grid__source-pill stats-grid__source-pill--{slug} inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11px] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 {isSourceActive(slug)
-            ? 'stats-grid__source-pill--active font-medium'
-            : ''}"
-        >
-          <SourceLogo source={slug} size="xs" />
-          <span class="stats-grid__source-value font-mono tabular-nums text-[11px] font-semibold">
-            {stats.bySource[slug]}
-          </span>
-        </button>
-      {/each}
-    </div>
+    <SourcesMiniChart
+      sources={visibleSources}
+      bySource={stats.bySource}
+      total={stats.total}
+      {selectedSources}
+      {onSelectSource}
+    />
   </div>
 
   <!-- Card 3: Tracker Funnel (Links to /tracker) -->
