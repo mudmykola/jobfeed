@@ -206,7 +206,10 @@ export function computeTrackerAnalytics(
   if (hasProfile) {
     for (const entry of scoredPool) {
       for (const warning of entry.relevance?.warnings ?? []) {
-        const normalizedLabel = warning.startsWith('Стоп-слово:') ? 'Стоп-слова' : warning;
+        const normalizedLabel =
+          warning.startsWith('Стоп-слово:') || warning.startsWith('Ігнор-лист:')
+            ? 'Ігнор-лист'
+            : warning;
         blockerCounts.set(normalizedLabel, (blockerCounts.get(normalizedLabel) ?? 0) + 1);
       }
     }

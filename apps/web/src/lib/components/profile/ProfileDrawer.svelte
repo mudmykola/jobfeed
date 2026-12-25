@@ -8,7 +8,7 @@
     type ProfilePreset,
     type WorkFormat
   } from '@jobfeed/shared';
-  import { Check, FileText, RotateCcw, Sliders, Sparkles } from 'lucide-svelte';
+  import { Check, EyeOff, FileText, RotateCcw, Sliders, Sparkles, X } from 'lucide-svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
   import Drawer from '$lib/components/ui/drawer/Drawer.svelte';
   import Input from '$lib/components/ui/input/Input.svelte';
@@ -117,6 +117,20 @@
     stopWordsInput = extracted.stopWords.join(', ');
     cvNotice = `Витягнуто: ${extracted.coreSkills.length} основних та ${extracted.secondarySkills.length} додаткових навичок`;
     activeTab = 'custom';
+  }
+
+  const parsedStopWords = $derived(
+    stopWordsInput
+      .split(',')
+      .map((w) => w.trim())
+      .filter(Boolean)
+  );
+
+  function removeStopWord(word: string) {
+    const remaining = parsedStopWords.filter(
+      (item) => item.toLowerCase() !== word.toLowerCase()
+    );
+    stopWordsInput = remaining.join(', ');
   }
 
   async function saveProfile() {
@@ -318,15 +332,34 @@
         </div>
 
         <div class="profile-drawer__field space-y-1.5">
-          <label for="profile-stopwords" class="block text-xs font-medium text-secondary">
-            Стоп-слова (через кому)
+          <label for="profile-stopwords" class="flex items-center gap-1.5 text-xs font-medium text-secondary">
+            <EyeOff class="h-3.5 w-3.5 text-rose-400" />
+            <span>Ігнор-лист (не показувати у стрічці)</span>
           </label>
+          <p class="text-[11px] text-text-muted">
+            Вакансії, де в заголовку, тегах або назві компанії є ці слова, автоматично приховуються зі стрічки.
+          </p>
           <Input
             id="profile-stopwords"
             bind:value={stopWordsInput}
-            placeholder="gambling, arbitrage, Project Manager"
+            placeholder="Java, gambling, Project Manager, назва компанії (через кому)"
             class="h-8 text-xs"
           />
+          {#if parsedStopWords.length > 0}
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              {#each parsedStopWords as word (word)}
+                <button
+                  type="button"
+                  onclick={() => removeStopWord(word)}
+                  title="Прибрати «{word}» з ігнор-листа"
+                  class="inline-flex h-6 items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 text-[11px] font-medium text-primary transition-colors hover:border-rose-400 hover:bg-rose-500/20 cursor-pointer"
+                >
+                  <span>{word}</span>
+                  <X class="h-3 w-3 text-rose-300" />
+                </button>
+              {/each}
+            </div>
+          {/if}
         </div>
       </div>
     {/if}

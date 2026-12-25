@@ -38,6 +38,32 @@ export type ScoreableJob = Pick<
   'title' | 'company' | 'location' | 'experienceYears' | 'tags' | 'descriptionSnippet' | 'fullDescription'
 >;
 
+/**
+ * Перевіряє, чи потрапляє вакансія в ігнор-лист користувача (по заголовку, компанії або тегах)
+ * із точним word-boundary матчингом (напр., «Java» НЕ чіпає «JavaScript»).
+ */
+export function findMatchingStopWord(
+  job: Pick<NormalizedJob, 'title' | 'company' | 'tags'>,
+  stopWords: readonly string[] | null | undefined
+): string | null {
+  if (!stopWords || stopWords.length === 0) return null;
+  const title = job.title ?? '';
+  const company = job.company ?? '';
+  const tags = Array.isArray(job.tags) ? job.tags : [];
+  const haystack = `${title} ${company} ${tags.join(' ')}`;
+
+  for (const rawWord of stopWords) {
+    const trimmed = rawWord.trim();
+    if (!trimmed) continue;
+    const lower = trimmed.toLowerCase();
+    if (company.trim().toLowerCase() === lower) return trimmed;
+    if (tags.some((t) => t.trim().toLowerCase() === lower)) return trimmed;
+    if (buildSkillRegex(trimmed).test(haystack)) return trimmed;
+  }
+
+  return null;
+}
+
 export function isProfileConfigured(profile: CandidateProfile | null | undefined): profile is CandidateProfile {
   if (!profile) return false;
   return (
@@ -167,15 +193,18 @@ export function scoreJobRelevance(
     }
   }
 
-  // Стоп-слова користувача
-  const hitStopWords = profile.stopWords.filter((word) => {
-    const trimmed = word.trim();
-    if (!trimmed) return false;
-    return combinedText.toLowerCase().includes(trimmed.toLowerCase());
-  });
+  // Ігнор-лист / стоп-слова користувача (перевіряємо title, company, tags та опис із word-boundary)
+  const matchedIgnoreWord = findMatchingStopWord(job, profile.stopWords);
+  const hitStopWords = matchedIgnoreWord
+    ? [matchedIgnoreWord]
+    : profile.stopWords.filter((word) => {
+        const trimmed = word.trim();
+        if (!trimmed) return false;
+        return buildSkillRegex(trimmed).test(`${combinedText} ${job.company ?? ''}`);
+      });
   if (hitStopWords.length > 0) {
     score -= 30;
-    warnings.push(`Стоп-слово: ${hitStopWords[0]}`);
+    warnings.push(`Ігнор-лист: ${hitStopWords[0]}`);
   }
 
   // Англійська відносно рівня у профілі

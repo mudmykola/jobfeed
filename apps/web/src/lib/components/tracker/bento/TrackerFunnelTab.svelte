@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { SkipNudge, TrackerBentoInsights } from '@jobfeed/shared';
-  import { Ban, Plus, TrendingUp } from 'lucide-svelte';
+  import { Ban, EyeOff, TrendingUp } from 'lucide-svelte';
 
   interface Props {
     insights: TrackerBentoInsights;
@@ -163,7 +163,7 @@
           <Ban class="h-3.5 w-3.5 text-rose-400" />
           <span>Найчастіше скіпаються</span>
         </h3>
-        <span class="text-[10.5px] text-text-muted">Клік → у мінус-слова</span>
+        <span class="text-[10.5px] text-text-muted">Клік → не показувати у стрічці</span>
       </div>
 
       <div class="min-h-0 flex-1 space-y-3 overflow-y-auto">
@@ -186,12 +186,12 @@
                       count: item.count,
                       reasonLabel: 'часті скіпи'
                     })}
-                  title="Додати «{item.tag}» у мінус-слова профілю"
+                  title="Не показувати вакансії з тегом «{item.tag}» у стрічці"
                   class="inline-flex h-6 items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 text-[11px] font-medium text-primary transition-colors hover:border-rose-400 hover:bg-rose-500/20 disabled:opacity-50 cursor-pointer"
                 >
                   <span>{item.tag}</span>
                   <span class="font-mono tabular-nums text-[10px] text-rose-300">×{item.count}</span>
-                  <Plus class="h-2.5 w-2.5 text-text-muted" />
+                  <EyeOff class="h-2.5 w-2.5 text-text-muted" />
                 </button>
               {/each}
             </div>
@@ -221,9 +221,11 @@
                           count: item.count,
                           reasonLabel: 'скіпи компанії'
                         })}
-                      class="rounded border border-border-subtle px-1.5 py-0.5 text-[10px] text-secondary hover:border-accent hover:text-accent cursor-pointer"
+                      title="Не показувати вакансії компанії «{item.company}» у стрічці"
+                      class="inline-flex items-center gap-1 rounded border border-border-subtle px-1.5 py-0.5 text-[10px] text-secondary hover:border-accent hover:text-accent cursor-pointer"
                     >
-                      + Ігнор
+                      <EyeOff class="h-2.5 w-2.5" />
+                      <span>Не показувати</span>
                     </button>
                   </span>
                 </div>

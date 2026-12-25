@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { SkipNudge } from '@jobfeed/shared';
-  import { FilterX, Plus, X } from 'lucide-svelte';
+  import { EyeOff, FilterX, X } from 'lucide-svelte';
 
   interface Props {
     nudge: SkipNudge | null;
@@ -27,7 +27,7 @@
         <code class="rounded bg-canvas/80 px-1.5 py-0.5 font-mono text-[11px] text-primary">
           {nudge.value}
         </code>
-        — додати в мінус-слова профілю?
+        — прибрати їх зі стрічки?
       </span>
     </div>
 
@@ -36,20 +36,21 @@
         type="button"
         disabled={busy}
         onclick={() => onAccept(nudge)}
-        class="skip-nudge-banner__accept inline-flex h-7 items-center gap-1 rounded-control border border-amber-500/45 bg-amber-500/15 px-2.5 text-[11px] font-medium text-amber-200 transition-colors hover:bg-amber-500/25 disabled:opacity-50 cursor-pointer"
+        title="Додати в ігнор-лист профілю — ці вакансії більше не показуватимуться у стрічці"
+        class="skip-nudge-banner__accept inline-flex h-7 items-center gap-1.5 rounded-control border border-amber-500/45 bg-amber-500/15 px-2.5 text-[11px] font-medium text-amber-200 transition-colors hover:bg-amber-500/25 disabled:opacity-50 cursor-pointer"
       >
-        <Plus class="h-3 w-3" />
-        <span>В мінус-слова</span>
+        <EyeOff class="h-3 w-3" />
+        <span>Не показувати «{nudge.value}»</span>
       </button>
 
       <button
         type="button"
         onclick={() => onDismiss(nudge)}
-        title="Ігнорувати цю підказку"
+        title="Залишити у стрічці та закрити підказку"
         class="skip-nudge-banner__dismiss inline-flex h-7 items-center gap-1 rounded-control border border-border-subtle bg-surface/80 px-2 text-[11px] text-text-muted transition-colors hover:border-border-strong hover:text-primary cursor-pointer"
       >
         <X class="h-3 w-3" />
-        <span>Ігнорувати</span>
+        <span>Залишити</span>
       </button>
     </div>
   </div>
