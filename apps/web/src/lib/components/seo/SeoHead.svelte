@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
+  import { useI18n } from '$lib/i18n';
   import { buildSeoMeta } from '$lib/utils/seo/buildSeoMeta';
 
   interface Props {
@@ -11,6 +12,7 @@
   }
 
   let { origin, title, description, noindex = false, jsonLd = null }: Props = $props();
+  const i18n = useI18n();
 
   const meta = $derived(
     buildSeoMeta({
@@ -23,6 +25,8 @@
       jsonLd
     })
   );
+
+  const ogLocale = $derived(i18n.locale === 'en' ? 'en_US' : meta.ogLocale);
 </script>
 
 <svelte:head>
@@ -32,7 +36,7 @@
   <link rel="canonical" href={meta.canonical} />
 
   <meta property="og:site_name" content={meta.ogSiteName} />
-  <meta property="og:locale" content={meta.ogLocale} />
+  <meta property="og:locale" content={ogLocale} />
   <meta property="og:type" content={meta.ogType} />
   <meta property="og:title" content={meta.ogTitle} />
   <meta property="og:description" content={meta.ogDescription} />

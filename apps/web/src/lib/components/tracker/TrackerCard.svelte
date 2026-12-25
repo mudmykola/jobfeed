@@ -2,7 +2,6 @@
   import {
     computeAppliedElapsed,
     computeSavedAging,
-    JOB_STATUS_LABELS,
     TRACKER_STATUSES,
     type JobRecord,
     type JobStatus,
@@ -18,6 +17,7 @@
     Send,
     StickyNote
   } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
   import { useLiveClock } from '$lib/stores/liveClock.svelte';
   import { formatRelativeDate } from '$lib/utils/format/formatDate';
   import { formatSalary } from '$lib/utils/format/formatSalary';
@@ -47,6 +47,7 @@
     onDragStart
   }: Props = $props();
 
+  const i18n = useI18n();
   const clock = useLiveClock();
   const salaryLabel = $derived(formatSalary(job.salaryMin, job.salaryMax, job.currency));
   const elapsedInfo = $derived(computeAppliedElapsed(job, clock.nowMs));
@@ -98,11 +99,11 @@
           type="button"
           disabled={busy}
           onclick={() => onQuickGhostClose(job)}
-          title="Закрити у Відмови з причиною «Ігнор / довго без відповіді»"
+          title={i18n.m.tracker.board.ghostCloseTitle}
           class="inline-flex h-5 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-1.5 text-[10px] font-medium text-rose-300 transition-colors hover:bg-rose-500/25 cursor-pointer"
         >
           <Ban class="h-2.5 w-2.5" />
-          <span>Ігнор</span>
+          <span>{i18n.m.tracker.overview.ghostBtn}</span>
         </button>
       {/if}
     </div>
@@ -155,7 +156,7 @@
   <div class="tracker-card__footer flex items-center justify-between gap-2 border-t border-border-subtle/70 pt-2">
     <span class="tracker-card__date inline-flex items-center gap-1 font-mono tabular-nums text-[10px] text-text-muted">
       <Clock class="h-3 w-3" />
-      {formatRelativeDate(job.stageUpdatedAt ?? job.appliedAt ?? job.publishedAt)}
+      {formatRelativeDate(job.stageUpdatedAt ?? job.appliedAt ?? job.publishedAt, i18n.locale)}
     </span>
 
     <div class="tracker-card__controls flex items-center gap-1.5">
@@ -165,32 +166,32 @@
           target="_blank"
           rel="noreferrer"
           onclick={() => onMove(job.id, 'applied')}
-          title="Відкрити вакансію та одразу перенести у «Відгукнувся»"
+          title={i18n.m.tracker.board.applyOpenTitle}
           class="inline-flex h-6 items-center gap-1 rounded-md border border-emerald-500/45 bg-emerald-500/15 px-1.5 text-[10.5px] font-medium text-emerald-300 transition-colors hover:border-emerald-400 hover:bg-emerald-500/25"
         >
           <Send class="h-2.5 w-2.5" />
-          <span>Відгук</span>
+          <span>{i18n.m.shortlist.apply}</span>
         </a>
       {/if}
 
       <select
-        aria-label="Перемістити етап"
+        aria-label={i18n.m.tracker.board.moveStageAria}
         value={job.status}
         disabled={busy}
         onchange={handleMoveSelect}
         class="tracker-card__stage-select h-6 rounded-md border border-border-subtle bg-canvas px-1.5 text-[11px] text-secondary hover:border-border-strong focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
       >
         {#each TRACKER_STATUSES as st}
-          <option value={st}>{JOB_STATUS_LABELS[st]}</option>
+          <option value={st}>{i18n.m.statuses[st]}</option>
         {/each}
-        <option value="new">← Прибрати</option>
+        <option value="new">{i18n.m.tracker.board.removeOption}</option>
       </select>
 
       <a
         href={job.url}
         target="_blank"
         rel="noreferrer"
-        aria-label="Відкрити оригінал"
+        aria-label={i18n.m.tracker.board.openOriginalAria}
         class="tracker-card__link inline-flex h-6 w-6 items-center justify-center rounded-md border border-border-subtle bg-canvas text-secondary hover:border-border-strong hover:text-primary"
       >
         <ExternalLink class="h-3 w-3" />

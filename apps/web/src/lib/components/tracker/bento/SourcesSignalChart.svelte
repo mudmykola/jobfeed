@@ -3,12 +3,14 @@
   import type { ChartConfiguration } from 'chart.js';
   import ChartCanvas from '$lib/components/ui/chart/ChartCanvas.svelte';
   import { buildTooltipConfig, readChartTheme } from '$lib/components/ui/chart/chartSetup';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     sources: SourceQualityStat[];
   }
 
   let { sources }: Props = $props();
+  const i18n = useI18n();
 
   const rows = $derived(
     sources.slice(0, 4).map((item) => ({
@@ -20,6 +22,9 @@
   const chartConfig = $derived.by<ChartConfiguration>(() => {
     const theme = readChartTheme();
     const list = rows;
+    const ov = i18n.m.tracker.overview;
+    const ch = i18n.m.tracker.charts;
+    const fmt = i18n.fmt;
 
     return {
       type: 'bar',
@@ -27,7 +32,7 @@
         labels: list.map((r) => r.name),
         datasets: [
           {
-            label: 'Сигнал',
+            label: ov.signalLabel,
             data: list.map((r) => r.signalRate),
             backgroundColor: 'rgba(52, 211, 153, 0.85)',
             hoverBackgroundColor: '#34d399',
@@ -35,7 +40,7 @@
             barThickness: 12
           },
           {
-            label: 'Шум',
+            label: ov.noiseLabel,
             data: list.map((r) => r.noiseRate),
             backgroundColor: 'rgba(251, 113, 133, 0.78)',
             hoverBackgroundColor: '#fb7185',
@@ -57,15 +62,15 @@
               title: (items) => {
                 const idx = items[0]?.dataIndex ?? -1;
                 const row = list[idx];
-                return row ? `${row.name} · усього ${row.total}` : '';
+                return row ? fmt(ch.signalTooltipTitle, { name: row.name, total: row.total }) : '';
               },
               label: (ctx) => {
                 const row = list[ctx.dataIndex];
                 if (!row) return '';
                 if (ctx.datasetIndex === 0) {
-                  return ` Сигнал: ${row.signalRate}% (${row.relevantCount})`;
+                  return ` ${fmt(ch.signalTooltipSignal, { rate: row.signalRate, count: row.relevantCount })}`;
                 }
-                return ` Шум (скіпи): ${row.noiseRate}% (${row.skippedCount})`;
+                return ` ${fmt(ch.signalTooltipNoise, { rate: row.noiseRate, count: row.skippedCount })}`;
               }
             }
           })
@@ -102,12 +107,12 @@
 </script>
 
 {#if rows.length === 0}
-  <p class="my-auto text-center text-xs text-text-muted">Немає даних за період</p>
+  <p class="my-auto text-center text-xs text-text-muted">{i18n.m.tracker.charts.signalEmpty}</p>
 {:else}
   <div class="min-h-[116px] flex-1">
     <ChartCanvas
       config={chartConfig}
-      ariaLabel="Співвідношення сигналу та шуму по джерелах вакансій"
+      ariaLabel={i18n.m.tracker.charts.signalCanvasAria}
     />
   </div>
 {/if}

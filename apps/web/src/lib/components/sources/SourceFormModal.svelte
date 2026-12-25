@@ -16,6 +16,7 @@
   import Button from '$lib/components/ui/button/Button.svelte';
   import Input from '$lib/components/ui/input/Input.svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     open: boolean;
@@ -25,6 +26,7 @@
   }
 
   let { open, editing, availableSlugs, onClose }: Props = $props();
+  const i18n = useI18n();
 
   const ALLOWED_HOSTS: Record<SourceSlug, readonly string[]> = {
     djinni: ['djinni.co', 'www.djinni.co'],
@@ -147,11 +149,14 @@
     serverError = null;
 
     if (activeUrlList.length === 0) {
-      serverError = 'Додайте хоча б один URL для парсингу.';
+      serverError = i18n.m.sources.form.errEmptyUrls;
       return;
     }
     if (invalidLines.length > 0) {
-      serverError = `Знайдено некоректні URL (${invalidLines.length}). Дозволено лише HTTPS домену ${ALLOWED_HOSTS[slug][0]}.`;
+      serverError = i18n.fmt(i18n.m.sources.form.errInvalidUrls, {
+        count: invalidLines.length,
+        host: ALLOWED_HOSTS[slug][0]
+      });
       return;
     }
 
@@ -174,20 +179,20 @@
         const errMsg =
           typeof result.data?.error === 'string'
             ? result.data.error
-            : 'Не вдалося зберегти налаштування джерела.';
+            : i18n.m.sources.form.errSaveFailed;
         serverError = errMsg;
         return;
       }
 
       if (result.type === 'error') {
-        serverError = 'Серверна помилка при збереженні.';
+        serverError = i18n.m.sources.form.errServer;
         return;
       }
 
       await invalidateAll();
       onClose();
     } catch {
-      serverError = 'Мережева помилка — спробуй ще раз.';
+      serverError = i18n.m.sources.form.errNetwork;
     } finally {
       submitting = false;
     }
@@ -198,7 +203,7 @@
   <div class="source-modal fixed inset-0 z-50 flex items-center justify-center p-4">
     <button
       type="button"
-      aria-label="Закрити вікно"
+      aria-label={i18n.m.sources.form.closeBackdropAria}
       onclick={onClose}
       class="source-modal__backdrop fixed inset-0 bg-black/65 backdrop-blur-[2px] cursor-pointer"
     ></button>
@@ -206,17 +211,19 @@
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={editing ? 'Редагувати джерело' : 'Додати джерело'}
+      aria-label={editing ? i18n.m.sources.form.editAria : i18n.m.sources.form.addAria}
       class="source-modal__dialog relative z-10 max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-card border border-border-subtle bg-surface p-5 shadow-2xl"
     >
       <div class="source-modal__header flex items-center justify-between border-b border-border-subtle pb-3">
         <h2 class="source-modal__title text-base font-semibold text-primary">
-          {editing ? `Налаштування: ${editing.name}` : 'Додати джерело парсингу'}
+          {editing
+            ? i18n.fmt(i18n.m.sources.form.editTitle, { name: editing.name })
+            : i18n.m.sources.form.addTitle}
         </h2>
         <button
           type="button"
           onclick={onClose}
-          aria-label="Закрити"
+          aria-label={i18n.m.common.close}
           class="source-modal__close inline-flex h-8 w-8 items-center justify-center rounded-control text-secondary hover:bg-surface-hover hover:text-primary cursor-pointer"
         >
           <X class="source-modal__close-icon h-4 w-4" />
@@ -237,7 +244,7 @@
         <div class="source-modal__grid grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div class="source-modal__field space-y-1.5">
             <label for="source-slug" class="source-modal__label block text-xs font-medium text-secondary">
-              Платформа
+              {i18n.m.sources.form.platformLabel}
             </label>
             <Select
               id="source-slug"
@@ -255,14 +262,14 @@
 
           <div class="source-modal__field space-y-1.5">
             <label for="source-name" class="source-modal__label block text-xs font-medium text-secondary">
-              Назва
+              {i18n.m.sources.form.nameLabel}
             </label>
             <Input id="source-name" name="name" bind:value={name} required class="source-modal__input" />
           </div>
 
           <div class="source-modal__field space-y-1.5">
             <label for="source-interval" class="source-modal__label block text-xs font-medium text-secondary">
-              Інтервал Cron
+              {i18n.m.sources.form.intervalLabel}
             </label>
             <Select
               id="source-interval"
@@ -271,7 +278,9 @@
               class="source-modal__select"
             >
               {#each SYNC_INTERVAL_OPTIONS as opt (opt.minutes)}
-                <option value={String(opt.minutes)}>{opt.label}</option>
+                <option value={String(opt.minutes)}>
+                  {i18n.m.sources.intervalsLong[opt.minutes] ?? opt.label}
+                </option>
               {/each}
             </Select>
           </div>
@@ -281,7 +290,7 @@
         <div class="source-modal__builder space-y-2.5 rounded-control border border-border-subtle bg-canvas/60 p-3">
           <div class="flex items-center justify-between gap-2">
             <span class="source-modal__label text-xs font-medium text-secondary">
-              Конструктор запитів (1 клік додає / прибирає URL)
+              {i18n.m.sources.form.builderLabel}
             </span>
             <button
               type="button"
@@ -289,7 +298,7 @@
               class="inline-flex items-center gap-1 text-[11px] font-medium text-text-muted transition-colors hover:text-primary cursor-pointer"
             >
               <RotateCcw class="h-3 w-3" aria-hidden="true" />
-              <span>Скинути до стандартних</span>
+              <span>{i18n.m.sources.form.resetDefaults}</span>
             </button>
           </div>
 
@@ -310,7 +319,7 @@
           <div class="source-modal__custom-kw flex flex-wrap gap-2 pt-1">
             <Input
               bind:value={customKeyword}
-              placeholder="Своє ключове слово (напр. Svelte, Nuxt, Shopify)…"
+              placeholder={i18n.m.sources.form.customKwPlaceholder}
               class="h-8 min-w-[180px] flex-1 text-xs"
               onkeydown={(e) => {
                 if (e.key === 'Enter') {
@@ -322,7 +331,7 @@
 
             {#if slug === 'linkedin'}
               <select
-                aria-label="Локація LinkedIn"
+                aria-label={i18n.m.sources.form.linkedInLocAria}
                 bind:value={linkedInLocation}
                 class="h-8 rounded-control border border-border-subtle bg-surface px-2 text-xs text-primary"
               >
@@ -332,18 +341,18 @@
               </select>
 
               <select
-                aria-label="Період LinkedIn"
+                aria-label={i18n.m.sources.form.linkedInPeriodAria}
                 bind:value={linkedInPeriod}
                 class="h-8 rounded-control border border-border-subtle bg-surface px-2 text-xs text-primary"
               >
-                <option value="7d">7 днів</option>
-                <option value="24h">24 год</option>
+                <option value="7d">{i18n.m.sources.form.days7}</option>
+                <option value="24h">{i18n.m.sources.form.hours24}</option>
               </select>
             {/if}
 
             <Button variant="secondary" size="sm" onclick={addCustomKeywordUrl}>
               <Plus class="h-3.5 w-3.5" />
-              <span>Додати</span>
+              <span>{i18n.m.sources.form.addKwBtn}</span>
             </Button>
           </div>
         </div>
@@ -352,10 +361,10 @@
         <div class="source-modal__field space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <label for="source-url" class="source-modal__label text-xs font-medium text-secondary">
-              URL пошуку ({activeUrlList.length} шт. — по одному на рядок)
+              {i18n.fmt(i18n.m.sources.form.urlsLabel, { count: activeUrlList.length })}
             </label>
             <span class="font-mono text-[10px] text-text-muted">
-              домен: {ALLOWED_HOSTS[slug][0]}
+              {i18n.fmt(i18n.m.sources.form.domainHint, { host: ALLOWED_HOSTS[slug][0] })}
             </span>
           </div>
           <textarea
@@ -370,7 +379,10 @@
           ></textarea>
           {#if invalidLines.length > 0}
             <p class="text-[11px] text-red-400">
-              Невалідні рядки ({invalidLines.length}): дозволено лише HTTPS-посилання на {ALLOWED_HOSTS[slug].join(' або ')}.
+              {i18n.fmt(i18n.m.sources.form.invalidLinesHint, {
+                count: invalidLines.length,
+                hosts: ALLOWED_HOSTS[slug].join(', ')
+              })}
             </p>
           {/if}
         </div>
@@ -385,7 +397,7 @@
           >
             <span class="inline-flex items-center gap-1.5">
               <Settings2 class="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Розширені налаштування парсера</span>
+              <span>{i18n.m.sources.form.advancedTitle}</span>
             </span>
             <ChevronDown
               class="h-3.5 w-3.5 transition-transform duration-150 {advancedOpen ? 'rotate-180' : ''}"
@@ -396,25 +408,27 @@
           {#if advancedOpen}
             <div class="space-y-2 border-t border-border-subtle p-3">
               <label for="source-parser" class="block text-xs font-medium text-secondary">
-                Режим завантаження
+                {i18n.m.sources.form.parserModeLabel}
               </label>
               <Select id="source-parser" name="parserType" bind:value={parserType} class="source-modal__select">
-                <option value="html">html — швидкий fetch / RSS / API (рекомендовано)</option>
-                <option value="browser">browser — Cloudflare Browser Rendering (експериментальний)</option>
+                <option value="html">{i18n.m.sources.form.parserHtml}</option>
+                <option value="browser">{i18n.m.sources.form.parserBrowser}</option>
               </Select>
             </div>
           {/if}
         </div>
 
         <div class="source-modal__actions flex justify-end gap-2 border-t border-border-subtle pt-3">
-          <Button variant="ghost" class="source-modal__cancel" onclick={onClose}>Скасувати</Button>
+          <Button variant="ghost" class="source-modal__cancel" onclick={onClose}>
+            {i18n.m.common.cancel}
+          </Button>
           <Button
             variant="primary"
             type="submit"
             disabled={submitting || invalidLines.length > 0}
             class="source-modal__submit"
           >
-            {submitting ? 'Збереження…' : 'Зберегти'}
+            {submitting ? i18n.m.sources.form.savingBtn : i18n.m.sources.form.saveBtn}
           </Button>
         </div>
       </form>

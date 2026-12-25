@@ -34,6 +34,7 @@
   import TrackerSourcesTab from '$lib/components/tracker/bento/TrackerSourcesTab.svelte';
   import TrackerTableView from '$lib/components/tracker/bento/TrackerTableView.svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
+  import { useI18n } from '$lib/i18n';
   import type { PageData } from './$types';
   import type { TrackerMainTab } from './+page.server';
 
@@ -42,6 +43,7 @@
   }
 
   let { data }: Props = $props();
+  const i18n = useI18n();
 
   let localJobs = $state<JobRecord[]>([]);
   let selectedJob = $state<JobRecord | null>(null);
@@ -162,18 +164,18 @@
     });
   });
 
-  const TABS: ReadonlyArray<{ id: TrackerMainTab; label: string }> = [
-    { id: 'overview', label: 'Огляд' },
-    { id: 'funnel', label: 'Воронка' },
-    { id: 'sources', label: 'Джерела' },
-    { id: 'board', label: 'Канбан' }
-  ];
+  const TABS = $derived<ReadonlyArray<{ id: TrackerMainTab; label: string }>>([
+    { id: 'overview', label: i18n.m.tracker.tabOverview },
+    { id: 'funnel', label: i18n.m.tracker.tabFunnel },
+    { id: 'sources', label: i18n.m.tracker.tabSources },
+    { id: 'board', label: i18n.m.tracker.tabBoard }
+  ]);
 
-  const PERIODS: ReadonlyArray<{ id: AnalyticsPeriod; label: string }> = [
-    { id: '7d', label: '7д' },
-    { id: '30d', label: '30д' },
-    { id: 'all', label: 'Усе' }
-  ];
+  const PERIODS = $derived<ReadonlyArray<{ id: AnalyticsPeriod; label: string }>>([
+    { id: '7d', label: i18n.m.tracker.period7d },
+    { id: '30d', label: i18n.m.tracker.period30d },
+    { id: 'all', label: i18n.m.tracker.periodAll }
+  ]);
 
   function syncUrlState(next: { tab?: TrackerMainTab; period?: AnalyticsPeriod } = {}) {
     if (typeof window === 'undefined') return;
@@ -486,7 +488,10 @@
         previousStatus: targetJob.status,
         targetStatus: nextStatus,
         context: wasApplied ? 'post-apply' : 'pre-apply',
-        actionVerb: nextStatus === 'rejected' ? 'Перенесено у відмови' : 'Скіпнуто',
+        actionVerb:
+          nextStatus === 'rejected'
+            ? i18n.m.tracker.actionMovedRejected
+            : i18n.m.skipToast.defaultVerb,
         selectedReason: options.presetSkipReason ?? null,
         companyMuted: false,
         durationMs: 5000,
@@ -569,8 +574,8 @@
 
 <SeoHead
   origin={data.siteOrigin}
-  title="Дашборд та аналітика відгуків — JobFeed"
-  description="Персональний Bento-дашборд JobFeed: воронка відгуків, ефективність шортлиста, медіана зарплат, сигнал/шум джерел та Канбан-дошка."
+  title={i18n.m.seo.trackerTitle}
+  description={i18n.m.seo.trackerDesc}
   noindex
 />
 
@@ -583,16 +588,16 @@
         class="inline-flex h-8 items-center gap-1.5 rounded-control border border-border-subtle bg-surface px-2.5 text-xs font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary"
       >
         <ArrowLeft class="h-3.5 w-3.5" />
-        <span class="hidden sm:inline">Стрічка</span>
+        <span class="hidden sm:inline">{i18n.m.tracker.backToFeed}</span>
       </a>
 
-      <h1 class="text-sm font-semibold text-primary">Дашборд</h1>
+      <h1 class="text-sm font-semibold text-primary">{i18n.m.tracker.title}</h1>
     </div>
 
     <!-- Single-Level Segmented Navigation -->
     <div
       role="tablist"
-      aria-label="Розділи трекера"
+      aria-label={i18n.m.tracker.tabsAria}
       class="tracker-page__tabs inline-flex items-center rounded-control border border-border-subtle bg-surface p-0.5 text-xs"
     >
       {#each TABS as tab (tab.id)}
@@ -628,7 +633,7 @@
     <div class="flex items-center gap-2">
       <div
         role="group"
-        aria-label="Період аналітики"
+        aria-label={i18n.m.tracker.periodAria}
         class="inline-flex items-center rounded-control border border-border-subtle bg-surface p-0.5 text-[11px]"
       >
         {#each PERIODS as item (item.id)}
@@ -645,7 +650,7 @@
 
       <Button variant="primary" size="sm" onclick={() => (manualModalOpen = true)}>
         <Plus class="h-3.5 w-3.5" />
-        <span class="hidden sm:inline">Додати</span>
+        <span class="hidden sm:inline">{i18n.m.tracker.addBtn}</span>
       </Button>
     </div>
   </header>
@@ -696,7 +701,7 @@
             <input
               type="search"
               bind:value={searchQuery}
-              placeholder="Пошук у трекері (назва, компанія, нотатки)..."
+              placeholder={i18n.m.tracker.searchPlaceholder}
               class="h-8 w-full rounded-control border border-border-subtle bg-surface pl-8 pr-3 text-xs text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
             />
           </div>
@@ -710,7 +715,7 @@
                 class="{onlyStale ? 'border-amber-500/60 bg-amber-500/15 text-amber-300' : 'border-border-subtle bg-surface text-secondary hover:text-primary'} inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors cursor-pointer"
               >
                 <BarChart3 class="h-3.5 w-3.5" />
-                <span>Застряглі ({data.analytics.staleCount})</span>
+                <span>{i18n.fmt(i18n.m.tracker.staleBtn, { count: data.analytics.staleCount })}</span>
               </button>
             {/if}
 
@@ -722,7 +727,7 @@
                 class="{boardDisplayMode === 'kanban' ? 'bg-surface-hover text-primary font-medium' : 'text-text-muted hover:text-primary'} inline-flex h-6 items-center gap-1 rounded-md px-2 transition-colors cursor-pointer"
               >
                 <Kanban class="h-3 w-3" />
-                <span>Дошка</span>
+                <span>{i18n.m.tracker.modeKanban}</span>
               </button>
               <button
                 type="button"
@@ -731,7 +736,7 @@
                 class="{boardDisplayMode === 'table' ? 'bg-surface-hover text-primary font-medium' : 'text-text-muted hover:text-primary'} inline-flex h-6 items-center gap-1 rounded-md px-2 transition-colors cursor-pointer"
               >
                 <Table2 class="h-3 w-3" />
-                <span>Таблиця</span>
+                <span>{i18n.m.tracker.modeTable}</span>
               </button>
             </div>
           </div>

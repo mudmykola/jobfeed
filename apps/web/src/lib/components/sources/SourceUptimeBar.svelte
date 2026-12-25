@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { SourceUptimePoint } from '@jobfeed/db';
+  import { useI18n } from '$lib/i18n';
   import { formatShortTime } from '$lib/utils/format/formatDate';
 
   interface Props {
@@ -8,6 +9,7 @@
   }
 
   let { points, slots = 12 }: Props = $props();
+  const i18n = useI18n();
 
   const paddedSlots = $derived.by(() => {
     const recent = points.slice(-slots);
@@ -38,8 +40,8 @@
   }
 
   function getTooltip(point: SourceUptimePoint | null): string {
-    if (!point) return 'Немає даних';
-    const time = formatShortTime(point.createdAt);
+    if (!point) return i18n.m.sources.uptimeNoData;
+    const time = formatShortTime(point.createdAt, i18n.locale);
     const dur =
       point.durationMs >= 1000
         ? `${(point.durationMs / 1000).toFixed(1)}s`
@@ -47,21 +49,21 @@
     if (point.status === 'error') {
       return `${time} · error · ${dur}${point.errorMessage ? ` · ${point.errorMessage}` : ''}`;
     }
-    return `${time} · ${point.status === 'success' ? 'ok' : point.status} · знайд. ${point.jobsFound}, +${point.jobsCreated} · ${dur}`;
+    return `${time} · ${point.status === 'success' ? 'ok' : point.status} · ${i18n.m.sources.uptimeFoundWord} ${point.jobsFound}, +${point.jobsCreated} · ${dur}`;
   }
 </script>
 
 <div class="source-uptime flex items-center gap-2.5">
   <span class="source-uptime__label shrink-0 text-[10px] font-medium text-text-muted">
-    Стабільність
+    {i18n.m.sources.uptimeLabel}
   </span>
 
   <div
     class="source-uptime__bars flex flex-1 items-center gap-1"
     role="img"
     aria-label={uptimePercent !== null
-      ? `Стабільність за останні ${points.length} запусків: ${uptimePercent}%`
-      : 'Історія запусків порожня'}
+      ? i18n.fmt(i18n.m.sources.uptimeAria, { count: points.length, pct: uptimePercent })
+      : i18n.m.sources.uptimeEmptyAria}
   >
     {#each paddedSlots as slot (slot.key)}
       <span

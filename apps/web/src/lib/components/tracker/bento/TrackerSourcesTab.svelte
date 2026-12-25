@@ -5,6 +5,7 @@
     type TrackerBentoInsights
   } from '@jobfeed/shared';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
+  import { useI18n } from '$lib/i18n';
   import StackDemandChart from './StackDemandChart.svelte';
 
   interface Props {
@@ -13,6 +14,7 @@
   }
 
   let { insights, marketInsights }: Props = $props();
+  const i18n = useI18n();
 
   const sourceRows = $derived(
     insights.sourceQuality.map((item) => ({
@@ -32,9 +34,9 @@
   <div class="flex flex-col rounded-card border border-border-subtle bg-surface p-3.5 lg:col-span-7 lg:min-h-0">
     <div class="mb-2.5 flex items-center justify-between">
       <div>
-        <h3 class="text-xs font-semibold text-primary">Ефективність джерел (Сигнал vs Шум)</h3>
+        <h3 class="text-xs font-semibold text-primary">{i18n.m.tracker.sourcesTab.title}</h3>
         <p class="text-[11px] text-text-muted">
-          Сигнал — збережені й подані; Шум — скіпнуті від загальної кількості опрацьованих
+          {i18n.m.tracker.sourcesTab.subtitle}
         </p>
       </div>
     </div>
@@ -43,15 +45,20 @@
       <table class="w-full border-collapse text-left text-[11px]">
         <thead class="sticky top-0 bg-surface text-[10px] uppercase tracking-wider text-text-muted">
           <tr class="border-b border-border-subtle">
-            <th class="py-1.5 font-medium">Джерело</th>
-            <th class="py-1.5 text-right font-medium">Усього</th>
-            <th class="py-1.5 text-right font-medium">Сигнал</th>
-            <th class="py-1.5 text-right font-medium">Шум</th>
-            <th class="py-1.5 text-right font-medium" title="Вакансії з red-flags (гемблінг/скам, Lead, мова)">Щити</th>
-            <th class="py-1.5 text-right font-medium">Подано</th>
-            <th class="py-1.5 text-right font-medium">Інтервʼю</th>
-            <th class="py-1.5 text-right font-medium">Ігнор / Відп.</th>
-            <th class="py-1.5 text-right font-medium">Медіана ЗП</th>
+            <th class="py-1.5 font-medium">{i18n.m.tracker.sourcesTab.colSource}</th>
+            <th class="py-1.5 text-right font-medium">{i18n.m.tracker.sourcesTab.colTotal}</th>
+            <th class="py-1.5 text-right font-medium">{i18n.m.tracker.sourcesTab.colSignal}</th>
+            <th class="py-1.5 text-right font-medium">{i18n.m.tracker.sourcesTab.colNoise}</th>
+            <th
+              class="py-1.5 text-right font-medium"
+              title={i18n.m.tracker.sourcesTab.colShieldsTitle}
+            >
+              {i18n.m.tracker.sourcesTab.colShields}
+            </th>
+            <th class="py-1.5 text-right font-medium">{i18n.m.tracker.sourcesTab.colApplied}</th>
+            <th class="py-1.5 text-right font-medium">{i18n.m.tracker.sourcesTab.colInterview}</th>
+            <th class="py-1.5 text-right font-medium">{i18n.m.tracker.sourcesTab.colGhostReply}</th>
+            <th class="py-1.5 text-right font-medium">{i18n.m.tracker.sourcesTab.colMedianSalary}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-border-subtle/60">
@@ -95,7 +102,7 @@
                 {/if}
                 <span class="text-text-muted"> / </span>
                 {#if row.medianResponseDays !== null}
-                  <span class="text-emerald-400">{row.medianResponseDays}д</span>
+                  <span class="text-emerald-400">{row.medianResponseDays}{i18n.m.tracker.kpi.daysShort}</span>
                 {:else}
                   <span class="text-text-muted">—</span>
                 {/if}
@@ -114,19 +121,21 @@
   <div class="flex flex-col rounded-card border border-border-subtle bg-surface p-3.5 lg:col-span-5 lg:min-h-0">
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
       <div>
-        <h3 class="text-xs font-semibold text-primary">Попит по стеках ринку</h3>
-        <p class="text-[11px] text-text-muted">Топ-10 технологій · медіана ЗП у тултіпі</p>
+        <h3 class="text-xs font-semibold text-primary">{i18n.m.tracker.sourcesTab.stackDemandTitle}</h3>
+        <p class="text-[11px] text-text-muted">{i18n.m.tracker.sourcesTab.stackDemandSub}</p>
       </div>
       <div class="flex items-center gap-2.5 text-[10px] text-text-muted">
         <span class="inline-flex items-center gap-1">
           <span class="h-2 w-2 rounded-xs bg-emerald-400"></span>
-          Мій стек
+          {i18n.m.tracker.sourcesTab.myStackLegend}
         </span>
         <span class="inline-flex items-center gap-1">
           <span class="h-2 w-2 rounded-xs bg-accent"></span>
-          Ринок
+          {i18n.m.tracker.sourcesTab.marketLegend}
         </span>
-        <span class="font-mono tabular-nums text-secondary">{marketInsights.totalInSlice} актуал.</span>
+        <span class="font-mono tabular-nums text-secondary">
+          {i18n.fmt(i18n.m.tracker.sourcesTab.activeCount, { count: marketInsights.totalInSlice })}
+        </span>
       </div>
     </div>
 

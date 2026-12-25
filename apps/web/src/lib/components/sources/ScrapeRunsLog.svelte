@@ -17,6 +17,7 @@
     List,
     Trash2
   } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
   import { formatShortTime } from '$lib/utils/format/formatDate';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
 
@@ -28,6 +29,7 @@
   }
 
   let { runs, pruning = false, pruneMessage = null, onPrune }: Props = $props();
+  const i18n = useI18n();
 
   let viewMode = $state<'cycles' | 'tasks'>('cycles');
   let sourceFilter = $state<SourceSlug | 'all'>('all');
@@ -65,15 +67,17 @@
 
 <section
   class="scrape-runs-log overflow-hidden rounded-card border border-border-subtle bg-surface"
-  aria-label="Журнал запусків парсера"
+  aria-label={i18n.m.sources.log.sectionAria}
 >
   <div class="scrape-runs-log__toolbar flex flex-wrap items-center justify-between gap-2.5 border-b border-border-subtle px-3.5 py-2.5">
     <div class="flex flex-wrap items-center gap-2.5">
       <div class="inline-flex items-center gap-2 text-xs font-semibold text-primary">
         <History class="h-4 w-4 text-accent" aria-hidden="true" />
-        <span>Журнал Worker</span>
+        <span>{i18n.m.sources.log.title}</span>
         <span class="rounded bg-muted px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-normal text-text-muted">
-          {viewMode === 'cycles' ? `${cycles.length} циклів` : `${filteredRuns.length} / ${runs.length}`}
+          {viewMode === 'cycles'
+            ? i18n.fmt(i18n.m.sources.log.cyclesCount, { count: cycles.length })
+            : `${filteredRuns.length} / ${runs.length}`}
         </span>
       </div>
 
@@ -81,7 +85,7 @@
       <div
         class="scrape-runs-log__mode inline-flex items-center rounded-control border border-border-subtle bg-canvas p-0.5"
         role="group"
-        aria-label="Формат відображення журналу"
+        aria-label={i18n.m.sources.log.modeAria}
       >
         <button
           type="button"
@@ -92,7 +96,7 @@
             : 'text-secondary hover:text-primary'}"
         >
           <Layers class="h-3 w-3" aria-hidden="true" />
-          <span>По циклах</span>
+          <span>{i18n.m.sources.log.modeCycles}</span>
         </button>
         <button
           type="button"
@@ -103,32 +107,32 @@
             : 'text-secondary hover:text-primary'}"
         >
           <List class="h-3 w-3" aria-hidden="true" />
-          <span>Усі таски</span>
+          <span>{i18n.m.sources.log.modeTasks}</span>
         </button>
       </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-1.5">
       <select
-        aria-label="Фільтр журналу за джерелом"
+        aria-label={i18n.m.sources.log.filterSourceAria}
         bind:value={sourceFilter}
         class="h-8 rounded-control border border-border-subtle bg-canvas px-2.5 text-xs text-primary cursor-pointer"
       >
-        <option value="all">Усі джерела</option>
+        <option value="all">{i18n.m.sources.log.allSources}</option>
         {#each SOURCE_SLUGS as slug (slug)}
           <option value={slug}>{SOURCE_CONFIGS[slug].name}</option>
         {/each}
       </select>
 
       <select
-        aria-label="Фільтр журналу за статусом"
+        aria-label={i18n.m.sources.log.filterStatusAria}
         bind:value={statusFilter}
         class="h-8 rounded-control border border-border-subtle bg-canvas px-2.5 text-xs text-primary cursor-pointer"
       >
-        <option value="all">Усі статуси</option>
-        <option value="success">ok (успішно)</option>
-        <option value="partial">partial</option>
-        <option value="error">error (помилки)</option>
+        <option value="all">{i18n.m.sources.log.allStatuses}</option>
+        <option value="success">{i18n.m.sources.log.statusOk}</option>
+        <option value="partial">{i18n.m.sources.log.statusPartial}</option>
+        <option value="error">{i18n.m.sources.log.statusError}</option>
       </select>
 
       {#if onPrune}
@@ -136,11 +140,13 @@
           type="button"
           disabled={pruning}
           onclick={() => onPrune()}
-          title="Видалити записи журналу старші за 7 днів"
+          title={i18n.m.sources.log.pruneTitle}
           class="scrape-runs-log__prune inline-flex h-8 items-center gap-1.5 rounded-control border border-border-subtle bg-canvas px-2.5 text-xs font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary cursor-pointer disabled:opacity-50"
         >
           <Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
-          <span class="hidden sm:inline">{pruning ? 'Очищення…' : 'Очистити >7 дн.'}</span>
+          <span class="hidden sm:inline">
+            {pruning ? i18n.m.sources.log.pruning : i18n.m.sources.log.pruneBtn}
+          </span>
         </button>
       {/if}
     </div>
@@ -154,7 +160,7 @@
 
   {#if filteredRuns.length === 0}
     <div class="p-6 text-center text-xs text-text-muted">
-      За обраними фільтрами запусків не знайдено.
+      {i18n.m.sources.log.empty}
     </div>
   {:else if viewMode === 'cycles'}
     <!-- Grouped Cycles Accordion -->
@@ -169,7 +175,7 @@
           >
             <div class="flex flex-wrap items-center gap-2.5">
               <span class="font-mono tabular-nums text-[11px] font-medium text-primary">
-                {formatShortTime(cycle.endedAt)}
+                {formatShortTime(cycle.endedAt, i18n.locale)}
               </span>
 
               <span
@@ -232,7 +238,7 @@
                       </span>
                     </div>
                     <div class="flex items-center justify-between font-mono tabular-nums text-[11px] text-text-muted">
-                      <span>знайд. {src.jobsFound} · +{src.jobsCreated}</span>
+                      <span>{i18n.m.sources.log.foundPrefix} {src.jobsFound} · +{src.jobsCreated}</span>
                       <span>{formatDuration(src.durationMs)}</span>
                     </div>
                     {#if src.lastError}
@@ -251,7 +257,7 @@
                     {#each cycle.runs as run (run.id)}
                       <tr>
                         <td class="whitespace-nowrap px-2.5 py-1.5 font-mono tabular-nums text-text-muted">
-                          {formatShortTime(run.createdAt)}
+                          {formatShortTime(run.createdAt, i18n.locale)}
                         </td>
                         <td class="whitespace-nowrap px-2.5 py-1.5 font-medium text-primary">
                           {getSourceConfig(run.source).name}
@@ -296,19 +302,19 @@
       <table class="scrape-runs-log__table w-full border-collapse text-left text-xs">
         <thead>
           <tr class="border-b border-border-subtle bg-canvas/50 text-[11px] font-medium text-secondary">
-            <th class="px-3.5 py-2">Час</th>
-            <th class="px-3.5 py-2">Джерело</th>
-            <th class="px-3.5 py-2">Статус</th>
-            <th class="px-3.5 py-2 text-right">Знайд. / +Нов.</th>
-            <th class="px-3.5 py-2 text-right">Тривалість</th>
-            <th class="px-3.5 py-2">Деталі / Помилка</th>
+            <th class="px-3.5 py-2">{i18n.m.sources.log.colTime}</th>
+            <th class="px-3.5 py-2">{i18n.m.sources.log.colSource}</th>
+            <th class="px-3.5 py-2">{i18n.m.sources.log.colStatus}</th>
+            <th class="px-3.5 py-2 text-right">{i18n.m.sources.log.colFoundCreated}</th>
+            <th class="px-3.5 py-2 text-right">{i18n.m.sources.log.colDuration}</th>
+            <th class="px-3.5 py-2">{i18n.m.sources.log.colDetails}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-border-subtle/70">
           {#each filteredRuns as run (run.id)}
             <tr class="transition-colors hover:bg-surface-hover/60">
               <td class="whitespace-nowrap px-3.5 py-2 font-mono tabular-nums text-[11px] text-secondary">
-                {formatShortTime(run.createdAt)}
+                {formatShortTime(run.createdAt, i18n.locale)}
               </td>
               <td class="whitespace-nowrap px-3.5 py-2">
                 <span class="inline-flex items-center gap-1.5 font-medium text-primary">

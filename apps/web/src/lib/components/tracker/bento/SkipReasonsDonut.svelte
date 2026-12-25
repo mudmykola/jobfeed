@@ -4,6 +4,7 @@
   import { ChevronDown, ChevronUp } from 'lucide-svelte';
   import ChartCanvas from '$lib/components/ui/chart/ChartCanvas.svelte';
   import { buildTooltipConfig, readChartTheme } from '$lib/components/ui/chart/chartSetup';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     preApplyReasons: SkipReasonStat[];
@@ -29,6 +30,7 @@
     totalPostApply
   }: Props = $props();
 
+  const i18n = useI18n();
   const MAX_VISIBLE_COLLAPSED = 5;
   const TOP_N_WHEN_GROUPED = 4;
 
@@ -61,9 +63,21 @@
     unspecified: '#71717a'
   };
 
+  function localizeReasonLabel(reason: string, fallback: string): string {
+    const map = i18n.m.skipToast.reasons as Record<string, string>;
+    if (reason in map) return map[reason];
+    if (reason === 'unspecified') return i18n.m.tracker.unspecifiedReason;
+    return fallback;
+  }
+
   const segments = $derived.by<DonutSegment[]>(() => {
+    const localizedReasons = activeReasons.map((item) => ({
+      ...item,
+      label: localizeReasonLabel(item.reason, item.label)
+    }));
+
     if (!canGroup || expanded) {
-      return activeReasons.map((item) => ({
+      return localizedReasons.map((item) => ({
         id: item.reason,
         label: item.label,
         count: item.count,
@@ -72,7 +86,7 @@
       }));
     }
 
-    const top = activeReasons.slice(0, TOP_N_WHEN_GROUPED).map<DonutSegment>((item) => ({
+    const top = localizedReasons.slice(0, TOP_N_WHEN_GROUPED).map<DonutSegment>((item) => ({
       id: item.reason,
       label: item.label,
       count: item.count,
@@ -80,7 +94,7 @@
       color: REASON_COLORS[item.reason] ?? '#71717a'
     }));
 
-    const rest = activeReasons.slice(TOP_N_WHEN_GROUPED);
+    const rest = localizedReasons.slice(TOP_N_WHEN_GROUPED);
     const otherCount = rest.reduce((acc, item) => acc + item.count, 0);
     const otherShare = activeTotal > 0 ? Math.round((otherCount / activeTotal) * 100) : 0;
 
@@ -88,7 +102,7 @@
       ...top,
       {
         id: '__other__',
-        label: `Інші (+${rest.length})`,
+        label: i18n.fmt(i18n.m.tracker.charts.donutOther, { count: rest.length }),
         count: otherCount,
         share: otherShare,
         color: '#52525b',
@@ -190,14 +204,14 @@
 <div class="skip-donut flex h-full flex-col justify-between gap-2">
   <div class="flex flex-wrap items-center justify-between gap-1.5">
     <div class="flex items-center gap-2">
-      <h3 class="text-xs font-semibold text-primary">Причини відсіву</h3>
+      <h3 class="text-xs font-semibold text-primary">{i18n.m.tracker.charts.donutTitle}</h3>
       {#if canGroup && expanded}
         <button
           type="button"
           onclick={toggleExpanded}
           class="inline-flex items-center gap-0.5 text-[10.5px] font-medium text-accent transition-colors hover:text-accent-hover cursor-pointer"
         >
-          <span>Топ-4</span>
+          <span>{i18n.m.tracker.charts.donutTop4}</span>
           <ChevronUp class="h-3 w-3" />
         </button>
       {/if}
@@ -205,7 +219,7 @@
 
     <div
       role="group"
-      aria-label="Тип причин скіпу"
+      aria-label={i18n.m.tracker.charts.donutModeAria}
       class="inline-flex items-center rounded-control border border-border-subtle bg-canvas p-0.5 text-[10px]"
     >
       <button
@@ -214,7 +228,7 @@
         onclick={() => switchMode('pre')}
         class="{mode === 'pre' ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
       >
-        До ({totalPreApply})
+        {i18n.fmt(i18n.m.tracker.charts.donutPre, { count: totalPreApply })}
       </button>
       <button
         type="button"
@@ -222,7 +236,7 @@
         onclick={() => switchMode('post')}
         class="{mode === 'post' ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
       >
-        Після ({totalPostApply})
+        {i18n.fmt(i18n.m.tracker.charts.donutPost, { count: totalPostApply })}
       </button>
     </div>
   </div>
@@ -230,12 +244,14 @@
   {#if activeTotal === 0}
     <div class="flex flex-1 flex-col items-center justify-center rounded-control border border-dashed border-border-subtle/70 p-3 text-center">
       <p class="text-xs text-secondary">
-        {mode === 'post' ? 'Закритих після відгуку ще немає' : 'Скіпів до відгуку ще немає'}
+        {mode === 'post'
+          ? i18n.m.tracker.charts.donutEmptyPostTitle
+          : i18n.m.tracker.charts.donutEmptyPreTitle}
       </p>
       <p class="mt-0.5 text-[11px] text-text-muted">
         {mode === 'post'
-          ? 'При скіпі або відмові відгукнутої вакансії оберіть причину (Ігнор, Токсичність…)'
-          : 'Натисніть «Скіп» у стрічці та оберіть причину в тості'}
+          ? i18n.m.tracker.charts.donutEmptyPostDesc
+          : i18n.m.tracker.charts.donutEmptyPreDesc}
       </p>
     </div>
   {:else}
@@ -243,7 +259,7 @@
       <div class="relative h-[104px] w-[104px] shrink-0">
         <ChartCanvas
           config={chartConfig}
-          ariaLabel="Розподіл причин скіпу та відмов"
+          ariaLabel={i18n.m.tracker.charts.donutCanvasAria}
           onChartReady={(chart) => (chartRef = chart)}
         />
         <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -255,14 +271,16 @@
               {hoveredSegment.share}%
             </span>
             <span class="mt-0.5 font-mono tabular-nums text-[9.5px] text-text-muted">
-              {hoveredSegment.count} шт.
+              {i18n.fmt(i18n.m.tracker.charts.donutPcs, { count: hoveredSegment.count })}
             </span>
           {:else}
             <span class="font-mono tabular-nums text-base font-semibold leading-none text-primary">
               {activeTotal}
             </span>
             <span class="mt-0.5 text-[9.5px] text-text-muted">
-              {mode === 'post' ? 'відгуків' : 'скіпів'}
+              {mode === 'post'
+                ? i18n.m.tracker.charts.donutCenterPost
+                : i18n.m.tracker.charts.donutCenterPre}
             </span>
           {/if}
         </div>
@@ -283,7 +301,7 @@
               <button
                 type="button"
                 onclick={toggleExpanded}
-                title="Показати всі причини без групування"
+                title={i18n.m.tracker.charts.donutExpandTitle}
                 class="flex w-full items-center justify-between gap-1.5 px-1 py-0.5 text-left cursor-pointer"
               >
                 <span class="flex min-w-0 items-center gap-1.5 truncate text-secondary">

@@ -7,18 +7,22 @@
     formatChartUsd,
     readChartTheme
   } from '$lib/components/ui/chart/chartSetup';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     stacks: MarketInsights['stacks'];
   }
 
   let { stacks }: Props = $props();
+  const i18n = useI18n();
 
   const topStacks = $derived(stacks.slice(0, 10));
 
   const chartConfig = $derived.by<ChartConfiguration>(() => {
     const theme = readChartTheme();
     const list = topStacks;
+    const ch = i18n.m.tracker.charts;
+    const fmt = i18n.fmt;
 
     return {
       type: 'bar',
@@ -26,7 +30,7 @@
         labels: list.map((s) => s.skill),
         datasets: [
           {
-            label: 'Частка ринку (%)',
+            label: ch.stackDataset,
             data: list.map((s) => s.percent),
             backgroundColor: list.map((s) =>
               s.isProfileSkill ? 'rgba(52, 211, 153, 0.85)' : 'rgba(59, 130, 246, 0.78)'
@@ -50,17 +54,17 @@
               title: (items) => {
                 const item = list[items[0]?.dataIndex ?? -1];
                 if (!item) return '';
-                return item.isProfileSkill ? `${item.skill} ★ Мій стек` : item.skill;
+                return item.isProfileSkill ? `${item.skill} ${ch.stackMyStackSuffix}` : item.skill;
               },
               label: (ctx) => {
                 const item = list[ctx.dataIndex];
                 if (!item) return '';
-                return ` Вакансій: ${item.count} (${item.percent}% ринку)`;
+                return ` ${fmt(ch.stackTooltipJobs, { count: item.count, percent: item.percent })}`;
               },
               afterLabel: (ctx) => {
                 const item = list[ctx.dataIndex];
                 if (!item || item.medianSalaryUsd === null) return '';
-                return ` Медіана ЗП: ${formatChartUsd(item.medianSalaryUsd)}`;
+                return ` ${fmt(ch.stackTooltipSalary, { val: formatChartUsd(item.medianSalaryUsd) })}`;
               }
             }
           })
@@ -98,12 +102,12 @@
 </script>
 
 {#if topStacks.length === 0}
-  <p class="my-auto py-6 text-center text-xs text-text-muted">Недостатньо даних за вибраний період</p>
+  <p class="my-auto py-6 text-center text-xs text-text-muted">{i18n.m.tracker.charts.stackEmpty}</p>
 {:else}
   <div class="min-h-[210px] flex-1">
     <ChartCanvas
       config={chartConfig}
-      ariaLabel="Попит по топ-10 технологіях ринку вакансій"
+      ariaLabel={i18n.m.tracker.charts.stackCanvasAria}
     />
   </div>
 {/if}

@@ -3,12 +3,14 @@
   import type { ChartConfiguration } from 'chart.js';
   import ChartCanvas from '$lib/components/ui/chart/ChartCanvas.svelte';
   import { buildTooltipConfig, readChartTheme } from '$lib/components/ui/chart/chartSetup';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     points: DailyActivityPoint[];
   }
 
   let { points }: Props = $props();
+  const i18n = useI18n();
 
   let chartMode = $state<'bar' | 'line'>('bar');
 
@@ -18,6 +20,8 @@
     const theme = readChartTheme();
     const list = points;
     const labels = list.map((p) => p.label);
+    const ch = i18n.m.tracker.charts;
+    const fmt = i18n.fmt;
 
     const commonOptions = {
       responsive: true,
@@ -35,7 +39,7 @@
             label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.y ?? 0}`,
             footer: (items) => {
               const point = list[items[0]?.dataIndex ?? -1];
-              return point ? `Усього дій: ${point.total}` : '';
+              return point ? fmt(ch.activityTooltipTotal, { total: point.total }) : '';
             }
           }
         })
@@ -78,7 +82,7 @@
           labels,
           datasets: [
             {
-              label: 'Подано',
+              label: ch.activityApplied,
               data: list.map((p) => p.applied),
               borderColor: theme.accent,
               backgroundColor: 'rgba(59, 130, 246, 0.16)',
@@ -89,7 +93,7 @@
               pointHoverRadius: 4.5
             },
             {
-              label: 'Збережено',
+              label: ch.activitySaved,
               data: list.map((p) => p.saved),
               borderColor: theme.sky,
               backgroundColor: 'rgba(56, 189, 248, 0.12)',
@@ -100,7 +104,7 @@
               pointHoverRadius: 4
             },
             {
-              label: 'Скіпи',
+              label: ch.activitySkipped,
               data: list.map((p) => p.skipped),
               borderColor: theme.rose,
               backgroundColor: 'rgba(251, 113, 133, 0.1)',
@@ -122,7 +126,7 @@
         labels,
         datasets: [
           {
-            label: 'Подано',
+            label: ch.activityApplied,
             data: list.map((p) => p.applied),
             backgroundColor: theme.accent,
             hoverBackgroundColor: '#60a5fa',
@@ -130,7 +134,7 @@
             maxBarThickness: 22
           },
           {
-            label: 'Збережено',
+            label: ch.activitySaved,
             data: list.map((p) => p.saved),
             backgroundColor: theme.sky,
             hoverBackgroundColor: '#7dd3fc',
@@ -138,7 +142,7 @@
             maxBarThickness: 22
           },
           {
-            label: 'Скіпи',
+            label: ch.activitySkipped,
             data: list.map((p) => p.skipped),
             backgroundColor: 'rgba(251, 113, 133, 0.8)',
             hoverBackgroundColor: '#fb7185',
@@ -155,9 +159,10 @@
 <div class="activity-chart flex h-full flex-col justify-between gap-2">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <div>
-      <h3 class="text-xs font-semibold text-primary">Активність по днях</h3>
+      <h3 class="text-xs font-semibold text-primary">{i18n.m.tracker.charts.activityTitle}</h3>
       <p class="text-[11px] text-text-muted">
-        Усього дій за вікно: <span class="font-mono tabular-nums text-secondary">{totalActions}</span>
+        {i18n.m.tracker.charts.activityTotalPrefix}
+        <span class="font-mono tabular-nums text-secondary">{totalActions}</span>
       </p>
     </div>
 
@@ -165,21 +170,21 @@
       <div class="flex items-center gap-2.5 text-[10.5px] text-text-muted">
         <span class="inline-flex items-center gap-1">
           <span class="h-2 w-2 rounded-xs bg-accent"></span>
-          Подано
+          {i18n.m.tracker.charts.activityApplied}
         </span>
         <span class="inline-flex items-center gap-1">
           <span class="h-2 w-2 rounded-xs bg-sky-400"></span>
-          Збережено
+          {i18n.m.tracker.charts.activitySaved}
         </span>
         <span class="inline-flex items-center gap-1">
           <span class="h-2 w-2 rounded-xs bg-rose-400/80"></span>
-          Скіпи
+          {i18n.m.tracker.charts.activitySkipped}
         </span>
       </div>
 
       <div
         role="group"
-        aria-label="Вигляд графіка активності"
+        aria-label={i18n.m.tracker.charts.activityModeAria}
         class="inline-flex items-center rounded-control border border-border-subtle bg-canvas p-0.5 text-[10px]"
       >
         <button
@@ -188,7 +193,7 @@
           onclick={() => (chartMode = 'bar')}
           class="{chartMode === 'bar' ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
         >
-          Стовпці
+          {i18n.m.tracker.charts.activityBars}
         </button>
         <button
           type="button"
@@ -196,7 +201,7 @@
           onclick={() => (chartMode = 'line')}
           class="{chartMode === 'line' ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
         >
-          Лінія
+          {i18n.m.tracker.charts.activityLine}
         </button>
       </div>
     </div>
@@ -205,7 +210,7 @@
   <div class="min-h-[142px] flex-1">
     <ChartCanvas
       config={chartConfig}
-      ariaLabel="Графік щоденної активності по вакансіях"
+      ariaLabel={i18n.m.tracker.charts.activityCanvasAria}
     />
   </div>
 </div>
