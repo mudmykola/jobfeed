@@ -33,7 +33,20 @@ interface JSearchJobItem {
 
 interface JSearchResponse {
   status?: string;
-  data?: JSearchJobItem[];
+  data?: JSearchJobItem[] | { jobs?: JSearchJobItem[]; cursor?: string | null };
+}
+
+function hashStableId(input: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= ch;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
 }
 
 export function normalizeLinkedInSearchUrl(rawUrl: string): string {
@@ -154,12 +167,17 @@ export class LinkedInParser extends BaseParser {
       return [];
     }
 
-    if (!Array.isArray(payload.data)) return [];
+    const rawItems = Array.isArray(payload.data)
+      ? payload.data
+      : Array.isArray(payload.data?.jobs)
+        ? payload.data.jobs
+        : [];
+    if (rawItems.length === 0) return [];
 
     const isRemoteQuery = this.isRemoteSearchUrl(baseUrl);
     const results: NormalizedJob[] = [];
 
-    for (const item of payload.data) {
+    for (const item of rawItems) {
       const title = cleanHtmlText(item.job_title);
       if (!title || this.isNonDevRole(title)) continue;
 
@@ -167,10 +185,10 @@ export class LinkedInParser extends BaseParser {
       if (!preferredUrl) continue;
 
       const linkedInId = this.extractLinkedInIdFromUrl(preferredUrl);
-      const safeJobId = (item.job_id ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
-      if (!linkedInId && !safeJobId) continue;
+      const rawJobId = (item.job_id ?? '').trim();
+      if (!linkedInId && !rawJobId) continue;
 
-      const externalId = linkedInId ? `linkedin-${linkedInId}` : `jsearch-${safeJobId}`;
+      const externalId = linkedInId ? `linkedin-${linkedInId}` : `jsearch-${hashStableId(rawJobId)}`;
       const url = linkedInId ? `https://www.linkedin.com/jobs/view/${linkedInId}/` : preferredUrl;
 
       const company = cleanHtmlText(item.employer_name) || 'Компанія LinkedIn';
