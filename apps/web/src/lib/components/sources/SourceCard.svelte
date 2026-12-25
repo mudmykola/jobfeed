@@ -19,6 +19,7 @@
     RefreshCw,
     Timer
   } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
   import { formatRelativeDate, formatShortTime } from '$lib/utils/format/formatDate';
   import Badge from '$lib/components/ui/badge/Badge.svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
@@ -52,6 +53,7 @@
     onSyncOne
   }: Props = $props();
 
+  const i18n = useI18n();
   let urlsExpanded = $state(false);
   let toggling = $state(false);
   let updatingInterval = $state(false);
@@ -67,7 +69,7 @@
         ? source.cooldownUntil.getTime()
         : new Date(source.cooldownUntil).getTime();
     if (!Number.isFinite(untilMs) || untilMs <= Date.now()) return null;
-    return formatShortTime(new Date(untilMs));
+    return formatShortTime(new Date(untilMs), i18n.locale);
   });
 
   const urlItems = $derived(
@@ -84,7 +86,7 @@
   const runBadge = $derived.by(() => {
     if (!latestRun) {
       return {
-        label: 'без логів',
+        label: i18n.m.sources.noLogs,
         cls: 'border-border-subtle bg-canvas text-text-muted',
         dot: 'bg-text-muted'
       };
@@ -161,10 +163,10 @@
             <h3 class="source-card__title truncate text-sm font-semibold text-primary">{source.name}</h3>
             <a
               href={`/?sources=${source.slug}`}
-              title={`Відкрити вакансії ${source.name} у стрічці`}
+              title={i18n.fmt(i18n.m.sources.openInFeedTitle, { name: source.name })}
               class="source-card__job-count inline-flex items-center gap-1 rounded-md border border-border-subtle bg-canvas px-1.5 py-0.5 font-mono tabular-nums text-[10px] text-secondary transition-colors hover:border-accent/50 hover:text-primary"
             >
-              <span>{jobCount} вак.</span>
+              <span>{i18n.fmt(i18n.m.sources.jobsShort, { count: jobCount })}</span>
               <ExternalLink class="h-2.5 w-2.5 opacity-70" aria-hidden="true" />
             </a>
             {#if source.parserType === 'browser'}
@@ -179,13 +181,15 @@
         type="button"
         role="switch"
         aria-checked={source.isActive}
-        aria-label={source.isActive ? `Вимкнути ${source.name}` : `Увімкнути ${source.name}`}
+        aria-label={source.isActive
+          ? i18n.fmt(i18n.m.sources.disableSourceAria, { name: source.name })
+          : i18n.fmt(i18n.m.sources.enableSourceAria, { name: source.name })}
         disabled={toggling}
         onclick={handleToggleClick}
         class="source-card__switch-wrap inline-flex shrink-0 items-center gap-2 rounded-control px-1.5 py-0.5 text-xs transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         <span class="text-[11px] font-medium {source.isActive ? 'text-primary' : 'text-text-muted'}">
-          {source.isActive ? 'Активний' : 'Пауза'}
+          {source.isActive ? i18n.m.sources.statusActive : i18n.m.sources.statusPaused}
         </span>
         <span
           class="source-card__switch relative inline-flex h-4 w-7 shrink-0 items-center rounded-full border transition-all duration-200 {source.isActive
@@ -213,10 +217,10 @@
         {#if activeCooldownLabel}
           <span
             class="source-card__cooldown inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/12 px-2 py-0.5 font-mono tabular-nums text-[10px] text-amber-300"
-            title="Автоматична пауза після HTTP 429 — Cron пропустить джерело до цього часу"
+            title={i18n.m.sources.cooldownTitle}
           >
             <PauseCircle class="h-3 w-3 shrink-0" aria-hidden="true" />
-            <span>429 до {activeCooldownLabel}</span>
+            <span>{i18n.fmt(i18n.m.sources.cooldownLabel, { time: activeCooldownLabel })}</span>
           </span>
         {/if}
       </div>
@@ -260,7 +264,11 @@
           class="h-3.5 w-3.5 transition-transform duration-150 {urlsExpanded ? 'rotate-180' : ''}"
           aria-hidden="true"
         />
-        <span>{urlsExpanded ? 'Сховати URL' : `Показати URL (${urlItems.length})`}</span>
+        <span>
+          {urlsExpanded
+            ? i18n.m.sources.hideUrls
+            : i18n.fmt(i18n.m.sources.showUrls, { count: urlItems.length })}
+        </span>
       </button>
 
       {#if urlsExpanded}
@@ -278,7 +286,7 @@
               <button
                 type="button"
                 onclick={() => handleCopyUrl(item.url)}
-                aria-label="Скопіювати URL"
+                aria-label={i18n.m.sources.copyUrlAria}
                 class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
               >
                 {#if copiedUrl === item.url}
@@ -300,16 +308,16 @@
       <span class="source-card__synced inline-flex items-center gap-1 font-mono tabular-nums text-[11px]">
         <Clock class="source-card__synced-icon h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         {latestRun?.createdAt
-          ? formatRelativeDate(latestRun.createdAt)
+          ? formatRelativeDate(latestRun.createdAt, i18n.locale)
           : source.lastSyncedAt
-            ? formatRelativeDate(source.lastSyncedAt)
-            : 'ще не синхр.'}
+            ? formatRelativeDate(source.lastSyncedAt, i18n.locale)
+            : i18n.m.sources.notSyncedYet}
       </span>
 
       <label class="source-card__cadence inline-flex items-center gap-1 rounded-md border border-border-subtle bg-canvas px-1.5 py-0.5 text-[11px] text-secondary">
         <Timer class="h-3 w-3 text-text-muted" aria-hidden="true" />
         <select
-          aria-label={`Інтервал Cron для ${source.name}`}
+          aria-label={i18n.fmt(i18n.m.sources.cronIntervalAria, { name: source.name })}
           value={source.syncIntervalMinutes}
           disabled={updatingInterval}
           onchange={handleCadenceSelect}
@@ -317,7 +325,7 @@
         >
           {#each SYNC_INTERVAL_OPTIONS as opt (opt.minutes)}
             <option value={opt.minutes} class="bg-surface text-primary">
-              {opt.shortLabel}
+              {i18n.m.sources.intervalsShort[opt.minutes] ?? opt.shortLabel}
             </option>
           {/each}
         </select>
@@ -337,12 +345,12 @@
         onclick={() => onSyncOne(source.slug)}
       >
         <RefreshCw class="h-3 w-3 {isSyncing ? 'animate-spin' : ''}" />
-        <span>{isSyncing ? 'Черга…' : 'Оновити'}</span>
+        <span>{isSyncing ? i18n.m.sources.queueing : i18n.m.sources.refreshBtn}</span>
       </Button>
 
       <Button variant="secondary" size="sm" class="source-card__edit" onclick={() => onEdit(source)}>
         <Pencil class="source-card__edit-icon h-3 w-3" />
-        <span>Редагувати</span>
+        <span>{i18n.m.sources.editBtn}</span>
       </Button>
     </div>
   </div>

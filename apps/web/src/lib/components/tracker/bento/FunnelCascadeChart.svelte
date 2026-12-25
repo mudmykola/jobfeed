@@ -3,6 +3,7 @@
   import type { ChartConfiguration } from 'chart.js';
   import ChartCanvas from '$lib/components/ui/chart/ChartCanvas.svelte';
   import { buildTooltipConfig, readChartTheme } from '$lib/components/ui/chart/chartSetup';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     stages: FunnelStageStat[];
@@ -10,6 +11,7 @@
   }
 
   let { stages, compact = false }: Props = $props();
+  const i18n = useI18n();
 
   const STAGE_COLORS: Record<string, string> = {
     discovered: '#71717a',
@@ -21,15 +23,21 @@
 
   const chartConfig = $derived.by<ChartConfiguration>(() => {
     const theme = readChartTheme();
-    const list = stages;
+    const stageLabels = i18n.m.tracker.funnelStages;
+    const ch = i18n.m.tracker.charts;
+    const fmt = i18n.fmt;
+    const list = stages.map((s) => ({
+      ...s,
+      displayLabel: stageLabels[s.id] ?? s.label
+    }));
 
     return {
       type: 'bar',
       data: {
-        labels: list.map((s) => s.label),
+        labels: list.map((s) => s.displayLabel),
         datasets: [
           {
-            label: 'Вакансій',
+            label: ch.funnelDataset,
             data: list.map((s) => s.count),
             backgroundColor: list.map((s) => STAGE_COLORS[s.id] ?? theme.accent),
             borderRadius: 5,
@@ -49,21 +57,21 @@
             callbacks: {
               title: (items) => {
                 const stage = list[items[0]?.dataIndex ?? -1];
-                return stage ? stage.label : '';
+                return stage ? stage.displayLabel : '';
               },
               label: (ctx) => {
                 const stage = list[ctx.dataIndex];
                 if (!stage) return '';
-                return ` Кількість: ${stage.count}`;
+                return ` ${fmt(ch.funnelCount, { count: stage.count })}`;
               },
               afterLabel: (ctx) => {
                 const stage = list[ctx.dataIndex];
                 if (!stage) return '';
                 const parts: string[] = [];
                 if (stage.conversionFromPrev !== null) {
-                  parts.push(` Конверсія з попереднього етапу: ${stage.conversionFromPrev}%`);
+                  parts.push(` ${fmt(ch.funnelConvPrev, { rate: stage.conversionFromPrev })}`);
                 }
-                parts.push(` Частка від знайдених: ${stage.shareOfDiscovered}%`);
+                parts.push(` ${fmt(ch.funnelShareTotal, { share: stage.shareOfDiscovered })}`);
                 return parts;
               }
             }
@@ -99,6 +107,6 @@
 <div class="{compact ? 'min-h-[126px]' : 'min-h-[154px]'} flex-1">
   <ChartCanvas
     config={chartConfig}
-    ariaLabel="Воронка конверсії вакансій по етапах"
+    ariaLabel={i18n.m.tracker.charts.funnelCanvasAria}
   />
 </div>

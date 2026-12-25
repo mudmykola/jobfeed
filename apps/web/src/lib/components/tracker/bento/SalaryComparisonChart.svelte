@@ -7,30 +7,32 @@
     formatChartUsd,
     readChartTheme
   } from '$lib/components/ui/chart/chartSetup';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     comparison: TrackerBentoInsights['salaryComparison'];
   }
 
   let { comparison }: Props = $props();
+  const i18n = useI18n();
 
   const rows = $derived([
     {
-      label: 'Подані',
+      label: i18n.m.tracker.charts.salaryApplied,
       value: comparison.appliedMedianUsd ?? 0,
       raw: comparison.appliedMedianUsd,
       samples: comparison.appliedSamples,
       color: '#3b82f6'
     },
     {
-      label: 'Збережені',
+      label: i18n.m.tracker.charts.salarySaved,
       value: comparison.savedMedianUsd ?? 0,
       raw: comparison.savedMedianUsd,
       samples: comparison.savedSamples,
       color: '#38bdf8'
     },
     {
-      label: 'Скіпнуті',
+      label: i18n.m.tracker.charts.salarySkipped,
       value: comparison.skippedMedianUsd ?? 0,
       raw: comparison.skippedMedianUsd,
       samples: comparison.skippedSamples,
@@ -43,6 +45,8 @@
   const chartConfig = $derived.by<ChartConfiguration>(() => {
     const theme = readChartTheme();
     const list = rows;
+    const ch = i18n.m.tracker.charts;
+    const fmt = i18n.fmt;
 
     return {
       type: 'bar',
@@ -50,7 +54,7 @@
         labels: list.map((r) => r.label),
         datasets: [
           {
-            label: 'Медіана ЗП (USD)',
+            label: ch.salaryDataset,
             data: list.map((r) => r.value),
             backgroundColor: list.map((r) => r.color),
             borderRadius: 5,
@@ -71,7 +75,7 @@
               label: (ctx) => {
                 const row = list[ctx.dataIndex];
                 if (!row) return '';
-                return ` Медіана: ${formatChartUsd(row.raw)} (n=${row.samples})`;
+                return ` ${fmt(ch.salaryTooltip, { val: formatChartUsd(row.raw), n: row.samples })}`;
               }
             }
           })
@@ -106,13 +110,13 @@
 
 {#if !hasAnySalary}
   <div class="flex min-h-[96px] items-center justify-center rounded-control border border-dashed border-border-subtle/70 p-3 text-center text-[11px] text-text-muted">
-    Недостатньо вакансій із вказаною ЗП за період
+    {i18n.m.tracker.charts.salaryEmpty}
   </div>
 {:else}
   <div class="h-[112px] w-full">
     <ChartCanvas
       config={chartConfig}
-      ariaLabel="Порівняння медіанної зарплати поданих, збережених і скіпнутих вакансій"
+      ariaLabel={i18n.m.tracker.charts.salaryCanvasAria}
     />
   </div>
 {/if}

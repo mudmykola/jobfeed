@@ -7,6 +7,7 @@
     type TrackerStatus
   } from '@jobfeed/shared';
   import { ChevronDown, ChevronUp, ArchiveX } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
   import TrackerCard from './TrackerCard.svelte';
   import TrackerColumn from './TrackerColumn.svelte';
 
@@ -32,6 +33,7 @@
     onCleanupExpiredSaved
   }: Props = $props();
 
+  const i18n = useI18n();
   let draggingJobId = $state<number | null>(null);
   let dragOverStatus = $state<TrackerStatus | null>(null);
   let rejectedOpen = $state(false);
@@ -67,7 +69,7 @@
 
 <div
   role="region"
-  aria-label="Канбан-дошка трекера"
+  aria-label={i18n.m.tracker.board.ariaLabel}
   class="tracker-board flex flex-col gap-2.5 lg:min-h-0 lg:flex-1"
   ondragend={() => {
     draggingJobId = null;
@@ -95,7 +97,7 @@
   </div>
 
   <section
-    aria-label="Відмови"
+    aria-label={i18n.m.tracker.board.rejectedSection}
     ondragover={(e) => {
       e.preventDefault();
       dragOverStatus = 'rejected';
@@ -114,12 +116,12 @@
     >
       <span class="inline-flex items-center gap-2">
         <ArchiveX class="h-3.5 w-3.5 text-text-muted" />
-        <span>Відмови</span>
+        <span>{i18n.m.tracker.board.rejectedSection}</span>
         <span class="rounded-md bg-muted px-1.5 py-0.5 font-mono tabular-nums text-[11px]">
           {grouped.rejected.length}
         </span>
         <span class="hidden text-[11px] text-text-muted sm:inline">
-          (сюди також можна перетягнути картку)
+          {i18n.m.tracker.board.rejectedHint}
         </span>
       </span>
       {#if rejectedOpen}
@@ -132,7 +134,7 @@
     {#if rejectedOpen}
       <div class="tracker-rejected__list border-t border-border-subtle p-3">
         {#if grouped.rejected.length === 0}
-          <p class="py-3 text-center text-xs text-text-muted">Відмов поки немає.</p>
+          <p class="py-3 text-center text-xs text-text-muted">{i18n.m.tracker.board.rejectedEmpty}</p>
         {:else}
           <div class="grid grid-cols-1 gap-2.5 md:grid-cols-2 xl:grid-cols-4">
             {#each grouped.rejected as job (job.id)}

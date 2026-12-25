@@ -1126,8 +1126,8 @@
   }
   const homeSeoDescription = $derived(
     data.stats.total > 0
-      ? `Розумна стрічка та Bento-дашборд IT-вакансій (${data.stats.total}+ активних позицій із Djinni, DOU, Happy Monday та LinkedIn) зі скорингом профілю, Шортлистом і щитами якості.`
-      : 'Розумна стрічка та Bento-дашборд IT-вакансій із Djinni, DOU, Happy Monday та LinkedIn зі скорингом профілю, Шортлистом і щитами якості.'
+      ? i18n.fmt(i18n.m.seo.homeDescWithCount, { count: data.stats.total })
+      : i18n.m.seo.homeDescDefault
   );
 
   const homeJsonLd = $derived(buildHomeJsonLd(data.siteOrigin, data.stats.total));
@@ -1135,7 +1135,7 @@
 
 <SeoHead
   origin={data.siteOrigin}
-  title="JobFeed — Розумний агрегатор і Bento-трекер IT-вакансій"
+  title={i18n.m.seo.homeTitle}
   description={homeSeoDescription}
   jsonLd={homeJsonLd}
 />

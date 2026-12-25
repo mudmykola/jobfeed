@@ -1,8 +1,10 @@
 import type { PluralForms } from '../types.ts';
 import { feedProfileUk } from './feedProfileUk.ts';
+import { trackerSourcesUk } from './trackerSourcesUk.ts';
 
 export const ukMessages = {
   ...feedProfileUk,
+  ...trackerSourcesUk,
   common: {
     done: 'Готово',
     cancel: 'Скасувати',

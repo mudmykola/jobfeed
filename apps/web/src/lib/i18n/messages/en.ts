@@ -1,8 +1,10 @@
 import type { MessageDict } from './uk.ts';
 import { feedProfileEn } from './feedProfileEn.ts';
+import { trackerSourcesEn } from './trackerSourcesEn.ts';
 
 export const enMessages: MessageDict = {
   ...feedProfileEn,
+  ...trackerSourcesEn,
   common: {
     done: 'Done',
     cancel: 'Undo',

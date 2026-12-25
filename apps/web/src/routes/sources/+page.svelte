@@ -9,6 +9,7 @@
   import SourceFormModal from '$lib/components/sources/SourceFormModal.svelte';
   import SourcesHealthStrip from '$lib/components/sources/SourcesHealthStrip.svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
+  import { useI18n } from '$lib/i18n';
   import type { PageData } from './$types';
 
   interface Props {
@@ -16,6 +17,7 @@
   }
 
   let { data }: Props = $props();
+  const i18n = useI18n();
 
   let tabOverride = $state<'sources' | 'runs' | null>(null);
   let modalOpen = $state(false);
@@ -90,9 +92,10 @@
       body: formData
     });
     if (response.ok) {
+      const unitShort = i18n.m.sources.intervalsShort[minutes] ?? `${minutes}m`;
       sourceFeedback = {
         ...sourceFeedback,
-        [source.slug]: `Cron: ${minutes >= 60 ? `${minutes / 60}г` : `${minutes}хв`} ✓`
+        [source.slug]: `Cron: ${unitShort} ✓`
       };
       await invalidateAll();
     }
@@ -109,8 +112,8 @@
         const deleted = Number(result.data?.deleted ?? 0);
         pruneMessage =
           deleted > 0
-            ? `Видалено ${deleted} старих записів журналу (>7 дн.).`
-            : 'Старих записів (>7 дн.) немає.';
+            ? i18n.fmt(i18n.m.sources.pruneDeleted, { count: deleted })
+            : i18n.m.sources.pruneNone;
         await invalidateAll();
       }
     } finally {
@@ -132,14 +135,16 @@
       const payload = (await response.json()) as { queued?: boolean; message?: string };
       sourceFeedback = {
         ...sourceFeedback,
-        [slug]: payload.queued ? 'У черзі ✓' : (payload.message ?? 'Помилка')
+        [slug]: payload.queued
+          ? i18n.m.sources.queuedFeedback
+          : (payload.message ?? i18n.m.sources.errorFeedback)
       };
 
       setTimeout(async () => {
         await invalidateAll();
       }, 4500);
     } catch {
-      sourceFeedback = { ...sourceFeedback, [slug]: 'Помилка мережі' };
+      sourceFeedback = { ...sourceFeedback, [slug]: i18n.m.sources.networkErrorFeedback };
     } finally {
       syncingSourceSlug = null;
     }
@@ -152,12 +157,12 @@
     try {
       const response = await fetch('/api/sync', { method: 'POST' });
       const payload = (await response.json()) as { message?: string };
-      globalBanner = payload.message ?? 'Задачі поставлено в чергу.';
+      globalBanner = payload.message ?? i18n.m.sources.syncAllQueued;
       setTimeout(async () => {
         await invalidateAll();
       }, 5000);
     } catch {
-      globalBanner = 'Не вдалося запустити синхронізацію.';
+      globalBanner = i18n.m.sources.syncAllError;
     } finally {
       syncingAll = false;
     }
@@ -166,8 +171,8 @@
 
 <SeoHead
   origin={data.siteOrigin}
-  title="Керування джерелами парсингу — JobFeed"
-  description="Налаштування адаптерів Djinni, DOU, Happy Monday та LinkedIn, інтервалів синхронізації та діагностика журналу запусків JobFeed."
+  title={i18n.m.seo.sourcesTitle}
+  description={i18n.m.seo.sourcesDesc}
   noindex
 />
 
@@ -175,9 +180,11 @@
   <div class="sources-page__header flex flex-wrap items-center justify-between gap-3">
     <div class="sources-page__heading flex flex-wrap items-center gap-3">
       <div>
-        <h1 class="sources-page__title text-lg font-semibold text-primary">Налаштування джерел</h1>
+        <h1 class="sources-page__title text-lg font-semibold text-primary">
+          {i18n.m.sources.pageTitle}
+        </h1>
         <p class="sources-page__subtitle mt-0.5 text-xs text-secondary">
-          Адаптери парсингу, пошукові URL, точковий запуск та журнал роботи Cloudflare Worker.
+          {i18n.m.sources.pageSubtitle}
         </p>
       </div>
 
@@ -185,7 +192,7 @@
       <div
         class="sources-page__tabs inline-flex items-center gap-1 rounded-control border border-border-subtle bg-surface p-1"
         role="tablist"
-        aria-label="Розділи керування джерелами"
+        aria-label={i18n.m.sources.tabsAria}
       >
         <button
           type="button"
@@ -197,7 +204,7 @@
             : 'text-secondary hover:bg-surface-hover hover:text-primary'}"
         >
           <SlidersHorizontal class="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Джерела</span>
+          <span>{i18n.m.sources.tabSources}</span>
           <span
             class="rounded px-1.5 py-0.2 font-mono tabular-nums text-[10px] {activeTab === 'sources'
               ? 'bg-white/20 text-white'
@@ -217,7 +224,7 @@
             : 'text-secondary hover:bg-surface-hover hover:text-primary'}"
         >
           <History class="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Журнал запусків</span>
+          <span>{i18n.m.sources.tabRuns}</span>
           <span
             class="rounded px-1.5 py-0.2 font-mono tabular-nums text-[10px] {activeTab === 'runs'
               ? 'bg-white/20 text-white'
@@ -233,7 +240,7 @@
       {#if missingSlugs.length > 0}
         <Button variant="primary" size="sm" class="sources-page__add" onclick={openCreate}>
           <Plus class="sources-page__add-icon h-3.5 w-3.5" />
-          <span class="sources-page__add-label">Додати джерело</span>
+          <span class="sources-page__add-label">{i18n.m.sources.addSourceBtn}</span>
         </Button>
       {/if}
 
@@ -242,7 +249,7 @@
         class="inline-flex h-8 items-center gap-1.5 rounded-control border border-border-subtle bg-surface px-3 text-xs font-medium text-secondary hover:bg-surface-hover hover:text-primary"
       >
         <ArrowLeft class="h-3.5 w-3.5" />
-        <span>До стрічки</span>
+        <span>{i18n.m.sources.backToFeed}</span>
       </a>
     </div>
   </div>
@@ -266,7 +273,7 @@
         onclick={() => (globalBanner = null)}
         class="text-[11px] font-medium text-secondary hover:text-primary cursor-pointer"
       >
-        Закрити
+        {i18n.m.common.close}
       </button>
     </div>
   {/if}

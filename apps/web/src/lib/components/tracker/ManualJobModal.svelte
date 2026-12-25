@@ -1,6 +1,5 @@
 <script lang="ts">
   import {
-    JOB_STATUS_LABELS,
     TRACKER_STATUSES,
     type JobRecord,
     type TrackerStatus
@@ -9,6 +8,7 @@
   import Drawer from '$lib/components/ui/drawer/Drawer.svelte';
   import Input from '$lib/components/ui/input/Input.svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     open: boolean;
@@ -17,11 +17,12 @@
   }
 
   let { open, onClose, onCreated }: Props = $props();
+  const i18n = useI18n();
 
   let title = $state('');
   let company = $state('');
   let salaryText = $state('');
-  let location = $state('Віддалено');
+  let location = $state('');
   let url = $state('');
   let contact = $state('');
   let tagsInput = $state('');
@@ -35,7 +36,7 @@
       title = '';
       company = '';
       salaryText = '';
-      location = 'Віддалено';
+      location = i18n.m.tracker.manual.locationDefault;
       url = '';
       contact = '';
       tagsInput = '';
@@ -73,14 +74,14 @@
 
       const data = (await response.json()) as { job?: JobRecord; message?: string };
       if (!response.ok || !data.job) {
-        errorMsg = data.message ?? 'Не вдалося додати вакансію';
+        errorMsg = data.message ?? i18n.m.tracker.manual.errCreate;
         return;
       }
 
       onCreated(data.job);
       onClose();
     } catch {
-      errorMsg = 'Помилка мережі при збереженні вакансії';
+      errorMsg = i18n.m.tracker.manual.errNetwork;
     } finally {
       submitting = false;
     }
@@ -89,8 +90,8 @@
 
 <Drawer
   {open}
-  title="Додати вакансію вручну"
-  subtitle="Для пропозицій із Telegram, LinkedIn або прямих контактів рекрутерів"
+  title={i18n.m.tracker.manual.drawerTitle}
+  subtitle={i18n.m.tracker.manual.drawerSubtitle}
   {onClose}
 >
   <form id="manual-job-form" onsubmit={handleSubmit} class="manual-job-form space-y-3.5">
@@ -101,21 +102,32 @@
     {/if}
 
     <div class="space-y-1">
-      <label for="manual-title" class="block text-xs font-medium text-secondary">Назва позиції *</label>
+      <label for="manual-title" class="block text-xs font-medium text-secondary">
+        {i18n.m.tracker.manual.titleLabel}
+      </label>
       <Input id="manual-title" bind:value={title} required placeholder="Senior Vue / Shopify Engineer" />
     </div>
 
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div class="space-y-1">
-        <label for="manual-company" class="block text-xs font-medium text-secondary">Компанія *</label>
-        <Input id="manual-company" bind:value={company} required placeholder="Назва компанії або агенції" />
+        <label for="manual-company" class="block text-xs font-medium text-secondary">
+          {i18n.m.tracker.manual.companyLabel}
+        </label>
+        <Input
+          id="manual-company"
+          bind:value={company}
+          required
+          placeholder={i18n.m.tracker.manual.companyPlaceholder}
+        />
       </div>
 
       <div class="space-y-1">
-        <label for="manual-status" class="block text-xs font-medium text-secondary">Етап</label>
+        <label for="manual-status" class="block text-xs font-medium text-secondary">
+          {i18n.m.tracker.manual.stageLabel}
+        </label>
         <Select id="manual-status" bind:value={status}>
           {#each TRACKER_STATUSES as st}
-            <option value={st}>{JOB_STATUS_LABELS[st]}</option>
+            <option value={st}>{i18n.m.statuses[st]}</option>
           {/each}
         </Select>
       </div>
@@ -123,40 +135,65 @@
 
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div class="space-y-1">
-        <label for="manual-salary" class="block text-xs font-medium text-secondary">Зарплата (опціонально)</label>
+        <label for="manual-salary" class="block text-xs font-medium text-secondary">
+          {i18n.m.tracker.manual.salaryLabel}
+        </label>
         <Input id="manual-salary" bind:value={salaryText} placeholder="$3000 - $4500" class="font-mono text-xs" />
       </div>
 
       <div class="space-y-1">
-        <label for="manual-location" class="block text-xs font-medium text-secondary">Формат / локація</label>
-        <Input id="manual-location" bind:value={location} placeholder="Віддалено" />
+        <label for="manual-location" class="block text-xs font-medium text-secondary">
+          {i18n.m.tracker.manual.locationLabel}
+        </label>
+        <Input
+          id="manual-location"
+          bind:value={location}
+          placeholder={i18n.m.tracker.manual.locationDefault}
+        />
       </div>
     </div>
 
     <div class="space-y-1">
       <label for="manual-contact" class="block text-xs font-medium text-secondary">
-        Контакт рекрутера (@telegram, LinkedIn, email)
+        {i18n.m.tracker.manual.contactLabel}
       </label>
-      <Input id="manual-contact" bind:value={contact} placeholder="@hr_name або https://linkedin.com/in/…" class="font-mono text-xs" />
+      <Input
+        id="manual-contact"
+        bind:value={contact}
+        placeholder={i18n.m.tracker.manual.contactPlaceholder}
+        class="font-mono text-xs"
+      />
     </div>
 
     <div class="space-y-1">
-      <label for="manual-url" class="block text-xs font-medium text-secondary">Посилання на вакансію / пост</label>
-      <Input id="manual-url" type="url" bind:value={url} placeholder="https://t.me/… або https://…" class="font-mono text-xs" />
+      <label for="manual-url" class="block text-xs font-medium text-secondary">
+        {i18n.m.tracker.manual.urlLabel}
+      </label>
+      <Input
+        id="manual-url"
+        type="url"
+        bind:value={url}
+        placeholder={i18n.m.tracker.manual.urlPlaceholder}
+        class="font-mono text-xs"
+      />
     </div>
 
     <div class="space-y-1">
-      <label for="manual-tags" class="block text-xs font-medium text-secondary">Стек (через кому)</label>
+      <label for="manual-tags" class="block text-xs font-medium text-secondary">
+        {i18n.m.tracker.manual.tagsLabel}
+      </label>
       <Input id="manual-tags" bind:value={tagsInput} placeholder="Vue, Nuxt, Shopify, TypeScript" />
     </div>
 
     <div class="space-y-1">
-      <label for="manual-notes" class="block text-xs font-medium text-secondary">Нотатка</label>
+      <label for="manual-notes" class="block text-xs font-medium text-secondary">
+        {i18n.m.tracker.manual.notesLabel}
+      </label>
       <textarea
         id="manual-notes"
         rows="3"
         bind:value={notes}
-        placeholder="Деталі розмови, умови, дата наступного кроку…"
+        placeholder={i18n.m.tracker.manual.notesPlaceholder}
         class="w-full rounded-control border border-border-subtle bg-canvas p-2.5 text-xs text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
       ></textarea>
     </div>
@@ -164,9 +201,9 @@
 
   {#snippet footer()}
     <div class="flex items-center justify-end gap-2">
-      <Button variant="ghost" size="sm" onclick={onClose}>Скасувати</Button>
+      <Button variant="ghost" size="sm" onclick={onClose}>{i18n.m.common.cancel}</Button>
       <Button variant="primary" size="sm" type="submit" form="manual-job-form" disabled={submitting}>
-        {submitting ? 'Збереження…' : 'Додати в трекер'}
+        {submitting ? i18n.m.tracker.manual.submittingBtn : i18n.m.tracker.manual.submitBtn}
       </Button>
     </div>
   {/snippet}
