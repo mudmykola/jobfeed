@@ -327,4 +327,40 @@ describe('D1 SQLite integration (migrations 0000..0007 + multi-workspace)', () =
 
     sqlite.close();
   });
+
+  it('prevents same-source semantic duplicates when externalId rotates so skipped/applied jobs never return as new', async () => {
+    const { d1, sqlite } = createInMemoryD1();
+    const db = createDb(d1);
+    await seedDefaultSource(db);
+
+    const firstRun = await upsertJobs(db, [
+      sampleJob(50, {
+        externalId: 'jsearch-old-token-111',
+        company: 'BlueStout.com',
+        title: 'Remote Shopify Plus Developer'
+      })
+    ]);
+    expect(firstRun.inserted).toBe(1);
+
+    const ws = await createWorkspace(db, null);
+    const initial = await getJobsList(db, {}, null, ws.id);
+    const job = initial.items[0]!;
+    await updateJobStatus(db, job.id, { status: 'hidden', skipReason: 'format' }, ws.id);
+
+    // Next scrape returns the exact same company + title with a rotated externalId
+    const secondRun = await upsertJobs(db, [
+      sampleJob(51, {
+        externalId: 'jsearch-rotated-token-222',
+        company: '  bluestout.com  ',
+        title: 'Remote   Shopify Plus Developer'
+      })
+    ]);
+    expect(secondRun.inserted).toBe(0);
+
+    // Hidden job stays hidden — zero resurrected 'new' cards
+    const afterRescrape = await getJobsList(db, {}, null, ws.id);
+    expect(afterRescrape.total).toBe(0);
+
+    sqlite.close();
+  });
 });

@@ -49,6 +49,23 @@ function hashStableId(input: string): string {
   return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
 }
 
+function normalizeIdentityToken(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9а-яіїєґ]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function stripUrlQuery(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    return `${parsed.origin}${parsed.pathname}`.toLowerCase();
+  } catch {
+    return rawUrl.trim().toLowerCase();
+  }
+}
+
 export function normalizeLinkedInSearchUrl(rawUrl: string): string {
   try {
     const parsed = new URL(rawUrl);
@@ -184,14 +201,24 @@ export class LinkedInParser extends BaseParser {
       const preferredUrl = this.resolveJSearchApplyUrl(item);
       if (!preferredUrl) continue;
 
+      const company = cleanHtmlText(item.employer_name) || 'Компанія LinkedIn';
       const linkedInId = this.extractLinkedInIdFromUrl(preferredUrl);
       const rawJobId = (item.job_id ?? '').trim();
-      if (!linkedInId && !rawJobId) continue;
 
-      const externalId = linkedInId ? `linkedin-${linkedInId}` : `jsearch-${hashStableId(rawJobId)}`;
+      // JSearch /search-v2 ротує opaque `job_id` на кожен запит, тому для не-LinkedIn URL
+      // будуємо стабільний детермінований ключ за (company + title), а не за `item.job_id`.
+      const normCompany = normalizeIdentityToken(company);
+      const normTitle = normalizeIdentityToken(title);
+      const jsearchStableKey =
+        normCompany && normTitle.length >= 4
+          ? `${normCompany}::${normTitle}`
+          : stripUrlQuery(preferredUrl) || rawJobId;
+      if (!linkedInId && !jsearchStableKey) continue;
+
+      const externalId = linkedInId
+        ? `linkedin-${linkedInId}`
+        : `jsearch-${hashStableId(jsearchStableKey)}`;
       const url = linkedInId ? `https://www.linkedin.com/jobs/view/${linkedInId}/` : preferredUrl;
-
-      const company = cleanHtmlText(item.employer_name) || 'Компанія LinkedIn';
 
       const rawLocation =
         cleanHtmlText(item.job_location) ||
