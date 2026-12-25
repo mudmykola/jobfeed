@@ -4,6 +4,7 @@ import {
   attachWorkspaceBySyncKey,
   resolveCurrentWorkspace
 } from '$lib/server/workspace/resolveWorkspace';
+import { normalizeSiteOrigin } from '$lib/utils/seo/buildSeoMeta';
 import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async ({ cookies, platform, url }) => {
@@ -30,8 +31,10 @@ export const load: LayoutServerLoad = async ({ cookies, platform, url }) => {
   }
 
   const { profile, summary } = await resolveCurrentWorkspace(env.DB, cookies);
+  const siteOrigin = normalizeSiteOrigin(platform?.env?.WEB_APP_URL || url.origin);
   return {
     profile,
-    workspace: summary
+    workspace: summary,
+    siteOrigin
   };
 };

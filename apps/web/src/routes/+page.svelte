@@ -31,7 +31,9 @@
   import SkipFeedbackToast, {
     type SkipToastState
   } from '$lib/components/jobs/list/SkipFeedbackToast.svelte';
+  import SeoHead from '$lib/components/seo/SeoHead.svelte';
   import StatsGrid from '$lib/components/stats/StatsGrid.svelte';
+  import { buildHomeJsonLd } from '$lib/utils/seo/buildSeoMeta';
   import { createDelayedLoading } from '$lib/stores/delayedLoading.svelte';
   import { createJobsFilterState } from '$lib/stores/jobsFilter.svelte';
   import { createVisitWatermark } from '$lib/stores/visitWatermark.svelte';
@@ -1120,7 +1122,21 @@
       handleStatusChange(activeJob.id, activeJob.status === 'hidden' ? 'new' : 'hidden');
     }
   }
+  const homeSeoDescription = $derived(
+    data.stats.total > 0
+      ? `Розумна стрічка та Bento-дашборд IT-вакансій (${data.stats.total}+ активних позицій із Djinni, DOU, Happy Monday та LinkedIn) зі скорингом профілю, Шортлистом і щитами якості.`
+      : 'Розумна стрічка та Bento-дашборд IT-вакансій із Djinni, DOU, Happy Monday та LinkedIn зі скорингом профілю, Шортлистом і щитами якості.'
+  );
+
+  const homeJsonLd = $derived(buildHomeJsonLd(data.siteOrigin, data.stats.total));
 </script>
+
+<SeoHead
+  origin={data.siteOrigin}
+  title="JobFeed — Розумний агрегатор і Bento-трекер IT-вакансій"
+  description={homeSeoDescription}
+  jsonLd={homeJsonLd}
+/>
 
 <svelte:window bind:scrollY bind:innerWidth onkeydown={handleGlobalKeydown} />
 
