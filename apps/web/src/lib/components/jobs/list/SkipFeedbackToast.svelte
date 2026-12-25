@@ -12,6 +12,7 @@
 
   export interface SkipToastState {
     jobId: number;
+    relatedJobIds?: number[];
     title: string;
     company: string;
     previousStatus: JobStatus;

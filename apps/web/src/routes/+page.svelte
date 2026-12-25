@@ -105,6 +105,13 @@
   let skipToastSeq = 0;
   let dismissedNudgeKeys = $state<string[]>([]);
   let nudgeBusy = $state(false);
+  let statusWriteQueue: Promise<void> = Promise.resolve();
+
+  function enqueueStatusWrite(task: () => Promise<void>): Promise<void> {
+    const next = statusWriteQueue.then(task, task);
+    statusWriteQueue = next.catch(() => {});
+    return next;
+  }
 
   const exitingJobIdsSet = $derived(new Set(exitingJobIdsList));
   const visibleItems = $derived(
@@ -178,7 +185,7 @@
     };
     const handlePageHide = () => {
       visitWatermark.persistVisitEnd();
-      void commitPendingSkip({ keepalive: true });
+      clearSkipToastTimer();
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
@@ -196,7 +203,9 @@
   });
 
   beforeNavigate(() => {
-    void commitPendingSkip({ keepalive: true });
+    clearSkipToastTimer();
+    skipToast = null;
+    skipToastPaused = false;
   });
 
   $effect(() => {
@@ -250,6 +259,7 @@
 
     const query = filterStore.toSearchParams(defaultSort).toString();
     try {
+      await statusWriteQueue;
       await goto(query ? `/?${query}` : '/', { keepFocus: true, noScroll: true });
       if (mySeq === navSeq && scrollFeed) {
         scrollToFeedTop();
@@ -439,7 +449,7 @@
     skipToastStartedAt = Date.now();
     skipToastTimer = setTimeout(() => {
       skipToastTimer = null;
-      void commitPendingSkip();
+      void finishSkipToast();
     }, durationMs);
   }
 
@@ -456,66 +466,60 @@
   }
 
   /**
-   * Відкладений коміт скіпу: відправляє один атомарний PATCH у БД тільки після
-   * завершення таймера, натискання «Готово», наступного скіпу або виходу зі сторінки.
+   * Завершення тосту після таймера або кнопки «Готово»: запис у D1 вже
+   * відправлено в момент кліку, тому просто чекаємо чергу та синхронізуємо лічильники.
    */
-  async function commitPendingSkip(
-    options: { keepalive?: boolean; skipInvalidate?: boolean } = {}
-  ) {
+  async function finishSkipToast(options: { skipInvalidate?: boolean } = {}) {
     const pending = skipToast;
     clearSkipToastTimer();
     skipToast = null;
     skipToastPaused = false;
     if (!pending) return;
 
-    const { jobId, targetStatus, selectedReason } = pending;
-    exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
-    if (!optimisticallySkippedIds.includes(jobId)) {
-      optimisticallySkippedIds = [...optimisticallySkippedIds, jobId];
-    }
-
-    try {
-      const response = await fetch(`/api/jobs/${jobId}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        keepalive: Boolean(options.keepalive),
-        body: JSON.stringify({
-          status: targetStatus,
-          ...(selectedReason ? { skipReason: selectedReason } : {})
-        })
-      });
-
-      if (!response.ok && !options.keepalive) {
-        optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
-        return;
-      }
-
-      if (!options.keepalive && !options.skipInvalidate) {
-        await invalidateAll();
-        optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
-      }
-    } catch {
-      if (!options.keepalive) {
-        optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
-      }
+    await statusWriteQueue;
+    if (!options.skipInvalidate) {
+      await invalidateAll();
+      optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== pending.jobId);
     }
   }
 
   /**
-   * Скасування скіпу (×, «Скасувати», Esc, ⌘Z): миттєво повертає картку назад
-   * без жодного запиту в БД.
+   * Скасування скіпу (×, «Скасувати», Esc, ⌘Z): миттєво повертає картку в UI
+   * і відкатує статус (або видаляє рядок для 'new') у D1, включно з дублікатами.
    */
   function handleUndoSkip(jobId: number) {
+    const pending = skipToast?.jobId === jobId ? skipToast : null;
     clearSkipToastTimer();
     skipToast = null;
     skipToastPaused = false;
     exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
     optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
+
+    if (!pending) return;
+    const { previousStatus, relatedJobIds } = pending;
+
+    void enqueueStatusWrite(async () => {
+      try {
+        await fetch(`/api/jobs/${jobId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            status: previousStatus,
+            skipReason: null,
+            ...(relatedJobIds?.length ? { relatedJobIds } : {})
+          })
+        });
+        await invalidateAll();
+      } catch {
+        // ignore rollback network errors
+      }
+    });
   }
 
   function handleConfirmSkip(jobId: number) {
     if (skipToast?.jobId !== jobId) return;
-    void commitPendingSkip();
+    void finishSkipToast();
   }
 
   function handleSelectSkipReason(jobId: number, reason: SkipReason) {
@@ -531,6 +535,8 @@
         (nextReason === 'language' && currentShields.languageMismatch !== 'hide'));
 
     const nextDuration = nextReason === null ? 4000 : hasQuickFollowup ? 5000 : 3000;
+    const targetStatus = skipToast.targetStatus;
+    const relatedJobIds = skipToast.relatedJobIds;
     skipToast = {
       ...skipToast,
       selectedReason: nextReason,
@@ -544,6 +550,24 @@
     } else {
       startSkipToastCountdown(nextDuration);
     }
+
+    // Одразу фіксуємо обрану причину в D1, щоб вона не загубилась при релоаді
+    void enqueueStatusWrite(async () => {
+      try {
+        await fetch(`/api/jobs/${jobId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            status: targetStatus,
+            skipReason: nextReason,
+            ...(relatedJobIds?.length ? { relatedJobIds } : {})
+          })
+        });
+      } catch {
+        // ignore transient errors
+      }
+    });
   }
 
   async function handleEnableShieldFromToast(shield: ShieldKey) {
@@ -561,8 +585,7 @@
       stopWords: current?.stopWords ?? []
     };
 
-    // Комітимо очікуючий скіп до оновлення профілю, щоб дані не загубились
-    await commitPendingSkip({ skipInvalidate: true });
+    await finishSkipToast({ skipInvalidate: true });
 
     const res = await fetch('/api/profile', {
       method: 'POST',
@@ -580,7 +603,7 @@
       skipToast?.selectedReason === 'gambling_scam'
         ? 'Гемблінг / Скам'
         : 'Токсична компанія';
-    await commitPendingSkip({ skipInvalidate: true });
+    await finishSkipToast({ skipInvalidate: true });
     await handleAcceptSkipNudge({
       kind: 'company',
       value: company,
@@ -641,15 +664,13 @@
   async function handleStatusChange(jobId: number, status: JobStatus) {
     visitWatermark.markRead(jobId);
 
-    // Відкладений оптимістичний Skip: у БД пишемо лише після таймера або «Готово»
+    // Миттєвий write-through Skip: одразу пишемо в D1 (включно з крос-джерельними дублікатами),
+    // щоб релоад або навігація не повертали скіпнуту картку; Undo / × робить чистий відкат.
     if (status === 'hidden' && filterStore.state.status !== 'hidden') {
       const targetJob = visibleItems.find((item) => item.id === jobId);
       if (!targetJob || exitingJobIdsSet.has(jobId)) return;
 
-      // Якщо інший скіп ще чекав у тості — фіксуємо його в БД перед новим
-      if (skipToast && skipToast.jobId !== jobId) {
-        void commitPendingSkip({ skipInvalidate: true });
-      }
+      clearSkipToastTimer();
 
       if (drawerJob?.id === jobId) drawerJob = null;
       if (previewJobId === jobId) {
@@ -664,10 +685,19 @@
         targetJob.status === 'offer' ||
         Boolean(targetJob.appliedAt);
 
+      const relatedJobIds = Array.from(
+        new Set(
+          (targetJob.duplicateSources ?? [])
+            .map((link) => link.jobId)
+            .filter((id) => id !== jobId)
+        )
+      );
+
       exitingJobIdsList = [...exitingJobIdsList, jobId];
       skipToastPaused = false;
       skipToast = {
         jobId,
+        ...(relatedJobIds.length > 0 ? { relatedJobIds } : {}),
         title: targetJob.title,
         company: targetJob.company,
         previousStatus: targetJob.status,
@@ -686,6 +716,27 @@
           exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
         }
       }, 260);
+
+      void enqueueStatusWrite(async () => {
+        try {
+          const response = await fetch(`/api/jobs/${jobId}/status`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({
+              status: 'hidden',
+              ...(relatedJobIds.length > 0 ? { relatedJobIds } : {})
+            })
+          });
+          if (!response.ok) {
+            exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
+            optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
+          }
+        } catch {
+          exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
+          optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
+        }
+      });
       return;
     }
 
@@ -693,17 +744,19 @@
     busyJobId = jobId;
 
     try {
-      const response = await fetch(`/api/jobs/${jobId}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status })
-      });
-      if (response.ok) {
-        if (drawerJob?.id === jobId) {
-          drawerJob = { ...drawerJob, status };
+      await enqueueStatusWrite(async () => {
+        const response = await fetch(`/api/jobs/${jobId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status })
+        });
+        if (response.ok) {
+          if (drawerJob?.id === jobId) {
+            drawerJob = { ...drawerJob, status };
+          }
+          await invalidateAll();
         }
-        await invalidateAll();
-      }
+      });
     } finally {
       busyJobId = null;
     }

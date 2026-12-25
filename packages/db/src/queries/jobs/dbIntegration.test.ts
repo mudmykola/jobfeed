@@ -2,6 +2,7 @@ import type { CandidateProfile, NormalizedJob } from '@jobfeed/shared';
 import { describe, expect, it } from 'vitest';
 import { createDb } from '../../client/createDb.ts';
 import { sources } from '../../schema/sources.ts';
+import { userJobStates } from '../../schema/userJobStates.ts';
 import { createInMemoryD1 } from '../../testing/createInMemoryD1.ts';
 import { createWorkspace } from '../workspaces/workspaceQueries.ts';
 import { createManualJob } from './createManualJob.ts';
@@ -254,6 +255,75 @@ describe('D1 SQLite integration (migrations 0000..0007 + multi-workspace)', () =
     expect(shownRes.total).toBe(2);
     const flagged = shownRes.items.find((j) => j.externalId === 'ext-31');
     expect(flagged?.shieldHiddenBy).toBe('gamblingScam');
+
+    sqlite.close();
+  });
+
+  it('hides cross-source duplicates atomically via relatedJobIds and cleanly deletes state on undo to new', async () => {
+    const { d1, sqlite } = createInMemoryD1();
+    const db = createDb(d1);
+    await seedDefaultSource(db);
+    await db
+      .insert(sources)
+      .values({
+        slug: 'dou',
+        name: 'DOU',
+        baseUrl: 'https://jobs.dou.ua/',
+        isActive: true,
+        parserType: 'html'
+      })
+      .onConflictDoNothing({ target: sources.slug });
+
+    await upsertJobs(db, [
+      sampleJob(40, {
+        source: 'djinni',
+        company: 'ClickUp',
+        title: 'Senior Frontend Engineer'
+      }),
+      sampleJob(41, {
+        source: 'dou',
+        company: 'ClickUp',
+        title: 'Senior Frontend Engineer',
+        url: 'https://jobs.dou.ua/vacancies/41/'
+      })
+    ]);
+
+    const ws = await createWorkspace(db, null);
+
+    // Merged into 1 card with 2 duplicateSources
+    const initial = await getJobsList(db, {}, null, ws.id);
+    expect(initial.total).toBe(1);
+    const mergedCard = initial.items[0]!;
+    expect(mergedCard.duplicateSources).toHaveLength(2);
+
+    const relatedIds = (mergedCard.duplicateSources ?? [])
+      .map((link) => link.jobId)
+      .filter((id) => id !== mergedCard.id);
+    expect(relatedIds).toHaveLength(1);
+
+    // Skipping with relatedJobIds hides BOTH rows — nothing reappears on reload
+    await updateJobStatus(
+      db,
+      mergedCard.id,
+      { status: 'hidden', skipReason: 'stack', relatedJobIds: relatedIds },
+      ws.id
+    );
+    const afterSkip = await getJobsList(db, {}, null, ws.id);
+    expect(afterSkip.total).toBe(0);
+
+    // Undoing back to 'new' restores BOTH rows and leaves ZERO orphan rows in user_job_states
+    await updateJobStatus(
+      db,
+      mergedCard.id,
+      { status: 'new', skipReason: null, relatedJobIds: relatedIds },
+      ws.id
+    );
+    const afterUndo = await getJobsList(db, {}, null, ws.id);
+    expect(afterUndo.total).toBe(1);
+    expect(afterUndo.items[0]?.duplicateSources).toHaveLength(2);
+
+    const remainingStates = await db.select().from(userJobStates);
+    expect(remainingStates).toHaveLength(0);
 
     sqlite.close();
   });

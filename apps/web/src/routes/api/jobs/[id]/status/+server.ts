@@ -28,6 +28,7 @@ export const PATCH: RequestHandler = async ({ params, request, platform, cookies
     skipReason?: string | null;
     notes?: string | null;
     contact?: string | null;
+    relatedJobIds?: unknown;
   } | null;
 
   if (
@@ -59,6 +60,20 @@ export const PATCH: RequestHandler = async ({ params, request, platform, cookies
     }
   }
 
+  let validatedRelatedJobIds: number[] | undefined;
+  if (Array.isArray(body.relatedJobIds)) {
+    const clean = Array.from(
+      new Set(
+        body.relatedJobIds
+          .map((item) => Number(item))
+          .filter((id) => Number.isInteger(id) && id > 0 && id !== jobId)
+      )
+    ).slice(0, 10);
+    if (clean.length > 0) {
+      validatedRelatedJobIds = clean;
+    }
+  }
+
   const workspace = await ensureWorkspace(env.DB, cookies, url.protocol === 'https:');
 
   const updated = await changeJobStatus(
@@ -68,7 +83,8 @@ export const PATCH: RequestHandler = async ({ params, request, platform, cookies
       status: validatedStatus,
       skipReason: validatedSkipReason,
       notes: body.notes,
-      contact: body.contact
+      contact: body.contact,
+      relatedJobIds: validatedRelatedJobIds
     },
     workspace.id
   );
