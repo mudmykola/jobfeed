@@ -77,7 +77,7 @@
     <div class="app-header__brand flex items-center gap-4">
       <HeaderLogo isSyncing={syncToast?.phase === 'loading'} />
       <div class="app-header__nav-desktop hidden md:block">
-        <HeaderNav />
+        <HeaderNav trackerCount={workspace?.trackerCount ?? 0} />
       </div>
     </div>
 
@@ -147,7 +147,7 @@
   </div>
 
   <div class="app-header__nav-mobile border-t border-border-subtle/70 px-4 py-1.5 md:hidden">
-    <HeaderNav />
+    <HeaderNav trackerCount={workspace?.trackerCount ?? 0} />
   </div>
 
   {#if syncToast?.phase === 'loading'}
