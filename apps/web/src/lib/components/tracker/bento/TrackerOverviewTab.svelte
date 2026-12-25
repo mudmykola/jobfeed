@@ -4,7 +4,7 @@
     type SkipNudge,
     type TrackerBentoInsights
   } from '@jobfeed/shared';
-  import { AlertTriangle, ArrowRight, FilterX, Plus } from 'lucide-svelte';
+  import { AlertTriangle, ArrowRight, EyeOff, FilterX } from 'lucide-svelte';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
   import ActivityBarChart from './ActivityBarChart.svelte';
   import SkipReasonsDonut from './SkipReasonsDonut.svelte';
@@ -171,10 +171,11 @@
               type="button"
               disabled={nudgeBusy}
               onclick={() => onAcceptNudge(nudge)}
+              title="Приховати всі вакансії з «{nudge.value}» зі стрічки"
               class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-accent/40 bg-accent/12 px-2 text-[10.5px] font-medium text-accent transition-colors hover:bg-accent/20 disabled:opacity-50 cursor-pointer"
             >
-              <Plus class="h-3 w-3" />
-              <span>Ігнор</span>
+              <EyeOff class="h-3 w-3" />
+              <span>Не показувати</span>
             </button>
           </div>
         {/each}

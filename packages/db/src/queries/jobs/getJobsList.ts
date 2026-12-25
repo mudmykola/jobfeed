@@ -11,6 +11,7 @@ import type {
   SourceSlug
 } from '@jobfeed/shared';
 import {
+  findMatchingStopWord,
   isProfileConfigured,
   scoreJobRelevance,
   SOURCE_SLUGS,
@@ -355,6 +356,14 @@ export async function getJobsList(
     ...job,
     relevance: scoreJobRelevance(job, profile)
   }));
+
+  // Реальне приховування вакансій із ігнор-листа профілю (title / company / tags),
+  // якщо користувач явно не переглядає вкладку «Приховані»
+  const activeStopWords =
+    filters.status !== 'hidden' && profile?.stopWords?.length ? profile.stopWords : [];
+  if (activeStopWords.length > 0) {
+    enriched = enriched.filter((item) => findMatchingStopWord(item, activeStopWords) === null);
+  }
 
   if (minScore !== null) {
     enriched = enriched.filter((item) => (item.relevance?.score ?? 0) >= minScore);

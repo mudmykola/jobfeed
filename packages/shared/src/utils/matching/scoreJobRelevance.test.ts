@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PROFILE_PRESETS } from '../../constants/profiles.ts';
 import { parseCvText } from './parseCvText.ts';
-import { scoreJobRelevance } from './scoreJobRelevance.ts';
+import { findMatchingStopWord, scoreJobRelevance } from './scoreJobRelevance.ts';
 
 const vueShopifyProfile = PROFILE_PRESETS.find((p) => p.id === 'vue-shopify')!.profile!;
 const reactProfile = PROFILE_PRESETS.find((p) => p.id === 'react-next')!.profile!;
@@ -122,6 +122,29 @@ describe('scoreJobRelevance (dynamic profiles)', () => {
 
     expect(csharpFullstack?.warnings).toContain('Бекенд у заголовку (C#)');
     expect((pureVue?.score ?? 0)).toBeGreaterThan(csharpFullstack?.score ?? 0);
+  });
+
+  it('matches ignore list by word boundary on title, tags, and company without false-matching JavaScript', () => {
+    const jsJob = {
+      title: 'Senior JavaScript / Vue Developer',
+      company: 'GoodStudio',
+      tags: ['JavaScript', 'Vue']
+    };
+    const javaJob = {
+      title: 'Senior Java Engineer',
+      company: 'GoodStudio',
+      tags: ['Java', 'Spring']
+    };
+    const companyJob = {
+      title: 'Frontend Vue Developer',
+      company: 'Luxoft',
+      tags: ['Vue']
+    };
+
+    expect(findMatchingStopWord(jsJob, ['Java'])).toBeNull();
+    expect(findMatchingStopWord(javaJob, ['Java'])).toBe('Java');
+    expect(findMatchingStopWord(companyJob, ['Luxoft'])).toBe('Luxoft');
+    expect(findMatchingStopWord(companyJob, ['luxoft'])).toBe('luxoft');
   });
 });
 
