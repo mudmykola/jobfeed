@@ -10,7 +10,9 @@ enabled = true
 enabled = true
 
 [triggers]
-crons = ["0 * * * *"]
+# 0 * * * * -> щогодинний парсинг джерел
+# 0 3 * * * -> нічний батчевий Data Retention & Garbage Collection (03:00 UTC)
+crons = ["0 * * * *", "0 3 * * *"]
 
 [[d1_databases]]
 binding = "DB"

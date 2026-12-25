@@ -1,6 +1,7 @@
 import type { NormalizedJob, SourceSlug } from '@jobfeed/shared';
 
-const DEDUP_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 днів
+// Синхронізовано з orphanJobsDays (45 днів) у runDatabaseGc, щоб уникати зайвих D1-промахів на 31–45 день
+const DEDUP_TTL_SECONDS = 60 * 60 * 24 * 45;
 
 export function buildDedupKey(source: SourceSlug, externalId: string): string {
   return `${source}:${externalId}`;

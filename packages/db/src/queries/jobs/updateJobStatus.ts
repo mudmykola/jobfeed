@@ -152,6 +152,7 @@ async function applySingleJobStatusUpdate(
           appliedAt: nextAppliedAt,
           firstResponseAt: nextFirstResponseAt,
           stageUpdatedAt: nextStageUpdatedAt ?? now,
+          archivedAt: null,
           createdAt: existing?.createdAt ?? now
         })
         .onConflictDoUpdate({
@@ -166,7 +167,8 @@ async function applySingleJobStatusUpdate(
             saveIntent: nextSaveIntent,
             appliedAt: nextAppliedAt,
             firstResponseAt: nextFirstResponseAt,
-            stageUpdatedAt: nextStageUpdatedAt ?? now
+            stageUpdatedAt: nextStageUpdatedAt ?? now,
+            archivedAt: null
           }
         });
     }
