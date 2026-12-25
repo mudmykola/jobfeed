@@ -1,4 +1,4 @@
-import type { Currency, JobStatus, SourceSlug } from '@jobfeed/shared';
+import type { Currency, JobStatus, SkipReason, SourceSlug } from '@jobfeed/shared';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { sources } from './sources.ts';
 
@@ -25,6 +25,8 @@ export const jobs = sqliteTable(
     status: text('status').$type<JobStatus>().notNull().default('new'),
     notes: text('notes'),
     contact: text('contact'),
+    skipReason: text('skip_reason').$type<SkipReason>(),
+    skippedAt: integer('skipped_at', { mode: 'timestamp_ms' }),
     appliedAt: integer('applied_at', { mode: 'timestamp_ms' }),
     stageUpdatedAt: integer('stage_updated_at', { mode: 'timestamp_ms' }),
     publishedAt: integer('published_at', { mode: 'timestamp_ms' }).notNull(),
@@ -34,7 +36,8 @@ export const jobs = sqliteTable(
     uniqueIndex('jobs_source_external_id_unique').on(table.source, table.externalId),
     index('jobs_source_idx').on(table.source),
     index('jobs_status_idx').on(table.status),
-    index('jobs_published_at_idx').on(table.publishedAt)
+    index('jobs_published_at_idx').on(table.publishedAt),
+    index('jobs_skipped_at_idx').on(table.skippedAt)
   ]
 );
 

@@ -2,6 +2,7 @@ import {
   createDb,
   createManualJob,
   getAllSources,
+  getDashboardSkipNudges,
   getJobsList,
   getJobsStats,
   getSourcesOverview,
@@ -24,6 +25,7 @@ import type {
   JobsFilterParams,
   JobsStats,
   JobStatus,
+  SkipNudge,
   TrackerAnalytics
 } from '@jobfeed/shared';
 
@@ -32,6 +34,7 @@ export interface DashboardPayload {
   stats: JobsStats;
   sourcesCount: number;
   activeSourcesCount: number;
+  skipNudges: SkipNudge[];
 }
 
 export interface TrackerPagePayload {
@@ -45,17 +48,19 @@ export async function loadDashboardData(
   profile: CandidateProfile | null = null
 ): Promise<DashboardPayload> {
   const db = createDb(d1);
-  const [jobs, stats, allSources] = await Promise.all([
+  const [jobs, stats, allSources, skipNudges] = await Promise.all([
     getJobsList(db, filters, profile),
     getJobsStats(db),
-    getAllSources(db)
+    getAllSources(db),
+    getDashboardSkipNudges(db, profile)
   ]);
 
   return {
     jobs,
     stats,
     sourcesCount: allSources.length,
-    activeSourcesCount: allSources.filter((s) => s.isActive).length
+    activeSourcesCount: allSources.filter((s) => s.isActive).length,
+    skipNudges
   };
 }
 

@@ -1,10 +1,11 @@
-import type { JobStatus } from '@jobfeed/shared';
+import type { JobStatus, SkipReason } from '@jobfeed/shared';
 import { eq } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { jobs, type JobRow } from '../../schema/jobs.ts';
 
 export interface UpdateJobPayload {
   status?: JobStatus;
+  skipReason?: SkipReason | null;
   notes?: string | null;
   contact?: string | null;
 }
@@ -25,6 +26,19 @@ export async function updateJobStatus(
     patch.stageUpdatedAt = now;
     if (payload.status === 'applied') {
       patch.appliedAt = now;
+    }
+    if (payload.status === 'hidden') {
+      patch.skippedAt = now;
+    } else {
+      patch.skipReason = null;
+      patch.skippedAt = null;
+    }
+  }
+
+  if (payload.skipReason !== undefined) {
+    patch.skipReason = payload.skipReason;
+    if (payload.skipReason !== null && payload.status === undefined) {
+      patch.stageUpdatedAt = now;
     }
   }
 

@@ -2,22 +2,35 @@
   import { invalidateAll, replaceState } from '$app/navigation';
   import {
     computeMarketInsights,
+    computeTrackerBentoInsights,
     type AnalyticsPeriod,
-    type AnalyticsSegment,
+    type CandidateProfile,
     type JobRecord,
     type JobStatus,
-    type SourceSlug
+    type SkipNudge
   } from '@jobfeed/shared';
-  import { ArrowLeft, BarChart3, Kanban, Plus, Search } from 'lucide-svelte';
+  import {
+    ArrowLeft,
+    BarChart3,
+    Filter,
+    Globe2,
+    Kanban,
+    LayoutGrid,
+    Plus,
+    Search,
+    Table2
+  } from 'lucide-svelte';
   import JobDetailsDrawer from '$lib/components/jobs/details/JobDetailsDrawer.svelte';
   import ManualJobModal from '$lib/components/tracker/ManualJobModal.svelte';
   import TrackerBoard from '$lib/components/tracker/TrackerBoard.svelte';
-  import TrackerAnalyticsHub, {
-    type AnalyticsSubTab
-  } from '$lib/components/tracker/analytics/TrackerAnalyticsHub.svelte';
-  import TrackerKpiStrip from '$lib/components/tracker/analytics/TrackerKpiStrip.svelte';
+  import BentoKpiRow from '$lib/components/tracker/bento/BentoKpiRow.svelte';
+  import TrackerFunnelTab from '$lib/components/tracker/bento/TrackerFunnelTab.svelte';
+  import TrackerOverviewTab from '$lib/components/tracker/bento/TrackerOverviewTab.svelte';
+  import TrackerSourcesTab from '$lib/components/tracker/bento/TrackerSourcesTab.svelte';
+  import TrackerTableView from '$lib/components/tracker/bento/TrackerTableView.svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
   import type { PageData } from './$types';
+  import type { TrackerMainTab } from './+page.server';
 
   interface Props {
     data: PageData;
@@ -31,18 +44,14 @@
   let manualModalOpen = $state(false);
   let searchQuery = $state('');
   let onlyStale = $state(false);
+  let boardDisplayMode = $state<'kanban' | 'table'>('kanban');
+  let nudgeBusy = $state(false);
 
-  // Main page view + analytics slice state (SSR-safe via data.initialUi fallback)
-  let viewOverride = $state<'board' | 'analytics' | null>(null);
-  let tabOverride = $state<AnalyticsSubTab | null>(null);
-  let segmentOverride = $state<AnalyticsSegment | null>(null);
-  let sourceOverride = $state<SourceSlug | 'all' | null>(null);
+  // SSR-safe single-level tab + period state
+  let tabOverride = $state<TrackerMainTab | null>(null);
   let periodOverride = $state<AnalyticsPeriod | null>(null);
 
-  const activeView = $derived(viewOverride ?? data.initialUi.view);
   const activeTab = $derived(tabOverride ?? data.initialUi.tab);
-  const segment = $derived(segmentOverride ?? data.initialUi.segment);
-  const sourceFilter = $derived(sourceOverride ?? data.initialUi.source);
   const period = $derived(periodOverride ?? data.initialUi.period);
 
   $effect(() => {
@@ -53,13 +62,23 @@
     }
   });
 
-  const hasProfile = $derived(data.profile !== null);
   const staleIdSet = $derived(new Set(data.analytics.staleJobIds));
 
+  const bentoInsights = $derived(
+    computeTrackerBentoInsights(data.analytics.marketPoints, {
+      period,
+      profile: data.profile
+    })
+  );
+
+  const activeMarketPoints = $derived(
+    data.analytics.marketPoints.filter((p) => p.status !== 'hidden')
+  );
+
   const marketInsights = $derived(
-    computeMarketInsights(data.analytics.marketPoints, {
-      segment,
-      source: sourceFilter,
+    computeMarketInsights(activeMarketPoints, {
+      segment: 'all',
+      source: 'all',
       period,
       profile: data.profile
     })
@@ -79,67 +98,75 @@
     });
   });
 
-  function syncUrlState(next: {
-    view?: 'board' | 'analytics';
-    tab?: AnalyticsSubTab;
-    segment?: AnalyticsSegment;
-    source?: SourceSlug | 'all';
-    period?: AnalyticsPeriod;
-  } = {}) {
-    if (typeof window === 'undefined') return;
-    const v = next.view ?? activeView;
-    const t = next.tab ?? activeTab;
-    const seg = next.segment ?? segment;
-    const src = next.source ?? sourceFilter;
-    const per = next.period ?? period;
+  const TABS: ReadonlyArray<{ id: TrackerMainTab; label: string }> = [
+    { id: 'overview', label: 'Огляд' },
+    { id: 'funnel', label: 'Воронка' },
+    { id: 'sources', label: 'Джерела' },
+    { id: 'board', label: 'Канбан' }
+  ];
 
+  const PERIODS: ReadonlyArray<{ id: AnalyticsPeriod; label: string }> = [
+    { id: '7d', label: '7д' },
+    { id: '30d', label: '30д' },
+    { id: 'all', label: 'Усе' }
+  ];
+
+  function syncUrlState(next: { tab?: TrackerMainTab; period?: AnalyticsPeriod } = {}) {
+    if (typeof window === 'undefined') return;
+    const t = next.tab ?? activeTab;
+    const p = next.period ?? period;
     const params = new URLSearchParams();
-    if (v !== 'analytics') params.set('view', v);
-    if (t !== 'stacks') params.set('tab', t);
-    if (seg !== 'all') params.set('segment', seg);
-    if (src !== 'all') params.set('source', src);
-    if (per !== 'all') params.set('period', per);
+    if (t !== 'overview') params.set('tab', t);
+    if (p !== '30d') params.set('period', p);
     const qs = params.toString();
     replaceState(qs ? `/tracker?${qs}` : '/tracker', {});
   }
 
-  function handleViewChange(nextView: 'board' | 'analytics') {
-    viewOverride = nextView;
-    syncUrlState({ view: nextView });
-  }
-
-  function handleTabChange(nextTab: AnalyticsSubTab) {
+  function handleTabChange(nextTab: TrackerMainTab) {
     tabOverride = nextTab;
     syncUrlState({ tab: nextTab });
   }
 
-  function handleSegmentChange(next: AnalyticsSegment) {
-    segmentOverride = next;
-    syncUrlState({ segment: next });
+  function handlePeriodChange(nextPeriod: AnalyticsPeriod) {
+    periodOverride = nextPeriod;
+    syncUrlState({ period: nextPeriod });
   }
 
-  function handleSourceChange(next: SourceSlug | 'all') {
-    sourceOverride = next;
-    syncUrlState({ source: next });
+  function handleOpenStaleBoard() {
+    onlyStale = true;
+    handleTabChange('board');
   }
 
-  function handlePeriodChange(next: AnalyticsPeriod) {
-    periodOverride = next;
-    syncUrlState({ period: next });
-  }
+  async function handleAcceptNudge(nudge: SkipNudge) {
+    if (nudgeBusy) return;
+    nudgeBusy = true;
+    try {
+      const current = data.profile;
+      const existingStopWords = current?.stopWords ?? [];
+      const hasAlready = existingStopWords.some(
+        (item) => item.toLowerCase() === nudge.value.toLowerCase()
+      );
+      const nextProfile: CandidateProfile = {
+        name: current?.name ?? 'Мій профіль',
+        coreSkills: current?.coreSkills ?? [],
+        secondarySkills: current?.secondarySkills ?? [],
+        experienceYears: current?.experienceYears ?? null,
+        preferredFormat: current?.preferredFormat ?? 'all',
+        englishLevel: current?.englishLevel ?? 'any',
+        stopWords: hasAlready ? existingStopWords : [...existingStopWords, nudge.value]
+      };
 
-  function handleToggleStaleFromStrip() {
-    onlyStale = !onlyStale;
-    if (onlyStale && activeView !== 'board') {
-      viewOverride = 'board';
-      syncUrlState({ view: 'board' });
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextProfile)
+      });
+      if (res.ok) {
+        await invalidateAll();
+      }
+    } finally {
+      nudgeBusy = false;
     }
-  }
-
-  function handleOpenSalaryTab() {
-    viewOverride = 'analytics';
-    tabOverride = 'salary';
-    syncUrlState({ view: 'analytics', tab: 'salary' });
   }
 
   async function handleMove(jobId: number, nextStatus: JobStatus) {
@@ -162,17 +189,20 @@
     }
 
     if (selectedJob?.id === jobId) {
-      selectedJob = { ...selectedJob, status: nextStatus };
+      selectedJob =
+        nextStatus === 'new' || nextStatus === 'hidden'
+          ? null
+          : { ...selectedJob, status: nextStatus };
     }
 
     busyJobId = jobId;
     try {
-      const response = await fetch(`/api/jobs/${jobId}/status`, {
+      const res = await fetch(`/api/jobs/${jobId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: nextStatus })
       });
-      if (!response.ok) {
+      if (!res.ok) {
         localJobs = snapshot;
         return;
       }
@@ -188,157 +218,211 @@
     jobId: number,
     payload: { notes: string; contact: string }
   ) {
-    const response = await fetch(`/api/jobs/${jobId}/status`, {
+    const res = await fetch(`/api/jobs/${jobId}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    if (response.ok) {
-      const cleanNotes = payload.notes.trim() || null;
-      const cleanContact = payload.contact.trim() || null;
-      localJobs = localJobs.map((j) =>
-        j.id === jobId ? { ...j, notes: cleanNotes, contact: cleanContact } : j
-      );
+    if (res.ok) {
+      const notes = payload.notes.trim() || null;
+      const contact = payload.contact.trim() || null;
+      localJobs = localJobs.map((j) => (j.id === jobId ? { ...j, notes, contact } : j));
       if (selectedJob?.id === jobId) {
-        selectedJob = { ...selectedJob, notes: cleanNotes, contact: cleanContact };
+        selectedJob = { ...selectedJob, notes, contact };
       }
       await invalidateAll();
     }
   }
 
-  async function handleManualCreated(job: JobRecord) {
-    localJobs = [job, ...localJobs];
+  async function handleManualCreated() {
+    manualModalOpen = false;
     await invalidateAll();
   }
 </script>
 
-<div class="tracker-page space-y-4">
-  <div class="tracker-page__header flex flex-wrap items-center justify-between gap-3">
-    <div class="tracker-page__heading flex flex-wrap items-center gap-3">
-      <div>
-        <h1 class="tracker-page__title text-lg font-semibold text-primary">Трекер і аналітика</h1>
-        <p class="tracker-page__subtitle mt-0.5 text-xs text-secondary">
-          Стеки технологій, зарплати, ринкові тренди та Kanban-воронка відгуків.
-        </p>
-      </div>
+<svelte:head>
+  <title>Трекер і аналітика — JobFeed</title>
+</svelte:head>
 
-      <!-- Primary View Switcher: Analytics vs Kanban Board -->
-      <div
-        class="tracker-page__view-tabs inline-flex items-center gap-1 rounded-control border border-border-subtle bg-surface p-1"
-        role="tablist"
-        aria-label="Режим сторінки трекера"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeView === 'analytics'}
-          onclick={() => handleViewChange('analytics')}
-          class="tracker-page__view-tab inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer {activeView === 'analytics'
-            ? 'bg-accent text-white'
-            : 'text-secondary hover:bg-surface-hover hover:text-primary'}"
-        >
-          <BarChart3 class="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Аналітика ринку</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeView === 'board'}
-          onclick={() => handleViewChange('board')}
-          class="tracker-page__view-tab inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer {activeView === 'board'
-            ? 'bg-accent text-white'
-            : 'text-secondary hover:bg-surface-hover hover:text-primary'}"
-        >
-          <Kanban class="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Канбан-дошка</span>
-          <span
-            class="rounded px-1.5 py-0.2 font-mono tabular-nums text-[10px] {activeView === 'board'
-              ? 'bg-white/20 text-white'
-              : 'bg-muted text-text-muted'}"
-          >
-            {localJobs.length}
-          </span>
-        </button>
-      </div>
-    </div>
-
-    <div class="tracker-page__actions flex flex-wrap items-center gap-2">
-      <Button variant="primary" size="sm" onclick={() => (manualModalOpen = true)}>
-        <Plus class="h-3.5 w-3.5" />
-        <span>Додати вручну</span>
-      </Button>
+<div class="tracker-page flex flex-col gap-3 lg:h-[calc(100vh-92px)] lg:overflow-hidden">
+  <!-- Compact Single-Row Command Header -->
+  <header class="tracker-page__header flex shrink-0 flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5">
       <a
         href="/"
-        class="inline-flex h-8 items-center gap-1.5 rounded-control border border-border-subtle bg-surface px-3 text-xs font-medium text-secondary hover:bg-surface-hover hover:text-primary"
+        class="inline-flex h-8 items-center gap-1.5 rounded-control border border-border-subtle bg-surface px-2.5 text-xs font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary"
       >
         <ArrowLeft class="h-3.5 w-3.5" />
-        До стрічки
+        <span class="hidden sm:inline">Стрічка</span>
       </a>
+
+      <h1 class="text-sm font-semibold text-primary">Трекер і аналітика</h1>
     </div>
-  </div>
 
-  <!-- Compact 1-row KPI Strip -->
-  <TrackerKpiStrip
-    analytics={data.analytics}
-    medianSalaryUsd={marketInsights.quartiles.median}
-    salarySamples={marketInsights.quartiles.samples}
-    {onlyStale}
-    onToggleStale={handleToggleStaleFromStrip}
-    onOpenSalaryTab={handleOpenSalaryTab}
-  />
+    <!-- Single-Level Segmented Navigation -->
+    <div
+      role="tablist"
+      aria-label="Розділи трекера"
+      class="tracker-page__tabs inline-flex items-center rounded-control border border-border-subtle bg-surface p-0.5 text-xs"
+    >
+      {#each TABS as tab (tab.id)}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === tab.id}
+          onclick={() => handleTabChange(tab.id)}
+          class="tracker-page__tab {activeTab === tab.id ? 'bg-accent text-white shadow-xs' : 'text-secondary hover:text-primary'} inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 font-medium transition-colors cursor-pointer"
+        >
+          {#if tab.id === 'overview'}
+            <LayoutGrid class="h-3.5 w-3.5" />
+          {:else if tab.id === 'funnel'}
+            <Filter class="h-3.5 w-3.5" />
+          {:else if tab.id === 'sources'}
+            <Globe2 class="h-3.5 w-3.5" />
+          {:else}
+            <Kanban class="h-3.5 w-3.5" />
+          {/if}
+          <span>{tab.label}</span>
+          {#if tab.id === 'board'}
+            <span
+              class="rounded px-1 font-mono tabular-nums text-[10px] {activeTab === tab.id ? 'bg-white/20 text-white' : 'bg-muted text-text-muted'}"
+            >
+              {localJobs.length}
+            </span>
+          {/if}
+        </button>
+      {/each}
+    </div>
 
-  {#if activeView === 'analytics'}
-    <TrackerAnalyticsHub
-      analytics={data.analytics}
-      insights={marketInsights}
-      {hasProfile}
-      {activeTab}
-      {segment}
-      source={sourceFilter}
-      {period}
-      onTabChange={handleTabChange}
-      onSegmentChange={handleSegmentChange}
-      onSourceChange={handleSourceChange}
-      onPeriodChange={handlePeriodChange}
-    />
-  {:else}
-    <div class="tracker-page__board-section space-y-3">
-      <div class="tracker-page__toolbar flex flex-wrap items-center justify-between gap-2">
-        <div class="relative w-full max-w-xs">
-          <Search
-            class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted"
-          />
-          <input
-            type="search"
-            bind:value={searchQuery}
-            placeholder="Пошук по компанії, контакту, нотатках…"
-            aria-label="Пошук по трекеру"
-            class="tracker-page__search h-8 w-full rounded-control border border-border-subtle bg-surface pl-8 pr-3 text-xs text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
-          />
-        </div>
-
-        <span class="font-mono tabular-nums text-xs text-text-muted">
-          Показано: <strong class="text-primary">{filteredJobs.length}</strong> з {localJobs.length}
-        </span>
+    <!-- Period Filter + Add Manual Job -->
+    <div class="flex items-center gap-2">
+      <div
+        role="group"
+        aria-label="Період аналітики"
+        class="inline-flex items-center rounded-control border border-border-subtle bg-surface p-0.5 text-[11px]"
+      >
+        {#each PERIODS as item (item.id)}
+          <button
+            type="button"
+            aria-pressed={period === item.id}
+            onclick={() => handlePeriodChange(item.id)}
+            class="{period === item.id ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} h-6 rounded-md px-2 transition-colors cursor-pointer"
+          >
+            {item.label}
+          </button>
+        {/each}
       </div>
 
-      <TrackerBoard
-        jobs={filteredJobs}
-        staleIds={staleIdSet}
-        {busyJobId}
-        onSelect={(job) => (selectedJob = job)}
-        onMove={handleMove}
-      />
+      <Button variant="primary" size="sm" onclick={() => (manualModalOpen = true)}>
+        <Plus class="h-3.5 w-3.5" />
+        <span class="hidden sm:inline">Додати</span>
+      </Button>
     </div>
-  {/if}
-</div>
+  </header>
 
-<ManualJobModal
-  open={manualModalOpen}
-  onClose={() => (manualModalOpen = false)}
-  onCreated={handleManualCreated}
-/>
+  <!-- Compact 5-Card KPI Row -->
+  <BentoKpiRow
+    insights={bentoInsights}
+    weeklyApplied={data.analytics.weeklyApplied}
+    weeklyGoal={data.analytics.weeklyGoal}
+    staleCount={data.analytics.staleCount}
+    onOpenStaleBoard={handleOpenStaleBoard}
+    onOpenFunnel={() => handleTabChange('funnel')}
+  />
+
+  <!-- Main Single-Viewport Content Area -->
+  <main class="tracker-page__main flex min-h-0 flex-1 flex-col">
+    {#if activeTab === 'overview'}
+      <TrackerOverviewTab
+        insights={bentoInsights}
+        staleCount={data.analytics.staleCount}
+        {nudgeBusy}
+        onOpenTab={(t) => handleTabChange(t)}
+        onOpenStaleBoard={handleOpenStaleBoard}
+        onAcceptNudge={handleAcceptNudge}
+      />
+    {:else if activeTab === 'funnel'}
+      <TrackerFunnelTab
+        insights={bentoInsights}
+        {nudgeBusy}
+        onAddExcludedKeyword={handleAcceptNudge}
+      />
+    {:else if activeTab === 'sources'}
+      <TrackerSourcesTab
+        insights={bentoInsights}
+        {marketInsights}
+      />
+    {:else}
+      <!-- Board / Table Tab with internal scroll inside 100vh -->
+      <div class="flex min-h-0 flex-1 flex-col gap-2.5">
+        <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">
+          <div class="relative w-full max-w-xs">
+            <Search class="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" />
+            <input
+              type="search"
+              bind:value={searchQuery}
+              placeholder="Пошук у трекері (назва, компанія, нотатки)..."
+              class="h-8 w-full rounded-control border border-border-subtle bg-surface pl-8 pr-3 text-xs text-primary placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+            />
+          </div>
+
+          <div class="flex items-center gap-2">
+            {#if data.analytics.staleCount > 0}
+              <button
+                type="button"
+                onclick={() => (onlyStale = !onlyStale)}
+                aria-pressed={onlyStale}
+                class="{onlyStale ? 'border-amber-500/60 bg-amber-500/15 text-amber-300' : 'border-border-subtle bg-surface text-secondary hover:text-primary'} inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors cursor-pointer"
+              >
+                <BarChart3 class="h-3.5 w-3.5" />
+                <span>Застряглі ({data.analytics.staleCount})</span>
+              </button>
+            {/if}
+
+            <div class="inline-flex items-center rounded-control border border-border-subtle bg-surface p-0.5 text-[11px]">
+              <button
+                type="button"
+                onclick={() => (boardDisplayMode = 'kanban')}
+                aria-pressed={boardDisplayMode === 'kanban'}
+                class="{boardDisplayMode === 'kanban' ? 'bg-surface-hover text-primary font-medium' : 'text-text-muted hover:text-primary'} inline-flex h-6 items-center gap-1 rounded-md px-2 transition-colors cursor-pointer"
+              >
+                <Kanban class="h-3 w-3" />
+                <span>Дошка</span>
+              </button>
+              <button
+                type="button"
+                onclick={() => (boardDisplayMode = 'table')}
+                aria-pressed={boardDisplayMode === 'table'}
+                class="{boardDisplayMode === 'table' ? 'bg-surface-hover text-primary font-medium' : 'text-text-muted hover:text-primary'} inline-flex h-6 items-center gap-1 rounded-md px-2 transition-colors cursor-pointer"
+              >
+                <Table2 class="h-3 w-3" />
+                <span>Таблиця</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {#if boardDisplayMode === 'kanban'}
+          <TrackerBoard
+            jobs={filteredJobs}
+            staleIds={staleIdSet}
+            {busyJobId}
+            onSelect={(job) => (selectedJob = job)}
+            onMove={handleMove}
+          />
+        {:else}
+          <TrackerTableView
+            jobs={filteredJobs}
+            staleIds={staleIdSet}
+            {busyJobId}
+            onSelect={(job) => (selectedJob = job)}
+            onMove={handleMove}
+          />
+        {/if}
+      </div>
+    {/if}
+  </main>
+</div>
 
 <JobDetailsDrawer
   job={selectedJob}
@@ -346,4 +430,10 @@
   onClose={() => (selectedJob = null)}
   onStatusChange={handleMove}
   onSaveDetails={handleSaveDetails}
+/>
+
+<ManualJobModal
+  open={manualModalOpen}
+  onClose={() => (manualModalOpen = false)}
+  onCreated={handleManualCreated}
 />

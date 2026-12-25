@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { JobRecord, JobStatus } from '@jobfeed/shared';
-  import { Bookmark, CheckCircle2, ExternalLink, EyeOff, PanelRightOpen } from 'lucide-svelte';
+  import { Ban, Bookmark, CheckCircle2, ExternalLink, PanelRightOpen, RotateCcw } from 'lucide-svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
 
   interface Props {
@@ -44,13 +44,18 @@
     <Button
       variant="ghost"
       size="sm"
-      class="job-card-actions__hide"
+      class="job-card-actions__hide {job.status === 'hidden' ? '' : 'hover:bg-rose-500/10 hover:text-rose-400'}"
       disabled={busy}
       onclick={() => onStatusChange(job.id, job.status === 'hidden' ? 'new' : 'hidden')}
-      title={job.status === 'hidden' ? 'Повернути у стрічку' : 'Приховати вакансію'}
+      title={job.status === 'hidden' ? 'Повернути у стрічку' : 'Скіпнути нерелевантну вакансію (X / H)'}
     >
-      <EyeOff class="job-card-actions__icon h-3.5 w-3.5" />
-      <span class="job-card-actions__label">{job.status === 'hidden' ? 'Повернути' : 'Сховати'}</span>
+      {#if job.status === 'hidden'}
+        <RotateCcw class="job-card-actions__icon h-3.5 w-3.5" />
+        <span class="job-card-actions__label">Повернути</span>
+      {:else}
+        <Ban class="job-card-actions__icon h-3.5 w-3.5" />
+        <span class="job-card-actions__label">Скіп</span>
+      {/if}
     </Button>
   </div>
 

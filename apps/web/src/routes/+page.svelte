@@ -3,10 +3,13 @@
   import { goto, invalidateAll } from '$app/navigation';
   import {
     applyPresetToFilters,
+    type CandidateProfile,
     type JobRecord,
     type JobSort,
     type JobStatus,
     type PresetFilterSnapshot,
+    type SkipNudge,
+    type SkipReason,
     type SourceSlug,
     type StackPreset
   } from '@jobfeed/shared';
@@ -17,6 +20,9 @@
   import JobsList from '$lib/components/jobs/list/JobsList.svelte';
   import type { FilterChipRemoveAction } from '$lib/components/jobs/list/JobsPresetsBar.svelte';
   import ShortcutsHelpModal from '$lib/components/jobs/list/ShortcutsHelpModal.svelte';
+  import SkipFeedbackToast, {
+    type SkipToastState
+  } from '$lib/components/jobs/list/SkipFeedbackToast.svelte';
   import StatsGrid from '$lib/components/stats/StatsGrid.svelte';
   import { createJobsFilterState } from '$lib/stores/jobsFilter.svelte';
   import { createVisitWatermark } from '$lib/stores/visitWatermark.svelte';
@@ -67,6 +73,35 @@
   let innerWidth = $state(0);
   let last24hSinceMs = $state<number | null>(null);
 
+  // Optimistic Skip + Undo Toast + Adaptive Nudge state
+  const DISMISSED_NUDGES_KEY = 'jobfeed_dismissed_skip_nudges';
+  let exitingJobIdsList = $state<number[]>([]);
+  let optimisticallySkippedIds = $state<number[]>([]);
+  let skipToast = $state<SkipToastState | null>(null);
+  let skipToastPaused = $state(false);
+  let skipToastTimer: ReturnType<typeof setTimeout> | null = null;
+  let skipToastRemainingMs = 5000;
+  let skipToastStartedAt = 0;
+  let skipToastSeq = 0;
+  let dismissedNudgeKeys = $state<string[]>([]);
+  let nudgeBusy = $state(false);
+
+  const exitingJobIdsSet = $derived(new Set(exitingJobIdsList));
+  const visibleItems = $derived(
+    data.jobs.items.filter((item) => !optimisticallySkippedIds.includes(item.id))
+  );
+  const visibleTotal = $derived(
+    Math.max(0, data.jobs.total - optimisticallySkippedIds.length)
+  );
+  const activeSkipNudge = $derived.by(() => {
+    const dismissed = new Set(dismissedNudgeKeys);
+    return (
+      (data.skipNudges ?? []).find(
+        (n) => !dismissed.has(`${n.kind}:${n.value.toLowerCase()}`)
+      ) ?? null
+    );
+  });
+
   const isSplitView = $derived(innerWidth >= 1280);
   const onlyNewActive = $derived(filterStore.state.since !== null);
   const isLast24hActive = $derived(
@@ -90,16 +125,28 @@
   });
 
   const previewJob = $derived.by(() => {
-    if (data.jobs.items.length === 0) return null;
+    if (visibleItems.length === 0) return null;
     if (previewJobId !== null) {
-      const matched = data.jobs.items.find((item) => item.id === previewJobId);
+      const matched = visibleItems.find((item) => item.id === previewJobId);
       if (matched) return matched;
     }
-    return data.jobs.items[0] ?? null;
+    return visibleItems[0] ?? null;
   });
 
   $effect(() => {
     const cleanupWatermark = visitWatermark.init();
+
+    try {
+      const raw = localStorage.getItem(DISMISSED_NUDGES_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          dismissedNudgeKeys = parsed.filter((item): item is string => typeof item === 'string');
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
 
     const handleVisibility = () => {
       if (document.visibilityState === 'hidden') {
@@ -115,6 +162,10 @@
 
     return () => {
       cleanupWatermark();
+      if (skipToastTimer !== null) {
+        clearTimeout(skipToastTimer);
+        skipToastTimer = null;
+      }
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
     };
@@ -128,6 +179,8 @@
     if (inFlightNavCount === 0 && filterKey !== lastSyncedFilterKey) {
       lastSyncedFilterKey = filterKey;
       filterStore.syncFrom(payload);
+      optimisticallySkippedIds = [];
+      exitingJobIdsList = [];
     }
 
     untrack(() => {
@@ -339,10 +392,178 @@
     }
   }
 
+  function clearSkipToastTimer() {
+    if (skipToastTimer !== null) {
+      clearTimeout(skipToastTimer);
+      skipToastTimer = null;
+    }
+  }
+
+  function startSkipToastCountdown(durationMs: number) {
+    clearSkipToastTimer();
+    skipToastRemainingMs = durationMs;
+    skipToastStartedAt = Date.now();
+    skipToastTimer = setTimeout(() => {
+      skipToast = null;
+      skipToastTimer = null;
+    }, durationMs);
+  }
+
+  function handleSkipToastPauseChange(paused: boolean) {
+    skipToastPaused = paused;
+    if (!skipToast) return;
+    if (paused) {
+      const elapsed = Date.now() - skipToastStartedAt;
+      skipToastRemainingMs = Math.max(400, skipToastRemainingMs - elapsed);
+      clearSkipToastTimer();
+    } else {
+      startSkipToastCountdown(skipToastRemainingMs);
+    }
+  }
+
+  function handleDismissSkipToast() {
+    clearSkipToastTimer();
+    skipToast = null;
+    skipToastPaused = false;
+  }
+
+  async function handleUndoSkip(jobId: number) {
+    const previousStatus = skipToast?.jobId === jobId ? skipToast.previousStatus : 'new';
+    handleDismissSkipToast();
+    exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
+    optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
+
+    const response = await fetch(`/api/jobs/${jobId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: previousStatus, skipReason: null })
+    });
+    if (response.ok) {
+      await invalidateAll();
+    }
+  }
+
+  async function handleSelectSkipReason(jobId: number, reason: SkipReason) {
+    if (skipToast?.jobId === jobId) {
+      skipToast = { ...skipToast, selectedReason: reason };
+    }
+    clearSkipToastTimer();
+
+    await fetch(`/api/jobs/${jobId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ skipReason: reason })
+    });
+
+    skipToastTimer = setTimeout(() => {
+      if (skipToast?.jobId === jobId) {
+        skipToast = null;
+      }
+      skipToastTimer = null;
+    }, 700);
+  }
+
+  function handleDismissSkipNudge(nudge: SkipNudge) {
+    const key = `${nudge.kind}:${nudge.value.toLowerCase()}`;
+    if (!dismissedNudgeKeys.includes(key)) {
+      const next = [...dismissedNudgeKeys, key];
+      dismissedNudgeKeys = next;
+      try {
+        localStorage.setItem(DISMISSED_NUDGES_KEY, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  async function handleAcceptSkipNudge(nudge: SkipNudge) {
+    if (nudgeBusy) return;
+    nudgeBusy = true;
+    try {
+      const current = data.profile;
+      const existingStopWords = current?.stopWords ?? [];
+      const hasAlready = existingStopWords.some(
+        (item) => item.toLowerCase() === nudge.value.toLowerCase()
+      );
+      const nextProfile: CandidateProfile = {
+        name: current?.name ?? 'Мій профіль',
+        coreSkills: current?.coreSkills ?? [],
+        secondarySkills: current?.secondarySkills ?? [],
+        experienceYears: current?.experienceYears ?? null,
+        preferredFormat: current?.preferredFormat ?? 'all',
+        englishLevel: current?.englishLevel ?? 'any',
+        stopWords: hasAlready ? existingStopWords : [...existingStopWords, nudge.value]
+      };
+
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextProfile)
+      });
+      if (res.ok) {
+        handleDismissSkipNudge(nudge);
+        await invalidateAll();
+      }
+    } finally {
+      nudgeBusy = false;
+    }
+  }
+
   async function handleStatusChange(jobId: number, status: JobStatus) {
+    visitWatermark.markRead(jobId);
+
+    // Плавний оптимістичний Skip із Undo-тостом і 1-кліковими причинами
+    if (status === 'hidden' && filterStore.state.status !== 'hidden') {
+      const targetJob = visibleItems.find((item) => item.id === jobId);
+      if (!targetJob || exitingJobIdsSet.has(jobId)) return;
+
+      if (drawerJob?.id === jobId) drawerJob = null;
+      if (previewJobId === jobId) {
+        const curIdx = visibleItems.findIndex((item) => item.id === jobId);
+        const nextPreview = visibleItems[curIdx + 1] ?? visibleItems[curIdx - 1] ?? null;
+        previewJobId = nextPreview?.id ?? null;
+      }
+
+      exitingJobIdsList = [...exitingJobIdsList, jobId];
+      skipToastPaused = false;
+      skipToast = {
+        jobId,
+        title: targetJob.title,
+        company: targetJob.company,
+        previousStatus: targetJob.status,
+        selectedReason: null,
+        token: ++skipToastSeq
+      };
+      startSkipToastCountdown(5000);
+
+      setTimeout(() => {
+        if (exitingJobIdsList.includes(jobId)) {
+          optimisticallySkippedIds = [...optimisticallySkippedIds, jobId];
+          exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
+        }
+      }, 260);
+
+      try {
+        const response = await fetch(`/api/jobs/${jobId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ status: 'hidden' })
+        });
+        if (!response.ok) {
+          exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
+          optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
+          handleDismissSkipToast();
+        }
+      } catch {
+        exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
+        optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
+        handleDismissSkipToast();
+      }
+      return;
+    }
+
     if (busyJobId !== null) return;
     busyJobId = jobId;
-    visitWatermark.markRead(jobId);
 
     try {
       const response = await fetch(`/api/jobs/${jobId}/status`, {
@@ -409,6 +630,14 @@
       return;
     }
 
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z' && !event.shiftKey) {
+      if (skipToast && !isTyping) {
+        event.preventDefault();
+        handleUndoSkip(skipToast.jobId);
+        return;
+      }
+    }
+
     if (isTyping || event.metaKey || event.ctrlKey || event.altKey) return;
 
     if (event.key === '?') {
@@ -437,13 +666,13 @@
       return;
     }
 
-    const totalItems = data.jobs.items.length;
+    const totalItems = visibleItems.length;
     if (totalItems === 0) return;
 
     if (event.key === 'j' || event.key === 'J' || event.key === 'ArrowDown') {
       event.preventDefault();
       focusedIndex = focusedIndex < totalItems - 1 ? focusedIndex + 1 : 0;
-      const nextJob = data.jobs.items[focusedIndex];
+      const nextJob = visibleItems[focusedIndex];
       previewJobId = nextJob?.id ?? null;
       if (nextJob) visitWatermark.markRead(nextJob.id);
       scrollFocusedCardIntoView(focusedIndex);
@@ -453,7 +682,7 @@
     if (event.key === 'k' || event.key === 'K' || event.key === 'ArrowUp') {
       event.preventDefault();
       focusedIndex = focusedIndex > 0 ? focusedIndex - 1 : totalItems - 1;
-      const prevJob = data.jobs.items[focusedIndex];
+      const prevJob = visibleItems[focusedIndex];
       previewJobId = prevJob?.id ?? null;
       if (prevJob) visitWatermark.markRead(prevJob.id);
       scrollFocusedCardIntoView(focusedIndex);
@@ -462,7 +691,7 @@
 
     const activeJob =
       focusedIndex >= 0
-        ? data.jobs.items[focusedIndex]
+        ? visibleItems[focusedIndex]
         : drawerJob ?? (isSplitView ? previewJob : null);
     if (!activeJob) return;
 
@@ -476,7 +705,7 @@
     } else if (event.key === 'a' || event.key === 'A') {
       event.preventDefault();
       handleStatusChange(activeJob.id, activeJob.status === 'applied' ? 'new' : 'applied');
-    } else if (event.key === 'h' || event.key === 'H') {
+    } else if (event.key === 'h' || event.key === 'H' || event.key === 'x' || event.key === 'X') {
       event.preventDefault();
       handleStatusChange(activeJob.id, activeJob.status === 'hidden' ? 'new' : 'hidden');
     }
@@ -520,8 +749,8 @@
     />
 
     <JobsList
-      items={data.jobs.items}
-      total={data.jobs.total}
+      items={visibleItems}
+      total={visibleTotal}
       page={data.jobs.page}
       pageSize={data.jobs.pageSize}
       totalPages={data.jobs.totalPages}
@@ -534,6 +763,9 @@
       {focusedIndex}
       selectedJobId={previewJob?.id ?? null}
       {busyJobId}
+      exitingJobIds={exitingJobIdsSet}
+      {activeSkipNudge}
+      {nudgeBusy}
       hasActiveFilters={filterStore.activeFilterCount > 0 || onlyNewActive}
       {unseenSummary}
       watermarkMs={visitWatermark.watermarkMs}
@@ -543,6 +775,8 @@
       onSelect={handleSelectJob}
       onStatusChange={handleStatusChange}
       onMarkJobRead={(id) => visitWatermark.markRead(id)}
+      onAcceptSkipNudge={handleAcceptSkipNudge}
+      onDismissSkipNudge={handleDismissSkipNudge}
       onTagClick={handleTagClick}
       onSortChange={handleSortChange}
       onPresetSelect={handlePresetSelect}
@@ -590,4 +824,13 @@
 <ShortcutsHelpModal
   open={shortcutsOpen}
   onClose={() => (shortcutsOpen = false)}
+/>
+
+<SkipFeedbackToast
+  toast={skipToast}
+  paused={skipToastPaused}
+  onUndo={handleUndoSkip}
+  onSelectReason={handleSelectSkipReason}
+  onDismiss={handleDismissSkipToast}
+  onPauseChange={handleSkipToastPauseChange}
 />

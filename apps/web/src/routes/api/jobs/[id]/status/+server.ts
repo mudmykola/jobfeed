@@ -1,4 +1,4 @@
-import type { JobStatus } from '@jobfeed/shared';
+import { SKIP_REASONS, type JobStatus, type SkipReason } from '@jobfeed/shared';
 import { error, json } from '@sveltejs/kit';
 import { getEnv } from '$lib/server/platform/getEnv';
 import { changeJobStatus } from '$lib/server/services/jobsService';
@@ -24,15 +24,19 @@ export const PATCH: RequestHandler = async ({ params, request, platform }) => {
 
   const body = (await request.json().catch(() => null)) as {
     status?: string;
+    skipReason?: string | null;
     notes?: string | null;
     contact?: string | null;
   } | null;
 
   if (
     !body ||
-    (body.status === undefined && body.notes === undefined && body.contact === undefined)
+    (body.status === undefined &&
+      body.skipReason === undefined &&
+      body.notes === undefined &&
+      body.contact === undefined)
   ) {
-    throw error(400, 'Передайте status, notes або contact для оновлення');
+    throw error(400, 'Передайте status, skipReason, notes або contact для оновлення');
   }
 
   let validatedStatus: JobStatus | undefined;
@@ -43,8 +47,20 @@ export const PATCH: RequestHandler = async ({ params, request, platform }) => {
     validatedStatus = body.status as JobStatus;
   }
 
+  let validatedSkipReason: SkipReason | null | undefined;
+  if (body.skipReason !== undefined) {
+    if (body.skipReason === null) {
+      validatedSkipReason = null;
+    } else if ((SKIP_REASONS as readonly string[]).includes(body.skipReason)) {
+      validatedSkipReason = body.skipReason as SkipReason;
+    } else {
+      throw error(400, 'Некоректна причина скіпу');
+    }
+  }
+
   const updated = await changeJobStatus(env.DB, jobId, {
     status: validatedStatus,
+    skipReason: validatedSkipReason,
     notes: body.notes,
     contact: body.contact
   });

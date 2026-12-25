@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import type { MarketJobPoint } from '../../types/job.ts';
+import { computeSkipNudges, computeTrackerBentoInsights } from './computeTrackerBentoInsights.ts';
+
+function makePoint(overrides: Partial<MarketJobPoint> = {}): MarketJobPoint {
+  const now = Date.UTC(2026, 11, 25, 10, 0, 0);
+  return {
+    id: 1,
+    source: 'djinni',
+    title: 'Senior Shopify Developer',
+    company: 'Acme',
+    status: 'new',
+    skipReason: null,
+    skippedAtMs: null,
+    appliedAtMs: null,
+    stageUpdatedAtMs: null,
+    skills: ['Shopify', 'Liquid'],
+    salaryUsd: 4000,
+    workFormat: 'remote',
+    experienceYears: 3,
+    relevanceScore: 80,
+    warnings: [],
+    createdAtMs: now - 2 * 60 * 60 * 1000,
+    ...overrides
+  };
+}
+
+describe('computeTrackerBentoInsights', () => {
+  const now = Date.UTC(2026, 11, 25, 12, 0, 0);
+
+  it('computes funnel, skip reasons, source signal/noise, and salary comparison', () => {
+    const points: MarketJobPoint[] = [
+      makePoint({ id: 1, source: 'djinni', status: 'interview', salaryUsd: 5000, appliedAtMs: now - 3600_000, stageUpdatedAtMs: now - 1800_000 }),
+      makePoint({ id: 2, source: 'djinni', status: 'applied', salaryUsd: 4200, appliedAtMs: now - 7200_000, stageUpdatedAtMs: now - 7200_000 }),
+      makePoint({ id: 3, source: 'dou', status: 'saved', salaryUsd: 3800, stageUpdatedAtMs: now - 5000_000 }),
+      makePoint({
+        id: 4,
+        source: 'linkedin',
+        title: 'Java Backend Engineer',
+        company: 'NoisyCorp',
+        status: 'hidden',
+        skipReason: 'stack',
+        skippedAtMs: now - 3600_000,
+        skills: ['Java', 'Spring'],
+        salaryUsd: 2500
+      }),
+      makePoint({
+        id: 5,
+        source: 'linkedin',
+        title: 'PHP Support',
+        company: 'NoisyCorp',
+        status: 'hidden',
+        skipReason: 'salary',
+        skippedAtMs: now - 86400_000,
+        skills: ['PHP'],
+        salaryUsd: 1900
+      }),
+      makePoint({ id: 6, source: 'djinni', status: 'new' })
+    ];
+
+    const res = computeTrackerBentoInsights(points, { period: '7d', nowMs: now });
+
+    expect(res.totalDiscovered).toBe(6);
+    expect(res.totalReviewed).toBe(5);
+    expect(res.totalSkipped).toBe(2);
+    expect(res.totalApplied).toBe(2);
+    expect(res.totalInterviews).toBe(1);
+    expect(res.skipRate).toBe(40);
+    expect(res.interviewRate).toBe(50);
+
+    expect(res.salaryComparison.appliedMedianUsd).toBe(4600);
+    expect(res.salaryComparison.skippedMedianUsd).toBe(2200);
+    expect(res.salaryComparison.savedMedianUsd).toBe(3800);
+
+    const djinni = res.sourceQuality.find((s) => s.source === 'djinni')!;
+    expect(djinni.signalRate).toBe(100);
+    expect(djinni.noiseRate).toBe(0);
+
+    const linkedin = res.sourceQuality.find((s) => s.source === 'linkedin')!;
+    expect(linkedin.signalRate).toBe(0);
+    expect(linkedin.noiseRate).toBe(100);
+
+    expect(res.skipReasons).toEqual([
+      { reason: 'stack', label: 'Не мій стек', count: 1, share: 50 },
+      { reason: 'salary', label: 'Мала ЗП', count: 1, share: 50 }
+    ]);
+  });
+
+  it('detects recurring skipped stack tags and companies as nudges, excluding already-excluded keywords', () => {
+    const points: MarketJobPoint[] = [
+      makePoint({ id: 10, status: 'hidden', skipReason: 'stack', skippedAtMs: now - 1000, skills: ['Java', 'Remote'], company: 'SpamCo' }),
+      makePoint({ id: 11, status: 'hidden', skipReason: 'stack', skippedAtMs: now - 2000, skills: ['Java'], company: 'SpamCo' }),
+      makePoint({ id: 12, status: 'hidden', skipReason: 'stack', skippedAtMs: now - 3000, skills: ['Java', 'Kotlin'], company: 'SpamCo' })
+    ];
+
+    const nudges = computeSkipNudges(points, [], now);
+    expect(nudges).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'tag', value: 'Java', count: 3 }),
+        expect.objectContaining({ kind: 'company', value: 'SpamCo', count: 3 })
+      ])
+    );
+
+    const afterExclude = computeSkipNudges(points, ['java'], now);
+    expect(afterExclude.find((n) => n.value === 'Java')).toBeUndefined();
+    expect(afterExclude.find((n) => n.value === 'SpamCo')).toBeDefined();
+  });
+});
