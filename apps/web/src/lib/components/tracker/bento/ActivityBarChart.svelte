@@ -1,5 +1,8 @@
 <script lang="ts">
   import type { DailyActivityPoint } from '@jobfeed/shared';
+  import type { ChartConfiguration } from 'chart.js';
+  import ChartCanvas from '$lib/components/ui/chart/ChartCanvas.svelte';
+  import { buildTooltipConfig, readChartTheme } from '$lib/components/ui/chart/chartSetup';
 
   interface Props {
     points: DailyActivityPoint[];
@@ -7,46 +10,145 @@
 
   let { points }: Props = $props();
 
-  const maxVal = $derived(Math.max(1, ...points.map((p) => p.total)));
+  let chartMode = $state<'bar' | 'line'>('bar');
+
   const totalActions = $derived(points.reduce((acc, p) => acc + p.total, 0));
 
-  const bars = $derived.by(() => {
-    const count = Math.max(1, points.length);
-    const width = 420;
-    const height = 132;
-    const padBottom = 22;
-    const padTop = 8;
-    const usableH = height - padBottom - padTop;
-    const slotW = width / count;
-    const barW = Math.min(24, Math.max(8, slotW * 0.56));
+  const chartConfig = $derived.by<ChartConfiguration>(() => {
+    const theme = readChartTheme();
+    const list = points;
+    const labels = list.map((p) => p.label);
 
-    return points.map((p, idx) => {
-      const x = idx * slotW + (slotW - barW) / 2;
-      const appliedH = (p.applied / maxVal) * usableH;
-      const savedH = (p.saved / maxVal) * usableH;
-      const skippedH = (p.skipped / maxVal) * usableH;
-      const baseY = height - padBottom;
+    const commonOptions = {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 260 },
+      interaction: { mode: 'index' as const, intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: buildTooltipConfig(theme, {
+          callbacks: {
+            title: (items) => {
+              const point = list[items[0]?.dataIndex ?? -1];
+              return point ? point.label : '';
+            },
+            label: (ctx) => ` ${ctx.dataset.label}: ${ctx.parsed.y ?? 0}`,
+            footer: (items) => {
+              const point = list[items[0]?.dataIndex ?? -1];
+              return point ? `Усього дій: ${point.total}` : '';
+            }
+          }
+        })
+      },
+      scales: {
+        x: {
+          stacked: chartMode === 'bar',
+          grid: { display: false },
+          border: { color: theme.borderSubtle },
+          ticks: {
+            color: theme.textMuted,
+            font: { family: theme.fontMono, size: 9.5 },
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: list.length <= 7 ? 7 : 8
+          }
+        },
+        y: {
+          stacked: chartMode === 'bar',
+          beginAtZero: true,
+          suggestedMax: 3,
+          grid: {
+            color: 'rgba(63, 63, 70, 0.35)'
+          },
+          border: { display: false },
+          ticks: {
+            precision: 0,
+            maxTicksLimit: 4,
+            color: theme.textMuted,
+            font: { family: theme.fontMono, size: 9.5 }
+          }
+        }
+      }
+    };
 
-      const appliedY = baseY - appliedH;
-      const savedY = appliedY - savedH;
-      const skippedY = savedY - skippedH;
-      const showLabel = count <= 7 || idx % 2 === 0 || idx === count - 1;
-
+    if (chartMode === 'line') {
       return {
-        point: p,
-        x,
-        barW,
-        centerX: x + barW / 2,
-        baseY,
-        appliedY,
-        appliedH,
-        savedY,
-        savedH,
-        skippedY,
-        skippedH,
-        showLabel
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Подано',
+              data: list.map((p) => p.applied),
+              borderColor: theme.accent,
+              backgroundColor: 'rgba(59, 130, 246, 0.16)',
+              borderWidth: 2,
+              tension: 0.35,
+              fill: true,
+              pointRadius: 2.5,
+              pointHoverRadius: 4.5
+            },
+            {
+              label: 'Збережено',
+              data: list.map((p) => p.saved),
+              borderColor: theme.sky,
+              backgroundColor: 'rgba(56, 189, 248, 0.12)',
+              borderWidth: 1.75,
+              tension: 0.35,
+              fill: true,
+              pointRadius: 2,
+              pointHoverRadius: 4
+            },
+            {
+              label: 'Скіпи',
+              data: list.map((p) => p.skipped),
+              borderColor: theme.rose,
+              backgroundColor: 'rgba(251, 113, 133, 0.1)',
+              borderWidth: 1.75,
+              tension: 0.35,
+              fill: true,
+              pointRadius: 2,
+              pointHoverRadius: 4
+            }
+          ]
+        },
+        options: commonOptions
       };
-    });
+    }
+
+    return {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Подано',
+            data: list.map((p) => p.applied),
+            backgroundColor: theme.accent,
+            hoverBackgroundColor: '#60a5fa',
+            borderRadius: 3,
+            maxBarThickness: 22
+          },
+          {
+            label: 'Збережено',
+            data: list.map((p) => p.saved),
+            backgroundColor: theme.sky,
+            hoverBackgroundColor: '#7dd3fc',
+            borderRadius: 3,
+            maxBarThickness: 22
+          },
+          {
+            label: 'Скіпи',
+            data: list.map((p) => p.skipped),
+            backgroundColor: 'rgba(251, 113, 133, 0.8)',
+            hoverBackgroundColor: '#fb7185',
+            borderRadius: 3,
+            maxBarThickness: 22
+          }
+        ]
+      },
+      options: commonOptions
+    };
   });
 </script>
 
@@ -59,105 +161,51 @@
       </p>
     </div>
 
-    <div class="flex items-center gap-3 text-[10.5px] text-text-muted">
-      <span class="inline-flex items-center gap-1">
-        <span class="h-2 w-2 rounded-xs bg-accent"></span>
-        Подано
-      </span>
-      <span class="inline-flex items-center gap-1">
-        <span class="h-2 w-2 rounded-xs bg-sky-400"></span>
-        Збережено
-      </span>
-      <span class="inline-flex items-center gap-1">
-        <span class="h-2 w-2 rounded-xs bg-rose-400/75"></span>
-        Скіпи
-      </span>
+    <div class="flex flex-wrap items-center gap-2.5">
+      <div class="flex items-center gap-2.5 text-[10.5px] text-text-muted">
+        <span class="inline-flex items-center gap-1">
+          <span class="h-2 w-2 rounded-xs bg-accent"></span>
+          Подано
+        </span>
+        <span class="inline-flex items-center gap-1">
+          <span class="h-2 w-2 rounded-xs bg-sky-400"></span>
+          Збережено
+        </span>
+        <span class="inline-flex items-center gap-1">
+          <span class="h-2 w-2 rounded-xs bg-rose-400/80"></span>
+          Скіпи
+        </span>
+      </div>
+
+      <div
+        role="group"
+        aria-label="Вигляд графіка активності"
+        class="inline-flex items-center rounded-control border border-border-subtle bg-canvas p-0.5 text-[10px]"
+      >
+        <button
+          type="button"
+          aria-pressed={chartMode === 'bar'}
+          onclick={() => (chartMode = 'bar')}
+          class="{chartMode === 'bar' ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
+        >
+          Стовпці
+        </button>
+        <button
+          type="button"
+          aria-pressed={chartMode === 'line'}
+          onclick={() => (chartMode = 'line')}
+          class="{chartMode === 'line' ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
+        >
+          Лінія
+        </button>
+      </div>
     </div>
   </div>
 
-  <div class="min-h-0 flex-1">
-    <svg
-      viewBox="0 0 420 132"
-      class="h-full max-h-[168px] w-full"
-      role="img"
-      aria-label="Графік щоденної активності по вакансіях"
-    >
-      <line x1="0" y1="110" x2="420" y2="110" stroke="var(--border-subtle)" stroke-width="1" />
-      <line
-        x1="0"
-        y1="59"
-        x2="420"
-        y2="59"
-        stroke="var(--border-subtle)"
-        stroke-dasharray="3 3"
-        stroke-width="0.75"
-        opacity="0.6"
-      />
-
-      {#each bars as bar (bar.point.dateKey)}
-        <g>
-          <title>
-            {bar.point.label}: {bar.point.applied} подано · {bar.point.saved} збережено · {bar.point.skipped} скіпів
-          </title>
-
-          {#if bar.point.total === 0}
-            <rect
-              x={bar.x}
-              y={bar.baseY - 2}
-              width={bar.barW}
-              height="2"
-              rx="1"
-              fill="var(--border-subtle)"
-              opacity="0.65"
-            />
-          {:else}
-            {#if bar.appliedH > 0}
-              <rect
-                x={bar.x}
-                y={bar.appliedY}
-                width={bar.barW}
-                height={Math.max(2, bar.appliedH)}
-                rx="2"
-                fill="var(--accent)"
-              />
-            {/if}
-            {#if bar.savedH > 0}
-              <rect
-                x={bar.x}
-                y={bar.savedY}
-                width={bar.barW}
-                height={Math.max(2, bar.savedH)}
-                rx="2"
-                fill="#38bdf8"
-              />
-            {/if}
-            {#if bar.skippedH > 0}
-              <rect
-                x={bar.x}
-                y={bar.skippedY}
-                width={bar.barW}
-                height={Math.max(2, bar.skippedH)}
-                rx="2"
-                fill="#fb7185"
-                opacity="0.78"
-              />
-            {/if}
-          {/if}
-
-          {#if bar.showLabel}
-            <text
-              x={bar.centerX}
-              y="126"
-              text-anchor="middle"
-              fill="var(--text-muted)"
-              font-size="9"
-              font-family="var(--font-mono)"
-            >
-              {bar.point.label}
-            </text>
-          {/if}
-        </g>
-      {/each}
-    </svg>
+  <div class="min-h-[142px] flex-1">
+    <ChartCanvas
+      config={chartConfig}
+      ariaLabel="Графік щоденної активності по вакансіях"
+    />
   </div>
 </div>

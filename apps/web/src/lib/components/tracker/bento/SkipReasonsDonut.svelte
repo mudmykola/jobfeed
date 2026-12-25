@@ -1,5 +1,8 @@
 <script lang="ts">
   import type { SkipReasonStat } from '@jobfeed/shared';
+  import type { Chart, ChartConfiguration } from 'chart.js';
+  import ChartCanvas from '$lib/components/ui/chart/ChartCanvas.svelte';
+  import { buildTooltipConfig, readChartTheme } from '$lib/components/ui/chart/chartSetup';
 
   interface Props {
     preApplyReasons: SkipReasonStat[];
@@ -16,6 +19,9 @@
   }: Props = $props();
 
   let modeOverride = $state<'pre' | 'post' | null>(null);
+  let hoveredIndex = $state<number | null>(null);
+  let chartRef: Chart | null = null;
+
   const mode = $derived<'pre' | 'post'>(
     modeOverride ?? (totalPreApply === 0 && totalPostApply > 0 ? 'post' : 'pre')
   );
@@ -39,24 +45,67 @@
     unspecified: '#71717a'
   };
 
-  const RADIUS = 36;
-  const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+  const segments = $derived(
+    activeReasons.map((item) => ({
+      ...item,
+      color: REASON_COLORS[item.reason] ?? '#71717a'
+    }))
+  );
 
-  const segments = $derived.by(() => {
-    if (activeTotal <= 0) return [];
-    let offset = 0;
-    return activeReasons.map((item) => {
-      const length = (item.count / activeTotal) * CIRCUMFERENCE;
-      const seg = {
-        ...item,
-        color: REASON_COLORS[item.reason] ?? '#71717a',
-        dashArray: `${Math.max(1.5, length - 1.5)} ${CIRCUMFERENCE}`,
-        dashOffset: -offset
-      };
-      offset += length;
-      return seg;
-    });
+  const chartConfig = $derived.by<ChartConfiguration>(() => {
+    const theme = readChartTheme();
+    const list = segments;
+
+    return {
+      type: 'doughnut',
+      data: {
+        labels: list.map((s) => s.label),
+        datasets: [
+          {
+            data: list.map((s) => s.count),
+            backgroundColor: list.map((s) => s.color),
+            borderColor: theme.surface,
+            borderWidth: 2,
+            hoverOffset: 5
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '70%',
+        animation: { duration: 240 },
+        onHover: (_event, elements) => {
+          hoveredIndex = elements[0]?.index ?? null;
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: buildTooltipConfig(theme, {
+            callbacks: {
+              label: (ctx) => {
+                const seg = list[ctx.dataIndex];
+                if (!seg) return '';
+                return ` ${seg.label}: ${seg.count} (${seg.share}%)`;
+              }
+            }
+          })
+        }
+      }
+    };
   });
+
+  function highlightSlice(index: number | null) {
+    hoveredIndex = index;
+    if (!chartRef) return;
+    if (index === null) {
+      chartRef.setActiveElements([]);
+      chartRef.tooltip?.setActiveElements([], { x: 0, y: 0 });
+    } else {
+      chartRef.setActiveElements([{ datasetIndex: 0, index }]);
+      chartRef.tooltip?.setActiveElements([{ datasetIndex: 0, index }], { x: 0, y: 0 });
+    }
+    chartRef.update('none');
+  }
 </script>
 
 <div class="skip-donut flex h-full flex-col justify-between gap-2">
@@ -71,7 +120,10 @@
       <button
         type="button"
         aria-pressed={mode === 'pre'}
-        onclick={() => (modeOverride = 'pre')}
+        onclick={() => {
+          modeOverride = 'pre';
+          hoveredIndex = null;
+        }}
         class="{mode === 'pre' ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
       >
         До ({totalPreApply})
@@ -79,7 +131,10 @@
       <button
         type="button"
         aria-pressed={mode === 'post'}
-        onclick={() => (modeOverride = 'post')}
+        onclick={() => {
+          modeOverride = 'post';
+          hoveredIndex = null;
+        }}
         class="{mode === 'post' ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
       >
         Після ({totalPostApply})
@@ -99,61 +154,30 @@
       </p>
     </div>
   {:else}
-    <div class="flex flex-1 items-center gap-3.5">
-      <svg
-        viewBox="0 0 96 96"
-        class="h-24 w-24 shrink-0"
-        role="img"
-        aria-label="Розподіл причин скіпу та відмов"
-      >
-        <circle
-          cx="48"
-          cy="48"
-          r={RADIUS}
-          fill="none"
-          stroke="var(--border-subtle)"
-          stroke-width="11"
+    <div class="flex min-h-0 flex-1 items-center gap-3.5">
+      <div class="relative h-[108px] w-[108px] shrink-0">
+        <ChartCanvas
+          config={chartConfig}
+          ariaLabel="Розподіл причин скіпу та відмов"
+          onChartReady={(chart) => (chartRef = chart)}
         />
-        {#each segments as seg (seg.reason)}
-          <circle
-            cx="48"
-            cy="48"
-            r={RADIUS}
-            fill="none"
-            stroke={seg.color}
-            stroke-width="11"
-            stroke-dasharray={seg.dashArray}
-            stroke-dashoffset={seg.dashOffset}
-            transform="rotate(-90 48 48)"
-          >
-            <title>{seg.label}: {seg.count} ({seg.share}%)</title>
-          </circle>
-        {/each}
-        <text
-          x="48"
-          y="46"
-          text-anchor="middle"
-          fill="var(--text-primary)"
-          font-size="16"
-          font-weight="600"
-          font-family="var(--font-mono)"
-        >
-          {activeTotal}
-        </text>
-        <text
-          x="48"
-          y="58"
-          text-anchor="middle"
-          fill="var(--text-muted)"
-          font-size="8.5"
-        >
-          {mode === 'post' ? 'відгуків' : 'скіпів'}
-        </text>
-      </svg>
+        <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span class="font-mono tabular-nums text-base font-semibold leading-none text-primary">
+            {activeTotal}
+          </span>
+          <span class="mt-0.5 text-[9.5px] text-text-muted">
+            {mode === 'post' ? 'відгуків' : 'скіпів'}
+          </span>
+        </div>
+      </div>
 
-      <ul class="min-w-0 flex-1 space-y-1.5 text-[11px]">
-        {#each segments as seg (seg.reason)}
-          <li class="flex items-center justify-between gap-2">
+      <ul class="min-w-0 max-h-[124px] flex-1 space-y-1 overflow-y-auto pr-0.5 text-[11px]">
+        {#each segments as seg, idx (seg.reason)}
+          <li
+            onmouseenter={() => highlightSlice(idx)}
+            onmouseleave={() => highlightSlice(null)}
+            class="flex items-center justify-between gap-2 rounded px-1 py-0.5 transition-colors {hoveredIndex === idx ? 'bg-surface-hover text-primary' : ''}"
+          >
             <span class="flex min-w-0 items-center gap-1.5 truncate text-secondary">
               <span
                 class="h-2 w-2 shrink-0 rounded-full"

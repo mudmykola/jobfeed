@@ -13,6 +13,7 @@
   "dependencies": {
     "@jobfeed/db": "workspace:*",
     "@jobfeed/shared": "workspace:*",
+    "chart.js": "^4.6.4",
     "lucide-svelte": "^0.511.0"
   },
   "devDependencies": {

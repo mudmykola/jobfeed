@@ -1,14 +1,14 @@
 <script lang="ts">
-  import {
-    getSourceConfig,
-    type JobRecord,
-    type SkipNudge,
-    type TrackerBentoInsights
+  import type {
+    JobRecord,
+    SkipNudge,
+    TrackerBentoInsights
   } from '@jobfeed/shared';
   import { AlertTriangle, ArrowRight, Ban, EyeOff, FilterX, Flame } from 'lucide-svelte';
-  import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
   import ActivityBarChart from './ActivityBarChart.svelte';
+  import FunnelCascadeChart from './FunnelCascadeChart.svelte';
   import SkipReasonsDonut from './SkipReasonsDonut.svelte';
+  import SourcesSignalChart from './SourcesSignalChart.svelte';
 
   interface Props {
     insights: TrackerBentoInsights;
@@ -31,19 +31,10 @@
     onQuickGhostClose,
     onAcceptNudge
   }: Props = $props();
-
-  const maxFunnel = $derived(Math.max(1, insights.funnel[0]?.count ?? 1));
-
-  const sourceRows = $derived(
-    insights.sourceQuality.slice(0, 4).map((item) => ({
-      ...item,
-      name: getSourceConfig(item.source).name
-    }))
-  );
 </script>
 
 <div class="tracker-overview flex flex-col gap-3 lg:grid lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
-  <!-- Row 1: Activity Chart (7 cols) + Compact Horizontal Funnel (5 cols) -->
+  <!-- Row 1: Activity Chart (7 cols) + Compact Horizontal Funnel Chart (5 cols) -->
   <div class="grid grid-cols-1 gap-3 lg:min-h-0 lg:grid-cols-12">
     <div class="rounded-card border border-border-subtle bg-surface p-3.5 lg:col-span-7 lg:min-h-0">
       <ActivityBarChart points={insights.dailyActivity} />
@@ -62,31 +53,11 @@
         </button>
       </div>
 
-      <div class="space-y-1.5">
-        {#each insights.funnel as stage (stage.id)}
-          <div class="space-y-0.5">
-            <div class="flex items-center justify-between text-[11px]">
-              <span class="text-secondary">{stage.label}</span>
-              <span class="font-mono tabular-nums text-primary">
-                {stage.count}
-                {#if stage.conversionFromPrev !== null}
-                  <span class="ml-1 text-[10px] text-text-muted">({stage.conversionFromPrev}%)</span>
-                {/if}
-              </span>
-            </div>
-            <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                class="h-full rounded-full transition-all duration-300 {stage.id === 'offer' ? 'bg-emerald-400' : stage.id === 'interview' ? 'bg-amber-400' : stage.id === 'applied' ? 'bg-accent' : stage.id === 'saved' ? 'bg-sky-400' : 'bg-zinc-500'}"
-                style="width: {Math.max(stage.count > 0 ? 4 : 0, Math.round((stage.count / maxFunnel) * 100))}%"
-              ></div>
-            </div>
-          </div>
-        {/each}
-      </div>
+      <FunnelCascadeChart stages={insights.funnel} compact />
     </div>
   </div>
 
-  <!-- Row 2: Skip Reasons Donut (4 cols) + Sources Signal vs Noise (4 cols) + Attention & Nudges (4 cols) -->
+  <!-- Row 2: Skip Reasons Donut (4 cols) + Sources Signal vs Noise Chart (4 cols) + Attention & Nudges (4 cols) -->
   <div class="grid grid-cols-1 gap-3 lg:min-h-0 lg:grid-cols-12">
     <div class="rounded-card border border-border-subtle bg-surface p-3.5 lg:col-span-4 lg:min-h-0">
       <SkipReasonsDonut
@@ -99,7 +70,19 @@
 
     <div class="flex flex-col justify-between gap-2 rounded-card border border-border-subtle bg-surface p-3.5 lg:col-span-4 lg:min-h-0">
       <div class="flex items-center justify-between">
-        <h3 class="text-xs font-semibold text-primary">Сигнал vs Шум (Джерела)</h3>
+        <div class="flex items-center gap-2">
+          <h3 class="text-xs font-semibold text-primary">Сигнал vs Шум</h3>
+          <span class="hidden items-center gap-2 text-[10px] text-text-muted xl:inline-flex">
+            <span class="inline-flex items-center gap-1">
+              <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+              Сигнал
+            </span>
+            <span class="inline-flex items-center gap-1">
+              <span class="h-1.5 w-1.5 rounded-full bg-rose-400"></span>
+              Шум
+            </span>
+          </span>
+        </div>
         <button
           type="button"
           onclick={() => onOpenTab('sources')}
@@ -110,31 +93,7 @@
         </button>
       </div>
 
-      {#if sourceRows.length === 0}
-        <p class="my-auto text-center text-xs text-text-muted">Немає даних за період</p>
-      {:else}
-        <div class="space-y-2">
-          {#each sourceRows as row (row.source)}
-            <div class="space-y-1">
-              <div class="flex items-center justify-between text-[11px]">
-                <span class="inline-flex items-center gap-1.5 font-medium text-primary">
-                  <SourceLogo source={row.source} size="xs" />
-                  <span>{row.name}</span>
-                </span>
-                <span class="font-mono tabular-nums text-[10.5px]">
-                  <span class="text-emerald-400">{row.signalRate}%</span>
-                  <span class="text-text-muted"> / </span>
-                  <span class="text-rose-400">{row.noiseRate}%</span>
-                </span>
-              </div>
-              <div class="flex h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                <div class="h-full bg-emerald-400/85" style="width: {row.signalRate}%"></div>
-                <div class="h-full bg-rose-400/75" style="width: {row.noiseRate}%"></div>
-              </div>
-            </div>
-          {/each}
-        </div>
-      {/if}
+      <SourcesSignalChart sources={insights.sourceQuality} />
     </div>
 
     <div class="flex flex-col gap-2 rounded-card border border-border-subtle bg-surface p-3.5 lg:col-span-4 lg:min-h-0">
