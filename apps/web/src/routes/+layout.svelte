@@ -5,6 +5,7 @@
   import DashboardSkeleton from '$lib/components/jobs/skeleton/DashboardSkeleton.svelte';
   import SourcesSkeleton from '$lib/components/sources/skeleton/SourcesSkeleton.svelte';
   import TrackerSkeleton from '$lib/components/tracker/skeleton/TrackerSkeleton.svelte';
+  import { setI18nContext } from '$lib/i18n';
   import { createDelayedLoading } from '$lib/stores/delayedLoading.svelte';
   import '$lib/styles/app.css';
   import type { LayoutData } from './$types';
@@ -15,6 +16,8 @@
   }
 
   let { data, children }: Props = $props();
+
+  setI18nContext(() => data.locale);
 
   const isCrossRouteNav = $derived(
     Boolean(

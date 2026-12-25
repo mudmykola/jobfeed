@@ -1,5 +1,6 @@
 import { notifySlackWithDedup } from '@jobfeed/shared';
 import type { Handle, HandleServerError } from '@sveltejs/kit';
+import { LOCALE_COOKIE_NAME, resolveLocale } from '$lib/i18n';
 
 let cachedLocalD1: D1Database | null = null;
 
@@ -145,7 +146,11 @@ export const handle: Handle = async ({ event, resolve }) => {
     };
   }
 
-  const response = await resolve(event);
+  const locale = resolveLocale(event.cookies.get(LOCALE_COOKIE_NAME));
+  const response = await resolve(event, {
+    transformPageChunk: ({ html }) =>
+      locale === 'uk' ? html : html.replace('<html lang="uk"', `<html lang="${locale}"`)
+  });
   const { pathname, searchParams } = event.url;
 
   // Базові security + SEO заголовки (Referrer-Policy також захищає ?syncKey від витоку у зовнішні лінки)

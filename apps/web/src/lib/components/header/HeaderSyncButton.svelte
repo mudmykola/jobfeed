@@ -6,12 +6,14 @@
     SyncRunBadge,
     SyncToastState
   } from '$lib/components/ui/toast/SyncStatusToast.svelte';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     onStateChange?: (state: SyncToastState) => void;
   }
 
   let { onStateChange }: Props = $props();
+  const i18n = useI18n();
   let syncing = $state(false);
 
   function sleep(ms: number) {
@@ -24,8 +26,8 @@
 
     onStateChange?.({
       phase: 'loading',
-      title: 'Запускаю парсинг…',
-      detail: 'Відправляю запит на активні джерела вакансій'
+      title: i18n.m.header.syncStartingTitle,
+      detail: i18n.m.header.syncStartingDetail
     });
 
     try {
@@ -44,8 +46,8 @@
       if (!response.ok) {
         onStateChange?.({
           phase: 'error',
-          title: 'Помилка запуску парсингу',
-          detail: data.error ?? data.message ?? 'Сервер повернув помилку'
+          title: i18n.m.header.syncErrorTitle,
+          detail: data.error ?? data.message ?? i18n.m.header.syncErrorFallback
         });
         return;
       }
@@ -53,6 +55,7 @@
       if (data.mode === 'queue' && data.queued) {
         const since = (data.startedAt ?? Date.now()) - 2000;
         const expectedTasks = Math.max(1, data.messagesCount ?? data.sourcesCount ?? 1);
+        const tasksUnit = i18n.plural(expectedTasks, i18n.m.common.plurals.tasks);
         const maxAttempts = 16;
         let lastRuns: SyncRunBadge[] = [];
         let lastCompleted = 0;
@@ -62,11 +65,18 @@
         for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
           onStateChange?.({
             phase: 'loading',
-            title: 'Оновлюю вакансії у фоні…',
+            title: i18n.m.header.syncBgTitle,
             detail:
               lastCompleted > 0
-                ? `Оброблено ${Math.min(lastCompleted, expectedTasks)} з ${expectedTasks} завдань…`
-                : `У черзі ${expectedTasks} завдань · очікую воркер…`,
+                ? i18n.fmt(i18n.m.header.syncBgProgress, {
+                    done: Math.min(lastCompleted, expectedTasks),
+                    total: expectedTasks,
+                    unit: tasksUnit
+                  })
+                : i18n.fmt(i18n.m.header.syncBgQueued, {
+                    total: expectedTasks,
+                    unit: tasksUnit
+                  }),
             runs: lastRuns.length > 0 ? lastRuns : undefined
           });
 
@@ -98,19 +108,30 @@
 
         if (lastRuns.length > 0) {
           const allDone = lastCompleted >= expectedTasks;
+          const jobsUnit = i18n.plural(lastFound, i18n.m.common.plurals.jobsAcc);
           onStateChange?.({
             phase: 'success',
-            title: allDone ? 'Парсинг завершено' : 'Основні джерела оновлено',
+            title: allDone ? i18n.m.header.syncDoneTitle : i18n.m.header.syncPartialTitle,
             detail: allDone
-              ? `Перевірено ${lastFound} вакансій · додано нових: ${lastCreated}`
-              : `Перевірено ${lastFound} (+${lastCreated} нових) · відкладені завдання довантажаться у фоні`,
+              ? i18n.fmt(i18n.m.header.syncDoneDetail, {
+                  found: lastFound,
+                  unit: jobsUnit,
+                  created: lastCreated
+                })
+              : i18n.fmt(i18n.m.header.syncPartialDetail, {
+                  found: lastFound,
+                  created: lastCreated
+                }),
             runs: lastRuns
           });
         } else {
           onStateChange?.({
             phase: 'success',
-            title: 'Задачі в черзі Cloudflare',
-            detail: `Поставлено ${expectedTasks} завдань — нові вакансії зʼявляться автоматично.`
+            title: i18n.m.header.syncQueuedTitle,
+            detail: i18n.fmt(i18n.m.header.syncQueuedDetail, {
+              total: expectedTasks,
+              unit: tasksUnit
+            })
           });
         }
         return;
@@ -119,15 +140,15 @@
       await invalidateAll();
       onStateChange?.({
         phase: 'success',
-        title: 'Стрічку оновлено',
-        detail: data.message ?? 'Парсинг успішно завершено',
+        title: i18n.m.header.syncFeedUpdated,
+        detail: data.message ?? i18n.m.header.syncSuccessFallback,
         runs: data.runs
       });
     } catch {
       onStateChange?.({
         phase: 'error',
-        title: 'Помилка зʼєднання',
-        detail: 'Не вдалося звʼязатися з API парсингу'
+        title: i18n.m.header.syncNetErrorTitle,
+        detail: i18n.m.header.syncNetErrorDetail
       });
     } finally {
       syncing = false;
@@ -143,5 +164,7 @@
   disabled={syncing}
 >
   <RefreshCw class="header-sync__icon h-3.5 w-3.5 {syncing ? 'header-sync__icon--spinning animate-spin' : ''}" />
-  <span class="header-sync__label">{syncing ? 'Оновлення…' : 'Запустити парсинг'}</span>
+  <span class="header-sync__label">
+    {syncing ? i18n.m.header.syncingLabel : i18n.m.header.syncLabel}
+  </span>
 </Button>

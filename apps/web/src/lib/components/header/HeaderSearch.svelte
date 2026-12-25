@@ -3,6 +3,9 @@
   import { navigating, page } from '$app/state';
   import { Clock, CornerDownLeft, Globe2, Loader2, Search, X } from 'lucide-svelte';
   import TechIcon from '$lib/components/ui/tech/TechIcon.svelte';
+  import { useI18n } from '$lib/i18n';
+
+  const i18n = useI18n();
 
   const RECENT_SEARCHES_KEY = 'jobfeed_recent_searches';
   const MAX_RECENT_SEARCHES = 5;
@@ -291,8 +294,8 @@
       bind:value={searchQuery}
       oninput={handleInput}
       onfocus={() => (popoverOpen = true)}
-      placeholder="Пошук вакансій, компаній, стеку…"
-      aria-label="Глобальний пошук вакансій"
+      placeholder={i18n.m.header.searchPlaceholder}
+      aria-label={i18n.m.header.searchAria}
       aria-autocomplete="list"
       aria-expanded={popoverOpen}
       aria-controls="global-search-popover"
@@ -306,8 +309,8 @@
         <button
           type="button"
           onclick={handleClear}
-          aria-label="Очистити пошук"
-          title="Очистити пошук (Esc)"
+          aria-label={i18n.m.header.searchClear}
+          title={i18n.m.header.searchClearTitle}
           class="pointer-events-auto inline-flex h-5 w-5 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
         >
           <X class="h-3 w-3" />
@@ -338,7 +341,7 @@
           <span class="flex min-w-0 items-center gap-2">
             <Search class="h-3.5 w-3.5 shrink-0 text-accent" />
             <span class="truncate">
-              Шукати <strong class="font-semibold text-accent">«{searchQuery.trim()}»</strong>
+              {i18n.fmt(i18n.m.header.searchFindPrefix, { query: searchQuery.trim() })}
             </span>
           </span>
           <span class="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] text-text-muted">
@@ -352,14 +355,14 @@
         <div class="mb-2.5 space-y-1">
           <div class="flex items-center justify-between px-1">
             <span class="text-[10.5px] font-medium uppercase tracking-wider text-text-muted">
-              Останні пошуки
+              {i18n.m.header.searchRecentTitle}
             </span>
             <button
               type="button"
               onclick={clearAllRecents}
               class="text-[10.5px] text-text-muted transition-colors hover:text-primary cursor-pointer"
             >
-              Очистити
+              {i18n.m.header.searchClearHistory}
             </button>
           </div>
 
@@ -377,7 +380,7 @@
                 <button
                   type="button"
                   onclick={() => removeRecentSearch(item)}
-                  aria-label="Видалити «{item}» з історії"
+                  aria-label={i18n.fmt(i18n.m.header.searchRemoveRecentAria, { query: item })}
                   class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-text-muted hover:bg-canvas hover:text-primary cursor-pointer"
                 >
                   <X class="h-3 w-3" />
@@ -390,7 +393,7 @@
 
       <div class="space-y-1.5">
         <span class="block px-1 text-[10.5px] font-medium uppercase tracking-wider text-text-muted">
-          Швидкий фільтр
+          {i18n.m.header.searchQuickStacks}
         </span>
         <div class="flex flex-wrap gap-1.5">
           {#each filteredStacks as stack (stack)}
@@ -410,7 +413,7 @@
             class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-300 transition-colors hover:border-emerald-500/55 hover:bg-emerald-500/18 cursor-pointer"
           >
             <Globe2 class="h-3 w-3" />
-            <span>Лише Remote</span>
+            <span>{i18n.m.header.searchRemoteOnly}</span>
           </button>
         </div>
       </div>

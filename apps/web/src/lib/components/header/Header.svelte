@@ -15,6 +15,7 @@
   import HeaderNav from './HeaderNav.svelte';
   import HeaderSearch from './HeaderSearch.svelte';
   import HeaderSyncButton from './HeaderSyncButton.svelte';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     profile: CandidateProfile | null;
@@ -22,6 +23,8 @@
   }
 
   let { profile, workspace }: Props = $props();
+
+  const i18n = useI18n();
 
   let isDark = $state(true);
   let profileDrawerOpen = $state(false);
@@ -37,15 +40,13 @@
 
   const profileButtonLabel = $derived.by(() => {
     if (profile) {
-      return profile.name ?? (profile.coreSkills.slice(0, 2).join(' / ') || 'Мій профіль');
+      return profile.name ?? (profile.coreSkills.slice(0, 2).join(' / ') || i18n.m.header.myProfile);
     }
-    return workspace ? 'Мій простір' : 'Мій профіль';
+    return workspace ? i18n.m.header.myWorkspace : i18n.m.header.myProfile;
   });
 
   const profileButtonTooltip = $derived(
-    workspace
-      ? 'Профіль і дані синхронізовані з хмарою D1 · натисніть, щоб переглянути ключ синхронізації або щити'
-      : 'Налаштуйте профіль, щити або підключіть існуючий ключ простору'
+    workspace ? i18n.m.header.profileTooltipSynced : i18n.m.header.profileTooltipGuest
   );
 
   function toggleTheme() {
@@ -101,10 +102,37 @@
 
       <HeaderSyncButton onStateChange={(next) => (syncToast = next)} />
 
+      <div
+        class="app-header__lang inline-flex h-8 items-center rounded-control border border-border-subtle bg-surface p-0.5 text-[11px] font-medium"
+        role="group"
+        aria-label={i18n.m.header.langSwitchAria}
+      >
+        <button
+          type="button"
+          onclick={() => i18n.setLocale('uk')}
+          aria-pressed={i18n.locale === 'uk'}
+          class="inline-flex h-full items-center rounded-[5px] px-1.5 font-mono transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 {i18n.locale === 'uk'
+            ? 'bg-accent/18 text-accent font-semibold'
+            : 'text-text-muted hover:text-primary'}"
+        >
+          UK
+        </button>
+        <button
+          type="button"
+          onclick={() => i18n.setLocale('en')}
+          aria-pressed={i18n.locale === 'en'}
+          class="inline-flex h-full items-center rounded-[5px] px-1.5 font-mono transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 {i18n.locale === 'en'
+            ? 'bg-accent/18 text-accent font-semibold'
+            : 'text-text-muted hover:text-primary'}"
+        >
+          EN
+        </button>
+      </div>
+
       <button
         type="button"
         onclick={toggleTheme}
-        aria-label={isDark ? 'Увімкнути світлу тему' : 'Увімкнути темну тему'}
+        aria-label={isDark ? i18n.m.header.themeToLight : i18n.m.header.themeToDark}
         class="app-header__theme-toggle inline-flex h-8 w-8 items-center justify-center rounded-control border border-border-subtle bg-surface text-secondary transition-colors hover:bg-surface-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 cursor-pointer"
       >
         {#if isDark}
