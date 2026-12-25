@@ -1,54 +1,63 @@
 # JobFeed
 
-Утилітарний агрегатор, розумна стрічка та Bento-трекер IT-вакансій (**Djinni**, **DOU**, **Happy Monday**, **LinkedIn**) із динамічним скорингом під профіль кандидата, щитами якості, анонімними просторами без реєстрації та автоматичним фоновим парсингом 24/7 на **Cloudflare Workers**.
+Утилітарний агрегатор, розумна стрічка, керований Шортлист і Bento-дашборд IT-вакансій (**Djinni**, **DOU**, **Happy Monday**, **LinkedIn**) із динамічним скорингом під профіль кандидата, інтерактивною Chart.js-аналітикою, щитами якості, анонімними просторами без реєстрації та автоматичним фоновим парсингом + батчевим Data Retention GC на **Cloudflare Workers**.
 
 ---
 
 ## Основні можливості
 
-- **Мультиджерельний автозбір 24/7:**
-  - Погодинний Cron-тригер із гнучким інтервалом і захистом від rate-limit (`sync_interval_minutes`, `cooldown_until`) для кожного джерела: **Djinni** (HTML), **DOU** (RSS через `rss2json` або прямий `/ingest`), **Happy Monday** (HTML + дотягування повного опису), **LinkedIn** (через JSearch API + pacing-затримки в черзі).
-  - Автоматична гігієна бази в Cron: очищення застарілих сирітських вакансій (`> 45 днів`, без втрати збережених станів користувачів) та старих логів `scrape_runs` (`> 7 днів`).
-- **Трирівнева дедуплікація та крос-джерельне обʼєднання:**
-  - *Рівень 1:* Cloudflare KV (`{source}:{externalId}`, TTL 30 днів).
-  - *Рівень 2:* `UNIQUE(source, external_id)` у Cloudflare D1.
-  - *Рівень 3:* Склеювання однакових вакансій із різних платформ в одну картку (`duplicateSources`) з атомарним скіпом і відкатом усіх повʼязаних дублікатів.
-- **Розумна стрічка («Inbox Zero») та миттєвий Skip:**
-  - 3-рівневе ранжування: свіжі активні (`≤ 7 днів`) зверху → старіші активні посередині → вже опрацьовані (`applied` / `interview` / `offer` / `rejected`) внизу.
-  - Вотермарка візиту з підсвіткою нових вакансій, фільтром «Тільки нові», позначенням прочитаного та живим SLA-таймером очікування відповіді після відгуку.
-  - **Миттєвий Write-Through Skip + Undo:** клік «Скіп» одразу зберігається у D1 (`keepalive: true`), показує тост із причинами скіпу (pre-apply та post-apply), 1-клік мутом компанії / активацією щитів і чистим відкатом на `×` / `Скасувати` / `Esc` / `⌘Z`.
-  - **Щити стрічки (Smart Feed Shields):** автоматичне приховування або маркування гемблінгу/скаму, позицій `Lead`/`Junior` і невідповідних мовних вимог (EN CEFR / іноземні мови).
-  - Адаптивний 3-колонковий Master-Detail інтерфейс (`max-w-9xl`), клавіатурні шорткати (`J`/`K`, `Enter`, `S`, `A`, `X`/`H`, `[`/`]`, `/`, `?`), shimmer-скелетони з anti-flicker (`120ms/220ms`), лазерний `RouteProgressBar` та фірмові лоадери (`BrandLoader`).
+- **Мультиджерельний автозбір 24/7 та нічний Data Retention GC:**
+  - Погодинний Cron-тригер (`0 * * * *`) із гнучким інтервалом і захистом від rate-limit (`sync_interval_minutes`, `cooldown_until`) для кожного джерела: **Djinni** (HTML), **DOU** (RSS через `rss2json` або прямий `/ingest`), **Happy Monday** (HTML + дотягування повного опису), **LinkedIn** (через JSearch API + pacing-затримки в черзі).
+  - Окремий нічний Cron-тригер (`0 3 * * *`) для безпечного батчевого **Data Retention & Garbage Collection** (`runDatabaseGc`):
+    - компактування важких `jobs.full_description` (`> 30 днів` для неактивних `new`/`hidden`/`rejected`, не зачіпаючи `saved`/`applied`/`interview`/`offer` і `manual`);
+    - помісячна агрегація у `retention_rollups` перед видаленням логів `scrape_runs` (`> 14 днів`) та старих `hidden`-скіпів (`> 90 днів`, 2-фазний soft→hard delete із 7-денним grace period);
+    - батчеве прибирання сирітських вакансій (`> 45 днів`) і порожніх закинутих воркспейсів (`> 14 днів`), плюс ручний `POST /maintenance/gc?dryRun=true` (safe-by-default).
+- **Багаторівнева дедуплікація та крос-джерельне обʼєднання:**
+  - *Рівень 1:* Cloudflare KV (`{source}:{externalId}`, TTL **45 днів** — синхронізовано з D1 retention).
+  - *Рівень 2:* `UNIQUE(source, external_id)` у D1 + детермінований `(company, title)` ідентифікатор LinkedIn і write-time семантичний захист від ротації `job_id`.
+  - *Рівень 3:* Склеювання однакових вакансій із різних платформ в одну картку (`duplicateSources`) з атомарним скіпом, збереженням і відкатом усіх повʼязаних копій.
+- **Розумна стрічка («Inbox Zero»), єдиний пошук та візуальні індикатори:**
+  - **Уніфікований розумний пошук у шапці (`⌘K` / `/`):** live-дебаунс (`320ms`), історія останніх запитів (`localStorage`) і швидкий вибір стеків та Remote прямо з поповера.
+  - **Інтерактивна панель метрик (`StatsGrid`):** міні-донат **Chart.js** «По джерелах» із 3D WebP-логотипами платформ, двостороннім hover і кліком для фільтрації.
+  - **Фірмові іконки стеків (`simple-icons`):** 65+ оптимізованих SVG-іконок технологій у фільтрах, пресетах, картках вакансій, профілі та аналітиці.
+  - 3-рівневе ранжування (свіжі активні `≤ 7 днів` → старіші активні → опрацьовані), вотермарка візиту («Тільки нові»), живий SLA-таймер після відгуку та **Smart Feed Shields** (гемблінг/скам, `Lead`/`Junior`, мовні вимоги).
+  - **Миттєвий Write-Through Skip + Undo:** клік «Скіп» одразу пише в D1 (`keepalive: true`), показує тост із причинами (pre-apply / post-apply), 1-клік мутом компанії / увімкненням щита й чистим відкатом (`×` / `Скасувати` / `Esc` / `⌘Z`).
+- **Керований Шортлист (`Зберегти` → Черга відгуків):**
+  - `SaveFeedbackToast` із 1-клік вибором наміру (**Топ-пріоритет**, **Підлаштувати CV**, **Перевірити компанію**, **На вечір**) та Undo (`⌘Z`).
+  - Чіп **`🔖 Шортлист (N)`** у стрічці з автосортуванням **Топ → Протухають → Свіжі**, **Aging SLA** бейджами (`У черзі · 3–6д` / `Протухає · ≥7д`), 1-клік кнопкою **«Відгук + Оригінал»** та пакетною очисткою протухлих (`POST /api/jobs/batch-status`).
 - **Анонімні простори без авторизації (Zero-Auth Workspaces):**
-  - Кожен браузер отримує ізольований простір у D1 (`workspaces` + `user_job_states`, `HttpOnly` cookie `jobfeed_ws`) при першій персональній дії — без паролів і OAuth.
-  - **Magic Sync Link & Ключ синхронізації (`JF-XXXX-XXXX-XXXX`):** миттєве перенесення профілю, скіпів, відгуків і нотаток на інший пристрій чи браузер в 1 клік.
-  - Налаштування стеку, досвіду, формату, мов, щитів, ігнор-листа або локальний парсинг тексту CV прямо в браузері.
-- **Одно-екранний Bento-трекер і аналітика (`/tracker`):**
-  - Компактний `100vh` дашборд із 4 KPI-картками, фільтром періоду (`7д` / `30д` / `Усе`) та 4 вкладками: **Огляд**, **Воронка** (конверсія та причини скіпу), **Джерела** (сигнал/шум, медіана ЗП, Skill Gap Radar), **Канбан** (оптимістичний Drag & Drop, нотатки, контакти, Ghosting Radar > 5 днів, ручне додавання вакансій).
+  - Ізольований простір у D1 (`workspaces` + `user_job_states`, `HttpOnly` cookie `jobfeed_ws`) при першій персональній дії — без паролів і OAuth.
+  - **Magic Sync Link & Ключ синхронізації (`JF-XXXX-XXXX-XXXX`):** перенесення профілю, шортлиста, скіпів, відгуків і нотаток між пристроями в 1 клік, плюс локальний парсинг тексту CV у браузері.
+- **Одно-екранний Bento-Дашборд і Chart.js-аналітика (`/tracker`):**
+  - Компактний `100vh` дашборд із 5 KPI-картками, періодом (`7д` / `30д` / `Усе`) та 4 вкладками: **Огляд**, **Воронка**, **Джерела**, **Канбан**.
+  - **6 інтерактивних графіків на Chart.js v4:** активність (перемикач Bar/Area), каскадна воронка, пончик причин відсіву (Топ-4 + розкривний `Інші (+N)` у 2 колонки без вертикального скролу), сигнал vs шум джерел, порівняння ЗП та попит стеків.
+  - **Аналітика Шортлиста та радари:** конверсія `Шортлист → Відгук %`, медіанний `Час до відгуку (Time-to-Apply)`, `Відсіяв після збереження %`, Ghosting Radar (`≥10д`), радар протухлих закладок (`≥7д`) і Drag & Drop Канбан із пріоритетною колонкою «Збережені».
 - **Конструктор джерел (`/sources`):**
-  - Керування активними платформами, пошуковими URL (із серверним allowlist HTTPS-доменів), інтервалами синхронізації та діагностикою здоровʼя джерел.
+  - Керування активними платформами, пошуковими URL (із серверним allowlist HTTPS-доменів), інтервалами синхронізації та моніторингом здоровʼя джерел.
 
 ---
 
 ## Архітектура
 
 ```text
-[Cloudflare Cron (щогодини, "0 * * * *")]
-             │
-             ▼
-[Worker: jobfeed-scraper-worker] ──► перевіряє інтервали/cooldown активних sources у D1
-             │                   ──► чистить старі сирітські вакансії (45д) і логи (7д)
-             ▼
+[Cloudflare Cron: "0 * * * *" (парсинг)]    [Cloudflare Cron: "0 3 * * *" (нічний GC)]
+             │                                           │
+             ▼                                           ▼
+[Worker: jobfeed-scraper-worker]             [handleMaintenanceGc -> runDatabaseGc]
+  ├──► перевіряє інтервали/cooldown у D1       ├──► компактує full_description (>30д)
+  └──► публікує батчі в Queue                  ├──► агрегує в retention_rollups + чистить scrape_runs (>14д)
+             │                                 ├──► 2-фазний soft->hard delete hidden-скіпів (>90д + 7д)
+             ▼                                 └──► батчево видаляє сирітські jobs (>45д) і порожні workspaces (>14д)
 [Cloudflare Queue (jobfeed-scrape-queue)]
              │
              ▼
-[Queue Consumer] ──► завантажує HTML / RSS (rss2json) / JSearch API (із pacing для LinkedIn)
-                 ──► парсить (linkedom / JSON), відсіює не-розробницькі ролі
-                 ──► дедуплікація в Cloudflare KV -> дотягування деталей для нових
-                 ──► пре-обчислює skills, work_format, red_flag_meta на етапі запису
+[Queue Consumer] ──► HTML / RSS (rss2json) / JSearch API (із pacing для LinkedIn)
+                 ──► парсить (linkedom / JSON), фільтрує релевантність
+                 ──► дедуплікація в KV (TTL 45д) + семантичний захист у D1
+                 ──► пре-обчислює extracted_skills, work_format, red_flag_meta при записі
              │
              ▼
-[Cloudflare D1 (SQLite + Drizzle ORM: jobs, sources, scrape_runs, workspaces, user_job_states)]
+[Cloudflare D1 (SQLite + Drizzle ORM: jobs, sources, scrape_runs, workspaces, user_job_states, retention_rollups)]
              ▲
              │ (O(1) SSR читання в межах 10ms Free-plan CPU + API фільтри + ручний тригер)
 [SvelteKit App: jobfeed-web (Cloudflare Workers Static Assets)]
@@ -58,11 +67,11 @@
 
 ## Стек технологій
 
-- **Frontend / BFF:** SvelteKit, Svelte 5 Runes, Tailwind CSS v4, Lucide Icons, TypeScript (`strict: true`)
-- **База даних:** Cloudflare D1 (SQLite), Drizzle ORM + 8 SQL-міграцій (`0000..0007`)
-- **Фонова інфраструктура:** Cloudflare Workers, Cloudflare Queues, Cloudflare KV, Cron Triggers
+- **Frontend / BFF:** SvelteKit, Svelte 5 Runes, Tailwind CSS v4, **Chart.js v4** (tree-shaken), **Simple Icons**, Lucide Icons, TypeScript (`strict: true`)
+- **База даних:** Cloudflare D1 (SQLite), Drizzle ORM + **10 SQL-міграцій (`0000..0009`)** із цільовими та частковими індексами
+- **Фонова інфраструктура:** Cloudflare Workers, Cloudflare Queues, Cloudflare KV (TTL 45д), Cron Triggers (`0 * * * *` та `0 3 * * *`)
 - **Парсинг:** `linkedom`, `rss2json` API (DOU RSS), JSearch API (LinkedIn), нативний `fetch`
-- **Монорепозиторій і тестування:** `pnpm workspaces`, Vitest (`27` файлів / `85` тестів, включно з інтеграцією D1 на реальному `node:sqlite` та регресійним тестом CPU-бюджету Workers), `svelte-check`
+- **Монорепозиторій і тестування:** `pnpm workspaces`, Vitest (**`30` файлів / `98` тестів**, включно з D1-інтеграцією та GC-тестами на реальному `node:sqlite`, регресійним тестом 10ms CPU-бюджету Workers), `svelte-check`
 
 ---
 
@@ -71,11 +80,11 @@
 ```text
 jobfeed/
 ├── packages/
-│   ├── shared/              # Типи, пресети, скоринг, щити/red-flags, parseSalaryRange, parseCvText, Bento-аналітика
-│   └── db/                  # Drizzle-схема (5 таблиць), міграції D1 (0000..0007), запити, in-memory node:sqlite D1 тести
+│   ├── shared/              # Типи, пресети, скоринг, щити/red-flags, savedAging, parseSalaryRange, parseCvText, Bento-аналітика
+│   └── db/                  # Drizzle-схема (6 таблиць), міграції D1 (0000..0009), запити, runDatabaseGc, in-memory node:sqlite D1 тести
 ├── apps/
-│   ├── web/                 # SvelteKit UI + BFF API (/, /tracker, /sources, /api/*, скелетони й прелоадери)
-│   └── scraper-worker/      # Cloudflare Worker (Cron, Queue Consumer, Djinni/DOU/HappyMonday/LinkedIn, /ingest)
+│   ├── web/                 # SvelteKit UI + BFF API (/, /tracker, /sources, /api/*, Chart.js, TechIcon, Save/Skip тости, скелетони)
+│   └── scraper-worker/      # Cloudflare Worker (Cron парсингу + нічний GC, Queue Consumer, Djinni/DOU/HappyMonday/LinkedIn, /ingest, /maintenance/gc)
 ├── .github/workflows/       # Опціональний ручний workflow для зовнішньої синхронізації DOU RSS
 ├── .env.example             # Шаблон змінних середовища
 ├── pnpm-workspace.yaml
@@ -117,7 +126,7 @@ pnpm scrape:local
 | `pnpm dev` | Локальний dev-сервер SvelteKit (`@jobfeed/web`) |
 | `pnpm dev:worker` | Локальний запуск `@jobfeed/scraper-worker` через Wrangler |
 | `pnpm typecheck` | Перевірка типів у всіх 4 пакетах (`tsc` + `svelte-check`) |
-| `pnpm test` | Запуск усіх тестів (Vitest: юніт, D1 `node:sqlite` інтеграція, CPU-бюджет) |
+| `pnpm test` | Запуск усіх тестів (Vitest: юніт, D1 `node:sqlite` інтеграція, GC, CPU-бюджет) |
 | `pnpm build` | Production-білд усіх пакетів |
 | `pnpm db:generate` | Генерація нової SQL-міграції Drizzle |
 | `pnpm db:migrate:local` | Застосування міграцій на локальну D1 |
@@ -140,7 +149,7 @@ pnpm scrape:local
    ```
 4. Встановіть секрети на `jobfeed-scraper-worker`:
    ```bash
-   # Захист HTTP-ендпоінтів воркера (/ingest, /trigger, /scrape-now)
+   # Захист HTTP-ендпоінтів воркера (/ingest, /trigger, /scrape-now, /maintenance/gc)
    pnpm --filter @jobfeed/scraper-worker exec wrangler secret put INGEST_TOKEN
 
    # Ключ rss2json.com для стабільного парсингу DOU RSS у Workers
@@ -154,9 +163,15 @@ pnpm scrape:local
    pnpm deploy:worker
    pnpm deploy:web
    ```
+6. Ручний dry-run аудит Data Retention GC (0 мутацій у БД):
+   ```bash
+   curl -sS -X POST "https://<your-worker>.workers.dev/maintenance/gc?dryRun=true" \
+     -H "Authorization: Bearer $INGEST_TOKEN"
+   ```
 
 ### Безпека
 - Секрети (`INGEST_TOKEN`, `RSS2JSON_API_KEY`, `JSEARCH_API_KEY`) зберігаються виключно в **Cloudflare Secrets** (локально — у `.env`, виключеному через `.gitignore`).
-- Усі мутуючі HTTP-ендпоінти `jobfeed-scraper-worker` (`/trigger`, `/scrape-now`, `/ingest`) захищені constant-time перевіркою `Authorization: Bearer <INGEST_TOKEN>`.
+- Усі мутуючі HTTP-ендпоінти `jobfeed-scraper-worker` (`/trigger`, `/scrape-now`, `/ingest`, `/maintenance/gc`) захищені constant-time перевіркою `Authorization: Bearer <INGEST_TOKEN>`.
+- Ендпоінт `POST /maintenance/gc` працює у безпечному режимі `dryRun=true` за замовчуванням і потребує явного `?dryRun=false` для мутацій; нічний Cron ніколи не видаляє `saved`, `applied`, `interview`, `offer`, `rejected`, `manual` та воркспейси з профілем.
 - Ідентифікатор анонімного простору (`jobfeed_ws`) зберігається у `HttpOnly`, `SameSite=Lax`, `Secure` cookie; на `GET`-запитах нові простори не створюються (захист D1 від бот-спаму).
 - Збереження URL джерел у `/sources` перевіряється через серверний allowlist HTTPS-доменів (захист від SSRF), а ручні посилання валідуються на безпечний протокол.
