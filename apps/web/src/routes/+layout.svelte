@@ -1,6 +1,11 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { navigating } from '$app/state';
   import Header from '$lib/components/header/Header.svelte';
+  import DashboardSkeleton from '$lib/components/jobs/skeleton/DashboardSkeleton.svelte';
+  import SourcesSkeleton from '$lib/components/sources/skeleton/SourcesSkeleton.svelte';
+  import TrackerSkeleton from '$lib/components/tracker/skeleton/TrackerSkeleton.svelte';
+  import { createDelayedLoading } from '$lib/stores/delayedLoading.svelte';
   import '$lib/styles/app.css';
   import type { LayoutData } from './$types';
 
@@ -10,11 +15,44 @@
   }
 
   let { data, children }: Props = $props();
+
+  const isCrossRouteNav = $derived(
+    Boolean(
+      navigating.to &&
+        navigating.from &&
+        navigating.to.url.pathname !== navigating.from.url.pathname
+    )
+  );
+
+  const routeSkeleton = createDelayedLoading(() => isCrossRouteNav, {
+    delayMs: 120,
+    minDisplayMs: 220
+  });
+
+  let targetRoutePath = $state<string>('/');
+
+  $effect(() => {
+    if (navigating.to?.url.pathname) {
+      targetRoutePath = navigating.to.url.pathname;
+    }
+  });
 </script>
 
 <div class="app-shell min-h-screen bg-canvas text-primary">
   <Header profile={data.profile} workspace={data.workspace} />
   <main class="app-shell__main mx-auto max-w-9xl px-4 py-5 sm:px-6 2xl:px-8">
-    {@render children()}
+    {#if routeSkeleton.visible}
+      {#if targetRoutePath.startsWith('/tracker')}
+        <TrackerSkeleton />
+      {:else if targetRoutePath.startsWith('/sources')}
+        <SourcesSkeleton />
+      {:else}
+        <DashboardSkeleton />
+      {/if}
+    {:else}
+      <div class="content-reveal">
+        {@render children()}
+      </div>
+    {/if}
   </main>
 </div>
