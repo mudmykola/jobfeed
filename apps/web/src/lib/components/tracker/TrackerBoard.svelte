@@ -54,13 +54,13 @@
 <div
   role="region"
   aria-label="Канбан-дошка трекера"
-  class="tracker-board space-y-4"
+  class="tracker-board flex flex-col gap-2.5 lg:min-h-0 lg:flex-1"
   ondragend={() => {
     draggingJobId = null;
     dragOverStatus = null;
   }}
 >
-  <div class="tracker-board__columns grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+  <div class="tracker-board__columns grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:min-h-0 lg:flex-1 xl:grid-cols-4">
     {#each ACTIVE_TRACKER_STATUSES as status}
       <TrackerColumn
         {status}
@@ -87,13 +87,13 @@
       e.preventDefault();
       handleDrop('rejected');
     }}
-    class="tracker-rejected {dragOverStatus === 'rejected' ? 'border-red-400 bg-red-500/10' : 'border-border-subtle bg-surface/60'} rounded-card border transition-colors"
+    class="tracker-rejected shrink-0 {dragOverStatus === 'rejected' ? 'border-red-400 bg-red-500/10' : 'border-border-subtle bg-surface/60'} rounded-card border transition-colors"
   >
     <button
       type="button"
       aria-expanded={rejectedOpen}
       onclick={() => (rejectedOpen = !rejectedOpen)}
-      class="tracker-rejected__toggle flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-medium text-secondary hover:text-primary cursor-pointer"
+      class="tracker-rejected__toggle flex w-full items-center justify-between px-3.5 py-2 text-left text-xs font-medium text-secondary hover:text-primary cursor-pointer"
     >
       <span class="inline-flex items-center gap-2">
         <ArchiveX class="h-3.5 w-3.5 text-text-muted" />

@@ -1,5 +1,6 @@
 import {
   AVAILABLE_SKILLS,
+  computeSkipNudges,
   detectWorkFormat,
   isProfileConfigured,
   scoreJobRelevance,
@@ -8,12 +9,13 @@ import {
   type JobRecord,
   type MarketJobPoint,
   type SkillGapStat,
+  type SkipNudge,
   type SourceConversionStat,
   type SourceSlug,
   type TrackerAnalytics,
   type TrackerStatus
 } from '@jobfeed/shared';
-import { desc, ne } from 'drizzle-orm';
+import { desc, eq } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { jobs } from '../../schema/jobs.ts';
 
@@ -150,9 +152,10 @@ export function computeTrackerAnalytics(
   const interviewRate =
     totalSubmitted > 0 ? Math.round((interviewsReached / totalSubmitted) * 100) : 0;
 
-  // Market Pulse (динамічно відносно профілю або по всьому ринку в нейтральному режимі)
+  // Market Pulse (рахуємо тільки по активним не-прихованим вакансіям)
   const hasProfile = isProfileConfigured(profile);
-  const scoredPool = marketPoolJobs.map((job) => ({
+  const activeMarketPool = marketPoolJobs.filter((job) => job.status !== 'hidden');
+  const scoredPool = activeMarketPool.map((job) => ({
     job,
     relevance: job.relevance ?? scoreJobRelevance(job, profile)
   }));
@@ -218,19 +221,32 @@ export function computeTrackerAnalytics(
       percent: scoredPool.length > 0 ? Math.round((count / scoredPool.length) * 100) : 0
     }));
 
-  const marketPoints: MarketJobPoint[] = scoredPool.map((entry) => ({
-    id: entry.job.id,
-    source: entry.job.source,
-    company: entry.job.company,
-    status: entry.job.status,
-    skills: extractNormalizedSkills(entry.job),
-    salaryUsd: toUsdComparable(entry.job),
-    workFormat: detectWorkFormat(entry.job.location, entry.job.descriptionSnippet),
-    experienceYears: entry.job.experienceYears,
-    relevanceScore: entry.relevance?.score ?? null,
-    warnings: entry.relevance?.warnings ?? [],
-    createdAtMs: entry.job.createdAt.getTime()
-  }));
+  // marketPoints включає також hidden (скіпнуті) вакансії для повної воронки та аналізу шуму
+  const relevanceById = new Map(scoredPool.map((entry) => [entry.job.id, entry.relevance]));
+  const marketPoints: MarketJobPoint[] = marketPoolJobs.map((job) => {
+    const relevance =
+      relevanceById.get(job.id) ??
+      (job.status === 'hidden' ? null : (job.relevance ?? scoreJobRelevance(job, profile)));
+
+    return {
+      id: job.id,
+      source: job.source,
+      title: job.title,
+      company: job.company,
+      status: job.status,
+      skipReason: job.skipReason ?? null,
+      skippedAtMs: job.skippedAt ? job.skippedAt.getTime() : null,
+      appliedAtMs: job.appliedAt ? job.appliedAt.getTime() : null,
+      stageUpdatedAtMs: job.stageUpdatedAt ? job.stageUpdatedAt.getTime() : null,
+      skills: extractNormalizedSkills(job),
+      salaryUsd: toUsdComparable(job),
+      workFormat: detectWorkFormat(job.location, job.descriptionSnippet),
+      experienceYears: job.experienceYears,
+      relevanceScore: relevance?.score ?? null,
+      warnings: relevance?.warnings ?? [],
+      createdAtMs: job.createdAt.getTime()
+    };
+  });
 
   return {
     counts,
@@ -266,9 +282,8 @@ export async function getTrackerAnalytics(
   const poolRows = await db
     .select()
     .from(jobs)
-    .where(ne(jobs.status, 'hidden'))
     .orderBy(desc(jobs.publishedAt))
-    .limit(1000);
+    .limit(1200);
 
   const poolJobs: JobRecord[] = poolRows.map((row) => ({
     ...row,
@@ -276,4 +291,47 @@ export async function getTrackerAnalytics(
   }));
 
   return computeTrackerAnalytics(trackerJobs, poolJobs, profile);
+}
+
+/**
+ * Легкий запит для головної стрічки: виявляє теги/компанії, які користувач
+ * регулярно скіпає, щоб запропонувати додати їх у мінус-слова профілю.
+ */
+export async function getDashboardSkipNudges(
+  db: JobFeedDb,
+  profile: CandidateProfile | null = null
+): Promise<SkipNudge[]> {
+  const hiddenRows = await db
+    .select()
+    .from(jobs)
+    .where(eq(jobs.status, 'hidden'))
+    .orderBy(desc(jobs.skippedAt), desc(jobs.stageUpdatedAt))
+    .limit(200);
+
+  if (hiddenRows.length === 0) return [];
+
+  const points: MarketJobPoint[] = hiddenRows.map((row) => {
+    const tags = Array.isArray(row.tags) ? row.tags : [];
+    const record: JobRecord = { ...row, tags };
+    return {
+      id: row.id,
+      source: row.source,
+      title: row.title,
+      company: row.company,
+      status: row.status,
+      skipReason: row.skipReason ?? null,
+      skippedAtMs: row.skippedAt ? row.skippedAt.getTime() : null,
+      appliedAtMs: null,
+      stageUpdatedAtMs: row.stageUpdatedAt ? row.stageUpdatedAt.getTime() : null,
+      skills: extractNormalizedSkills(record),
+      salaryUsd: toUsdComparable(record),
+      workFormat: detectWorkFormat(row.location, row.descriptionSnippet),
+      experienceYears: row.experienceYears,
+      relevanceScore: null,
+      warnings: [],
+      createdAtMs: row.createdAt.getTime()
+    };
+  });
+
+  return computeSkipNudges(points, profile?.stopWords ?? []);
 }

@@ -9,6 +9,22 @@ export type JobStatus =
   | 'rejected'
   | 'hidden';
 
+export type SkipReason = 'stack' | 'salary' | 'format' | 'company';
+
+export const SKIP_REASONS: readonly SkipReason[] = [
+  'stack',
+  'salary',
+  'format',
+  'company'
+] as const;
+
+export const SKIP_REASON_LABELS: Record<SkipReason, string> = {
+  stack: 'Не мій стек',
+  salary: 'Мала ЗП',
+  format: 'Не той формат',
+  company: 'Компанія / дубль'
+};
+
 export type TrackerStatus = 'saved' | 'applied' | 'interview' | 'offer' | 'rejected';
 
 export type ActiveTrackerStatus = 'saved' | 'applied' | 'interview' | 'offer';
@@ -64,6 +80,8 @@ export interface JobRecord extends NormalizedJob {
   status: JobStatus;
   notes: string | null;
   contact: string | null;
+  skipReason?: SkipReason | null;
+  skippedAt?: Date | null;
   appliedAt: Date | null;
   stageUpdatedAt: Date | null;
   createdAt: Date;
@@ -156,8 +174,13 @@ export type AnalyticsWorkFormat = 'remote' | 'hybrid' | 'office' | 'unknown';
 export interface MarketJobPoint {
   id: number;
   source: SourceSlug;
+  title?: string;
   company: string;
   status: JobStatus;
+  skipReason?: SkipReason | null;
+  skippedAtMs?: number | null;
+  appliedAtMs?: number | null;
+  stageUpdatedAtMs?: number | null;
   skills: string[];
   salaryUsd: number | null;
   workFormat: AnalyticsWorkFormat;
@@ -165,6 +188,98 @@ export interface MarketJobPoint {
   relevanceScore: number | null;
   warnings: string[];
   createdAtMs: number;
+}
+
+export interface FunnelStageStat {
+  id: 'discovered' | 'reviewed' | 'skipped' | 'saved' | 'applied' | 'interview' | 'offer';
+  label: string;
+  count: number;
+  shareOfDiscovered: number;
+  conversionFromPrev: number | null;
+}
+
+export interface SkipReasonStat {
+  reason: SkipReason | 'unspecified';
+  label: string;
+  count: number;
+  share: number;
+}
+
+export interface SourceQualityStat {
+  source: SourceSlug;
+  total: number;
+  reviewed: number;
+  relevantCount: number;
+  skippedCount: number;
+  signalRate: number;
+  noiseRate: number;
+  saved: number;
+  applied: number;
+  interviews: number;
+  offers: number;
+  medianSalaryUsd: number | null;
+}
+
+export interface DailyActivityPoint {
+  dateKey: string;
+  label: string;
+  applied: number;
+  saved: number;
+  skipped: number;
+  total: number;
+}
+
+export interface RoleConversionStat {
+  id: string;
+  label: string;
+  total: number;
+  skipped: number;
+  applied: number;
+  interviews: number;
+  interviewRate: number;
+  medianSalaryUsd: number | null;
+}
+
+export interface SalaryComparisonStat {
+  appliedMedianUsd: number | null;
+  appliedSamples: number;
+  savedMedianUsd: number | null;
+  savedSamples: number;
+  skippedMedianUsd: number | null;
+  skippedSamples: number;
+}
+
+export interface SkipNudge {
+  kind: 'tag' | 'company';
+  value: string;
+  count: number;
+  reasonLabel: string;
+}
+
+export interface TrackerBentoInsights {
+  period: AnalyticsPeriod;
+  totalDiscovered: number;
+  totalReviewed: number;
+  totalSkipped: number;
+  totalSaved: number;
+  totalApplied: number;
+  totalInterviews: number;
+  totalOffers: number;
+  totalRejected: number;
+  skipRate: number;
+  applyRate: number;
+  interviewRate: number;
+  topSkipReasonLabel: string | null;
+  topSkipReasonShare: number;
+  funnel: FunnelStageStat[];
+  skipReasons: SkipReasonStat[];
+  sourceQuality: SourceQualityStat[];
+  dailyActivity: DailyActivityPoint[];
+  roleConversion: RoleConversionStat[];
+  salaryComparison: SalaryComparisonStat;
+  topSkippedTags: Array<{ tag: string; count: number }>;
+  topSkippedCompanies: Array<{ company: string; count: number }>;
+  nudges: SkipNudge[];
 }
 
 export interface StackMarketStat {

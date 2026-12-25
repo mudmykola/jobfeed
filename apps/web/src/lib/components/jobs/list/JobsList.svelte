@@ -6,6 +6,7 @@
     type JobSort,
     type JobStatus,
     type PresetFilterSnapshot,
+    type SkipNudge,
     type SourceSlug,
     type StackPreset,
     type UnseenSummary
@@ -18,6 +19,7 @@
   import JobsFreshBanner from './JobsFreshBanner.svelte';
   import JobsPagination from './JobsPagination.svelte';
   import JobsPresetsBar, { type FilterChipRemoveAction } from './JobsPresetsBar.svelte';
+  import SkipNudgeBanner from './SkipNudgeBanner.svelte';
 
   const PROCESSED_STATUS_SET = new Set<JobStatus>(['applied', 'interview', 'offer', 'rejected']);
   const STALE_CUTOFF_MS = 7 * 24 * 60 * 60 * 1000;
@@ -37,6 +39,9 @@
     focusedIndex: number;
     selectedJobId?: number | null;
     busyJobId: number | null;
+    exitingJobIds?: ReadonlySet<number>;
+    activeSkipNudge?: SkipNudge | null;
+    nudgeBusy?: boolean;
     hasActiveFilters: boolean;
     unseenSummary: UnseenSummary;
     watermarkMs: number;
@@ -46,6 +51,8 @@
     onSelect: (job: JobRecord) => void;
     onStatusChange: (jobId: number, status: JobStatus) => void;
     onMarkJobRead?: (jobId: number) => void;
+    onAcceptSkipNudge?: (nudge: SkipNudge) => void;
+    onDismissSkipNudge?: (nudge: SkipNudge) => void;
     onTagClick: (tag: string) => void;
     onSortChange: (nextSort: JobSort) => void;
     onPresetSelect: (preset: StackPreset) => void;
@@ -75,6 +82,9 @@
     focusedIndex,
     selectedJobId = null,
     busyJobId,
+    exitingJobIds = new Set<number>(),
+    activeSkipNudge = null,
+    nudgeBusy = false,
     hasActiveFilters,
     unseenSummary,
     watermarkMs,
@@ -84,6 +94,8 @@
     onSelect,
     onStatusChange,
     onMarkJobRead,
+    onAcceptSkipNudge,
+    onDismissSkipNudge,
     onTagClick,
     onSortChange,
     onPresetSelect,
@@ -219,6 +231,15 @@
     onSelectSource={onSelectFreshSource}
   />
 
+  {#if activeSkipNudge && onAcceptSkipNudge && onDismissSkipNudge}
+    <SkipNudgeBanner
+      nudge={activeSkipNudge}
+      busy={nudgeBusy}
+      onAccept={onAcceptSkipNudge}
+      onDismiss={onDismissSkipNudge}
+    />
+  {/if}
+
   {#if items.length === 0}
     <JobsEmptyState {hasActiveFilters} onReset={onResetFilters} />
   {:else}
@@ -254,6 +275,7 @@
           {job}
           active={focusedIndex === idx}
           selected={selectedJobId === job.id}
+          exiting={exitingJobIds.has(job.id)}
           freshness={itemFreshness[idx]}
           isProcessed={isProcessed(job)}
           isStale={isStale(job)}
