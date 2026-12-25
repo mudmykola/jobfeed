@@ -1,7 +1,8 @@
-import type { JobStatus, SkipReason } from '@jobfeed/shared';
-import { eq } from 'drizzle-orm';
+import type { JobRecord, JobStatus, SkipReason } from '@jobfeed/shared';
+import { and, eq } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
-import { jobs, type JobRow } from '../../schema/jobs.ts';
+import { jobs } from '../../schema/jobs.ts';
+import { userJobStates } from '../../schema/userJobStates.ts';
 
 export interface UpdateJobPayload {
   status?: JobStatus;
@@ -15,78 +16,124 @@ const RESPONSE_STATUSES = new Set<JobStatus>(['interview', 'offer', 'rejected'])
 export async function updateJobStatus(
   db: JobFeedDb,
   jobId: number,
-  statusOrPayload: JobStatus | UpdateJobPayload
-): Promise<JobRow | null> {
+  statusOrPayload: JobStatus | UpdateJobPayload,
+  workspaceId: string
+): Promise<JobRecord | null> {
   const payload: UpdateJobPayload =
     typeof statusOrPayload === 'string' ? { status: statusOrPayload } : statusOrPayload;
 
-  const existingRows = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
-  const existing = existingRows[0];
-  if (!existing) return null;
+  const jobRows = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
+  const job = jobRows[0];
+  if (!job) return null;
 
-  const patch: Partial<typeof jobs.$inferInsert> = {};
+  const existingStateRows = await db
+    .select()
+    .from(userJobStates)
+    .where(and(eq(userJobStates.workspaceId, workspaceId), eq(userJobStates.jobId, jobId)))
+    .limit(1);
+  const existing = existingStateRows[0];
+
   const now = new Date();
+  let nextStatus: JobStatus = existing?.status ?? 'new';
+  let nextNotes: string | null = existing?.notes ?? null;
+  let nextContact: string | null = existing?.contact ?? null;
+  let nextSkipReason: SkipReason | null = existing?.skipReason ?? null;
+  let nextSkippedAt: Date | null = existing?.skippedAt ?? null;
+  let nextAppliedAt: Date | null = existing?.appliedAt ?? null;
+  let nextFirstResponseAt: Date | null = existing?.firstResponseAt ?? null;
+  let nextStageUpdatedAt: Date | null = existing?.stageUpdatedAt ?? null;
+
+  let changed = false;
 
   if (payload.status !== undefined) {
-    patch.status = payload.status;
-    patch.stageUpdatedAt = now;
+    changed = true;
+    nextStatus = payload.status;
+    nextStageUpdatedAt = now;
 
     if (payload.status === 'applied') {
-      // Зберігаємо початковий час відгуку, якщо він вже був зафіксований
-      patch.appliedAt = existing.appliedAt ?? now;
-      patch.skipReason = null;
-      patch.skippedAt = null;
+      nextAppliedAt = nextAppliedAt ?? now;
+      nextSkipReason = null;
+      nextSkippedAt = null;
     } else if (payload.status === 'hidden') {
-      patch.skippedAt = now;
+      nextSkippedAt = now;
     } else if (payload.status === 'rejected') {
-      if (existing.appliedAt && !existing.firstResponseAt && payload.skipReason !== 'ghosting') {
-        patch.firstResponseAt = now;
+      if (nextAppliedAt && !nextFirstResponseAt && payload.skipReason !== 'ghosting') {
+        nextFirstResponseAt = now;
       }
-      patch.skippedAt = existing.skippedAt ?? now;
+      nextSkippedAt = nextSkippedAt ?? now;
     } else {
-      // Повернення у new / saved / interview / offer
-      if (
-        RESPONSE_STATUSES.has(payload.status) &&
-        existing.appliedAt &&
-        !existing.firstResponseAt
-      ) {
-        patch.firstResponseAt = now;
+      if (RESPONSE_STATUSES.has(payload.status) && nextAppliedAt && !nextFirstResponseAt) {
+        nextFirstResponseAt = now;
       }
-      patch.skipReason = null;
-      patch.skippedAt = null;
+      nextSkipReason = null;
+      nextSkippedAt = null;
     }
   }
 
   if (payload.skipReason !== undefined) {
-    patch.skipReason = payload.skipReason;
+    changed = true;
+    nextSkipReason = payload.skipReason;
     if (payload.skipReason === 'ghosting') {
-      // При ігнорі реальної відповіді не було — чистимо помилковий firstResponseAt
-      patch.firstResponseAt = null;
+      nextFirstResponseAt = null;
     }
     if (payload.skipReason !== null && payload.status === undefined) {
-      patch.stageUpdatedAt = now;
+      nextStageUpdatedAt = now;
     }
   }
 
   if (payload.notes !== undefined) {
+    changed = true;
     const trimmed = payload.notes?.trim() ?? '';
-    patch.notes = trimmed.length > 0 ? trimmed : null;
+    nextNotes = trimmed.length > 0 ? trimmed : null;
   }
 
   if (payload.contact !== undefined) {
+    changed = true;
     const trimmed = payload.contact?.trim() ?? '';
-    patch.contact = trimmed.length > 0 ? trimmed : null;
+    nextContact = trimmed.length > 0 ? trimmed : null;
   }
 
-  if (Object.keys(patch).length === 0) {
-    return existing;
+  if (changed) {
+    await db
+      .insert(userJobStates)
+      .values({
+        workspaceId,
+        jobId,
+        status: nextStatus,
+        notes: nextNotes,
+        contact: nextContact,
+        skipReason: nextSkipReason,
+        skippedAt: nextSkippedAt,
+        appliedAt: nextAppliedAt,
+        firstResponseAt: nextFirstResponseAt,
+        stageUpdatedAt: nextStageUpdatedAt ?? now,
+        createdAt: existing?.createdAt ?? now
+      })
+      .onConflictDoUpdate({
+        target: [userJobStates.workspaceId, userJobStates.jobId],
+        set: {
+          status: nextStatus,
+          notes: nextNotes,
+          contact: nextContact,
+          skipReason: nextSkipReason,
+          skippedAt: nextSkippedAt,
+          appliedAt: nextAppliedAt,
+          firstResponseAt: nextFirstResponseAt,
+          stageUpdatedAt: nextStageUpdatedAt ?? now
+        }
+      });
   }
 
-  const updated = await db
-    .update(jobs)
-    .set(patch)
-    .where(eq(jobs.id, jobId))
-    .returning();
-
-  return updated[0] ?? null;
+  return {
+    ...job,
+    tags: Array.isArray(job.tags) ? job.tags : [],
+    status: nextStatus,
+    notes: nextNotes,
+    contact: nextContact,
+    skipReason: nextSkipReason,
+    skippedAt: nextSkippedAt,
+    appliedAt: nextAppliedAt,
+    firstResponseAt: nextFirstResponseAt,
+    stageUpdatedAt: nextStageUpdatedAt
+  };
 }

@@ -11,25 +11,28 @@
     type KnownLanguageCode,
     type ProfilePreset,
     type ProfileShields,
-    type WorkFormat
+    type WorkFormat,
+    type WorkspaceSummary
   } from '@jobfeed/shared';
-  import { Check, EyeOff, FileText, RotateCcw, Sliders, Sparkles, X } from 'lucide-svelte';
+  import { Check, Cloud, EyeOff, FileText, RotateCcw, Sliders, Sparkles, X } from 'lucide-svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
   import Drawer from '$lib/components/ui/drawer/Drawer.svelte';
   import Input from '$lib/components/ui/input/Input.svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
   import ProfileShieldsPicker from './ProfileShieldsPicker.svelte';
   import ProfileSkillPicker from './ProfileSkillPicker.svelte';
+  import ProfileWorkspaceSyncTab from './ProfileWorkspaceSyncTab.svelte';
 
-  type ProfileTab = 'presets' | 'cv' | 'custom';
+  type ProfileTab = 'presets' | 'cv' | 'custom' | 'sync';
 
   interface Props {
     open: boolean;
     profile: CandidateProfile | null;
+    workspace?: WorkspaceSummary | null;
     onClose: () => void;
   }
 
-  let { open, profile, onClose }: Props = $props();
+  let { open, profile, workspace = null, onClose }: Props = $props();
 
   let activeTab = $state<ProfileTab>('presets');
   let selectedPresetId = $state<string | null>(null);
@@ -210,24 +213,26 @@
 
 <Drawer
   {open}
-  title="Персоналізація видачі"
-  subtitle="Зберігається лише в твоєму браузері (cookie) — без реєстрації"
+  title="Профіль і синхронізація"
+  subtitle={workspace
+    ? 'Синхронізовано з хмарою D1 — без паролів і реєстрації'
+    : 'Анонімний простір у хмарі D1 — без паролів і реєстрації'}
   {onClose}
 >
   <div class="profile-drawer space-y-4">
     <div
       role="tablist"
-      aria-label="Спосіб налаштування профілю"
-      class="profile-drawer__tabs grid grid-cols-3 gap-1 rounded-control border border-border-subtle bg-canvas p-1"
+      aria-label="Розділи профілю"
+      class="profile-drawer__tabs grid grid-cols-4 gap-1 rounded-control border border-border-subtle bg-canvas p-1"
     >
       <button
         type="button"
         role="tab"
         aria-selected={activeTab === 'presets'}
         onclick={() => (activeTab = 'presets')}
-        class="profile-drawer__tab {activeTab === 'presets' ? 'profile-drawer__tab--active bg-surface text-primary shadow-sm' : 'text-secondary hover:text-primary'} inline-flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer"
+        class="profile-drawer__tab {activeTab === 'presets' ? 'profile-drawer__tab--active bg-surface text-primary shadow-sm' : 'text-secondary hover:text-primary'} inline-flex h-8 items-center justify-center gap-1 rounded-md text-[11.5px] font-medium transition-colors cursor-pointer"
       >
-        <Sparkles class="h-3.5 w-3.5" />
+        <Sparkles class="h-3.5 w-3.5 shrink-0" />
         <span>Шаблони</span>
       </button>
 
@@ -236,9 +241,9 @@
         role="tab"
         aria-selected={activeTab === 'cv'}
         onclick={() => (activeTab = 'cv')}
-        class="profile-drawer__tab {activeTab === 'cv' ? 'profile-drawer__tab--active bg-surface text-primary shadow-sm' : 'text-secondary hover:text-primary'} inline-flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer"
+        class="profile-drawer__tab {activeTab === 'cv' ? 'profile-drawer__tab--active bg-surface text-primary shadow-sm' : 'text-secondary hover:text-primary'} inline-flex h-8 items-center justify-center gap-1 rounded-md text-[11.5px] font-medium transition-colors cursor-pointer"
       >
-        <FileText class="h-3.5 w-3.5" />
+        <FileText class="h-3.5 w-3.5 shrink-0" />
         <span>Із CV</span>
       </button>
 
@@ -247,10 +252,21 @@
         role="tab"
         aria-selected={activeTab === 'custom'}
         onclick={() => (activeTab = 'custom')}
-        class="profile-drawer__tab {activeTab === 'custom' ? 'profile-drawer__tab--active bg-surface text-primary shadow-sm' : 'text-secondary hover:text-primary'} inline-flex h-8 items-center justify-center gap-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer"
+        class="profile-drawer__tab {activeTab === 'custom' ? 'profile-drawer__tab--active bg-surface text-primary shadow-sm' : 'text-secondary hover:text-primary'} inline-flex h-8 items-center justify-center gap-1 rounded-md text-[11.5px] font-medium transition-colors cursor-pointer"
       >
-        <Sliders class="h-3.5 w-3.5" />
-        <span>Налаштування</span>
+        <Sliders class="h-3.5 w-3.5 shrink-0" />
+        <span>Профіль</span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        aria-selected={activeTab === 'sync'}
+        onclick={() => (activeTab = 'sync')}
+        class="profile-drawer__tab {activeTab === 'sync' ? 'profile-drawer__tab--active bg-surface text-primary shadow-sm' : 'text-secondary hover:text-primary'} inline-flex h-8 items-center justify-center gap-1 rounded-md text-[11.5px] font-medium transition-colors cursor-pointer"
+      >
+        <Cloud class="h-3.5 w-3.5 shrink-0 {workspace ? 'text-emerald-400' : ''}" />
+        <span>Синхр.</span>
       </button>
     </div>
 
@@ -318,6 +334,10 @@
           <Sparkles class="h-3.5 w-3.5" />
           <span>Розібрати CV і перейти до перевірки</span>
         </Button>
+      </div>
+    {:else if activeTab === 'sync'}
+      <div role="tabpanel" class="profile-drawer__sync">
+        <ProfileWorkspaceSyncTab {workspace} />
       </div>
     {:else}
       <div role="tabpanel" class="profile-drawer__custom space-y-4">
@@ -396,22 +416,30 @@
   </div>
 
   {#snippet footer()}
-    <div class="profile-drawer__footer space-y-2.5">
-      <div class="profile-drawer__summary flex items-center justify-between text-[11px]">
-        <span class="text-text-muted">Обрано:</span>
-        <span class="font-mono tabular-nums text-primary">{summaryText}</span>
-      </div>
-
-      <div class="profile-drawer__actions flex items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" disabled={saving} onclick={clearProfile}>
-          <RotateCcw class="h-3.5 w-3.5" />
-          <span>Нейтрально</span>
-        </Button>
-
-        <Button variant="primary" size="sm" disabled={saving} onclick={saveProfile}>
-          {saving ? 'Збереження…' : 'Застосувати'}
+    {#if activeTab === 'sync'}
+      <div class="flex items-center justify-end">
+        <Button variant="secondary" size="sm" onclick={onClose}>
+          Закрити
         </Button>
       </div>
-    </div>
+    {:else}
+      <div class="profile-drawer__footer space-y-2.5">
+        <div class="profile-drawer__summary flex items-center justify-between text-[11px]">
+          <span class="text-text-muted">Обрано:</span>
+          <span class="font-mono tabular-nums text-primary">{summaryText}</span>
+        </div>
+
+        <div class="profile-drawer__actions flex items-center justify-between gap-2">
+          <Button variant="ghost" size="sm" disabled={saving} onclick={clearProfile}>
+            <RotateCcw class="h-3.5 w-3.5" />
+            <span>Нейтрально</span>
+          </Button>
+
+          <Button variant="primary" size="sm" disabled={saving} onclick={saveProfile}>
+            {saving ? 'Збереження…' : 'Застосувати'}
+          </Button>
+        </div>
+      </div>
+    {/if}
   {/snippet}
 </Drawer>

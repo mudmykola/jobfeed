@@ -7,6 +7,7 @@ import {
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { jobs } from '../../schema/jobs.ts';
 import { sources } from '../../schema/sources.ts';
+import { userJobStates } from '../../schema/userJobStates.ts';
 
 export interface CreateManualJobInput {
   title: string;
@@ -22,7 +23,8 @@ export interface CreateManualJobInput {
 
 export async function createManualJob(
   db: JobFeedDb,
-  input: CreateManualJobInput
+  input: CreateManualJobInput,
+  workspaceId: string
 ): Promise<JobRecord> {
   // Гарантуємо наявність системного джерела 'manual' для FK
   await db
@@ -57,6 +59,9 @@ export async function createManualJob(
     }
   }
 
+  const appliedAt =
+    status === 'applied' || status === 'interview' || status === 'offer' ? now : null;
+
   const inserted = await db
     .insert(jobs)
     .values({
@@ -73,19 +78,42 @@ export async function createManualJob(
       descriptionSnippet: cleanNotes ?? `${input.title.trim()} — ${input.company.trim()}`,
       fullDescription: cleanNotes,
       url: cleanUrl,
-      status,
-      notes: cleanNotes,
-      contact: cleanContact,
-      appliedAt: status === 'applied' || status === 'interview' || status === 'offer' ? now : null,
-      stageUpdatedAt: now,
+      status: 'new',
+      notes: null,
+      contact: null,
+      appliedAt: null,
+      stageUpdatedAt: null,
       publishedAt: now,
       createdAt: now
     })
     .returning();
 
   const row = inserted[0]!;
+
+  await db.insert(userJobStates).values({
+    workspaceId,
+    jobId: row.id,
+    status,
+    notes: cleanNotes,
+    contact: cleanContact,
+    skipReason: null,
+    skippedAt: null,
+    appliedAt,
+    firstResponseAt: null,
+    stageUpdatedAt: now,
+    createdAt: now
+  });
+
   return {
     ...row,
-    tags: Array.isArray(row.tags) ? row.tags : []
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    status,
+    notes: cleanNotes,
+    contact: cleanContact,
+    skipReason: null,
+    skippedAt: null,
+    appliedAt,
+    firstResponseAt: null,
+    stageUpdatedAt: now
   };
 }

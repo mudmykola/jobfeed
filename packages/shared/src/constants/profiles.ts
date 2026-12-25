@@ -1,6 +1,7 @@
 import type { ProfilePreset } from '../types/profile.ts';
 
 export const PROFILE_COOKIE_NAME = 'jobfeed_profile';
+export const WORKSPACE_COOKIE_NAME = 'jobfeed_ws';
 
 export const AVAILABLE_SKILLS: readonly string[] = [
   'Vue',

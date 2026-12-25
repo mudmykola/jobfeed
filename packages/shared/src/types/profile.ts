@@ -69,3 +69,12 @@ export interface ProfilePreset {
   description: string;
   profile: CandidateProfile | null;
 }
+
+export interface WorkspaceSummary {
+  id: string;
+  syncKey: string;
+  trackerCount: number;
+  skippedCount: number;
+  notesCount: number;
+  updatedAtMs: number;
+}

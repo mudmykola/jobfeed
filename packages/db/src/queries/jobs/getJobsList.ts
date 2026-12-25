@@ -23,11 +23,11 @@ import {
 } from '@jobfeed/shared';
 import {
   and,
-  count,
   desc,
   eq,
   gte,
   inArray,
+  isNotNull,
   lt,
   lte,
   ne,
@@ -36,8 +36,24 @@ import {
   type SQL
 } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
-import { jobs } from '../../schema/jobs.ts';
+import { jobs, type JobRow } from '../../schema/jobs.ts';
 import { scrapeRuns } from '../../schema/scrapeRuns.ts';
+import { userJobStates, type UserJobStateRow } from '../../schema/userJobStates.ts';
+
+function overlayWorkspaceState(row: JobRow, state: UserJobStateRow | null | undefined): JobRecord {
+  return {
+    ...row,
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    status: state?.status ?? 'new',
+    notes: state?.notes ?? null,
+    contact: state?.contact ?? null,
+    skipReason: state?.skipReason ?? null,
+    skippedAt: state?.skippedAt ?? null,
+    appliedAt: state?.appliedAt ?? null,
+    firstResponseAt: state?.firstResponseAt ?? null,
+    stageUpdatedAt: state?.stageUpdatedAt ?? null
+  };
+}
 
 export interface JobsListResult {
   items: JobRecord[];
@@ -238,7 +254,8 @@ function toUsdComparableSalary(job: JobRecord): number {
 export async function getJobsList(
   db: JobFeedDb,
   filters: JobsFilterParams = {},
-  profile: CandidateProfile | null = null
+  profile: CandidateProfile | null = null,
+  workspaceId: string | null = null
 ): Promise<JobsListResult> {
   const page = Math.max(1, filters.page ?? 1);
   const pageSize = Math.min(50, Math.max(1, filters.pageSize ?? DEFAULT_PAGE_SIZE));
@@ -256,12 +273,41 @@ export async function getJobsList(
       ? filters.since
       : null;
 
+  // Гість без простору ще не має жодних saved / applied / hidden записів
+  if (!workspaceId && filters.status && filters.status !== 'all' && filters.status !== 'new') {
+    return {
+      items: [],
+      total: 0,
+      page: 1,
+      pageSize,
+      totalPages: 1,
+      freshStamps: [],
+      shieldSummary: {
+        totalHidden: 0,
+        byShield: {
+          gamblingScam: 0,
+          excludeLead: 0,
+          excludeJunior: 0,
+          languageMismatch: 0
+        }
+      }
+    };
+  }
+
   const conditions: SQL[] = [];
 
-  if (filters.status && filters.status !== 'all') {
-    conditions.push(eq(jobs.status, filters.status));
+  if (workspaceId) {
+    // Приватні ручні вакансії видимі лише власнику простору
+    const visibilityClause = or(ne(jobs.source, 'manual'), isNotNull(userJobStates.jobId));
+    if (visibilityClause) conditions.push(visibilityClause);
+
+    if (filters.status && filters.status !== 'all') {
+      conditions.push(sql`coalesce(${userJobStates.status}, 'new') = ${filters.status}`);
+    } else {
+      conditions.push(sql`coalesce(${userJobStates.status}, 'new') != 'hidden'`);
+    }
   } else {
-    conditions.push(ne(jobs.status, 'hidden'));
+    conditions.push(ne(jobs.source, 'manual'));
   }
 
   if (filters.sources && filters.sources.length > 0) {
@@ -343,17 +389,30 @@ export async function getJobsList(
 
   const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
 
-  const rawRows = await db
-    .select()
-    .from(jobs)
-    .where(whereClause)
-    .orderBy(desc(jobs.publishedAt), desc(jobs.id))
-    .limit(300);
+  let normalizedRows: JobRecord[];
+  if (workspaceId) {
+    const joinedRows = await db
+      .select({ job: jobs, state: userJobStates })
+      .from(jobs)
+      .leftJoin(
+        userJobStates,
+        and(eq(userJobStates.jobId, jobs.id), eq(userJobStates.workspaceId, workspaceId))
+      )
+      .where(whereClause)
+      .orderBy(desc(jobs.publishedAt), desc(jobs.id))
+      .limit(300);
 
-  const normalizedRows: JobRecord[] = rawRows.map((row) => ({
-    ...row,
-    tags: Array.isArray(row.tags) ? row.tags : []
-  }));
+    normalizedRows = joinedRows.map((entry) => overlayWorkspaceState(entry.job, entry.state));
+  } else {
+    const rawRows = await db
+      .select()
+      .from(jobs)
+      .where(whereClause)
+      .orderBy(desc(jobs.publishedAt), desc(jobs.id))
+      .limit(300);
+
+    normalizedRows = rawRows.map((row) => overlayWorkspaceState(row, null));
+  }
 
   const merged = mergeCrossSourceDuplicates(normalizedRows);
 
@@ -450,19 +509,29 @@ export async function getJobsList(
 
 export async function getTrackerJobs(
   db: JobFeedDb,
-  profile: CandidateProfile | null = null
+  profile: CandidateProfile | null = null,
+  workspaceId: string | null = null
 ): Promise<JobRecord[]> {
-  const rows = await db
-    .select()
-    .from(jobs)
-    .where(inArray(jobs.status, [...TRACKER_STATUSES]))
-    .orderBy(desc(jobs.stageUpdatedAt), desc(jobs.appliedAt), desc(jobs.createdAt));
+  if (!workspaceId) return [];
 
-  return rows.map((row) => {
-    const normalized: JobRecord = {
-      ...row,
-      tags: Array.isArray(row.tags) ? row.tags : []
-    };
+  const rows = await db
+    .select({ job: jobs, state: userJobStates })
+    .from(userJobStates)
+    .innerJoin(jobs, eq(userJobStates.jobId, jobs.id))
+    .where(
+      and(
+        eq(userJobStates.workspaceId, workspaceId),
+        inArray(userJobStates.status, [...TRACKER_STATUSES])
+      )
+    )
+    .orderBy(
+      desc(userJobStates.stageUpdatedAt),
+      desc(userJobStates.appliedAt),
+      desc(userJobStates.createdAt)
+    );
+
+  return rows.map((entry) => {
+    const normalized = overlayWorkspaceState(entry.job, entry.state);
     return {
       ...normalized,
       relevance: scoreJobRelevance(normalized, profile)
@@ -627,22 +696,68 @@ export function summarizeActiveJobsForStats(
   };
 }
 
-export async function getJobsStats(db: JobFeedDb): Promise<JobsStats> {
+export async function getJobsStats(
+  db: JobFeedDb,
+  workspaceId: string | null = null
+): Promise<JobsStats> {
   const startedAt = Date.now();
 
   const [activeRows, latestRunRows] = await Promise.all([
-    db
-      .select({
-        source: jobs.source,
-        status: jobs.status,
-        tags: jobs.tags,
-        salaryMin: jobs.salaryMin,
-        salaryMax: jobs.salaryMax,
-        currency: jobs.currency,
-        createdAt: jobs.createdAt
-      })
-      .from(jobs)
-      .where(ne(jobs.status, 'hidden')),
+    workspaceId
+      ? db
+          .select({
+            source: jobs.source,
+            status: userJobStates.status,
+            tags: jobs.tags,
+            salaryMin: jobs.salaryMin,
+            salaryMax: jobs.salaryMax,
+            currency: jobs.currency,
+            createdAt: jobs.createdAt
+          })
+          .from(jobs)
+          .leftJoin(
+            userJobStates,
+            and(eq(userJobStates.jobId, jobs.id), eq(userJobStates.workspaceId, workspaceId))
+          )
+          .where(
+            and(
+              or(ne(jobs.source, 'manual'), isNotNull(userJobStates.jobId)),
+              sql`coalesce(${userJobStates.status}, 'new') != 'hidden'`
+            )
+          )
+          .then((rows) =>
+            rows.map<ActiveJobStatRow>((r) => ({
+              source: r.source,
+              status: r.status ?? 'new',
+              tags: r.tags,
+              salaryMin: r.salaryMin,
+              salaryMax: r.salaryMax,
+              currency: r.currency,
+              createdAt: r.createdAt
+            }))
+          )
+      : db
+          .select({
+            source: jobs.source,
+            tags: jobs.tags,
+            salaryMin: jobs.salaryMin,
+            salaryMax: jobs.salaryMax,
+            currency: jobs.currency,
+            createdAt: jobs.createdAt
+          })
+          .from(jobs)
+          .where(ne(jobs.source, 'manual'))
+          .then((rows) =>
+            rows.map<ActiveJobStatRow>((r) => ({
+              source: r.source,
+              status: 'new',
+              tags: r.tags,
+              salaryMin: r.salaryMin,
+              salaryMax: r.salaryMax,
+              currency: r.currency,
+              createdAt: r.createdAt
+            }))
+          ),
     db.select().from(scrapeRuns).orderBy(desc(scrapeRuns.createdAt)).limit(1)
   ]);
 
