@@ -34,6 +34,23 @@ if (mode === 'migrate') {
     .filter((file) => file.endsWith('.sql'))
     .sort();
 
+  const isBenignIdempotentDdlError = (err) => {
+    const msg = err instanceof Error ? err.message : String(err);
+    return /duplicate column name:|already exists/i.test(msg);
+  };
+
+  const splitSqlStatements = (sqlContent) => {
+    const withoutLineComments = sqlContent
+      .split(/\r?\n/)
+      .filter((line) => !line.trim().startsWith('--'))
+      .join('\n');
+
+    return withoutLineComments
+      .split(/-->\s*statement-breakpoint|;/i)
+      .map((chunk) => chunk.trim())
+      .filter(Boolean);
+  };
+
   let newlyApplied = 0;
 
   for (const file of files) {
@@ -43,20 +60,30 @@ if (mode === 'migrate') {
     }
 
     const sqlContent = fs.readFileSync(path.join(migrationsDir, file), 'utf8');
-    const statements = sqlContent
-      .split('--> statement-breakpoint')
-      .map((chunk) => chunk.trim())
-      .filter(Boolean);
+    const statements = splitSqlStatements(sqlContent);
 
     db.exec('BEGIN');
     try {
+      let skippedDdl = 0;
       for (const stmt of statements) {
-        db.exec(stmt);
+        try {
+          db.exec(stmt);
+        } catch (stmtErr) {
+          if (isBenignIdempotentDdlError(stmtErr)) {
+            skippedDdl += 1;
+            continue;
+          }
+          throw stmtErr;
+        }
       }
-      db.prepare('INSERT INTO d1_migrations (name) VALUES (?)').run(file);
+      db.prepare('INSERT OR IGNORE INTO d1_migrations (name) VALUES (?)').run(file);
       db.exec('COMMIT');
       newlyApplied += 1;
-      console.log(`✓ Applied migration: ${file}`);
+      console.log(
+        skippedDdl > 0
+          ? `✓ Applied migration: ${file} (${skippedDdl} existing DDL skipped)`
+          : `✓ Applied migration: ${file}`
+      );
     } catch (err) {
       db.exec('ROLLBACK');
       throw err;
