@@ -70,8 +70,8 @@ const DARK_FALLBACK: ChartTheme = {
   amber: '#fbbf24',
   rose: '#fb7185',
   zinc: '#71717a',
-  fontSans: 'Inter, system-ui, -apple-system, sans-serif',
-  fontMono: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace'
+  fontSans: '"Geologica", system-ui, -apple-system, sans-serif',
+  fontMono: '"Fira Code", ui-monospace, SFMono-Regular, monospace'
 };
 
 export function readChartTheme(): ChartTheme {
