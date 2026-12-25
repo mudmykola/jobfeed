@@ -66,7 +66,8 @@ function detectCloudflareRuntimeError(bodySample: string): string | null {
 async function runSingleProbe(
   baseUrl: string,
   target: { name: string; path: string; withProfileCookie?: boolean },
-  fetchImpl: typeof fetch
+  fetchImpl: typeof fetch,
+  webService?: Pick<Fetcher, 'fetch'> | null
 ): Promise<WatchdogProbeResult> {
   const startedAt = Date.now();
   const url = `${baseUrl}${target.path}`;
@@ -80,12 +81,16 @@ async function runSingleProbe(
       headers.Cookie = WATCHDOG_PROFILE_COOKIE;
     }
 
-    const res = await fetchImpl(url, {
+    const reqInit: RequestInit = {
       method: 'GET',
       headers,
       redirect: 'follow',
       signal: AbortSignal.timeout(PROBE_TIMEOUT_MS)
-    });
+    };
+
+    const res = webService
+      ? ((await webService.fetch(url, reqInit)) as unknown as Response)
+      : await fetchImpl(url, reqInit);
 
     const durationMs = Math.max(1, Date.now() - startedAt);
     const bodyText = await res.text().catch(() => '');
@@ -127,6 +132,7 @@ async function runSingleProbe(
  */
 export async function handleWebWatchdog(options: {
   webAppUrl?: string | null;
+  webService?: Pick<Fetcher, 'fetch'> | null;
   webhookUrl?: string | null;
   kv?: SlackKvStore | null;
   fetchFn?: typeof fetch;
@@ -135,7 +141,9 @@ export async function handleWebWatchdog(options: {
   const fetchImpl = options.fetchFn ?? fetch;
 
   const probes = await Promise.all(
-    PROBE_TARGETS.map((target) => runSingleProbe(baseUrl, target, fetchImpl))
+    PROBE_TARGETS.map((target) =>
+      runSingleProbe(baseUrl, target, fetchImpl, options.webService)
+    )
   );
 
   const failed = probes.filter((p) => !p.ok);

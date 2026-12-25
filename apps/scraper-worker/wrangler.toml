@@ -40,3 +40,7 @@ max_retries = 3
 
 [browser]
 binding = "BROWSER"
+
+[[services]]
+binding = "WEB_SERVICE"
+service = "jobfeed-web"

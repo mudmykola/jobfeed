@@ -24,6 +24,7 @@ export interface ScraperWorkerEnv {
   JSEARCH_API_KEY?: string;
   SLACK_WEBHOOK_URL?: string;
   WEB_APP_URL?: string;
+  WEB_SERVICE?: Fetcher;
 }
 
 export default {
@@ -73,6 +74,7 @@ export default {
       if (authError) return authError;
       const report = await handleWebWatchdog({
         webAppUrl: env.WEB_APP_URL,
+        webService: env.WEB_SERVICE,
         webhookUrl: env.SLACK_WEBHOOK_URL,
         kv: env.JOBFEED_DEDUP_KV
       });
@@ -111,6 +113,7 @@ export default {
       ctx.waitUntil(
         handleWebWatchdog({
           webAppUrl: env.WEB_APP_URL,
+          webService: env.WEB_SERVICE,
           webhookUrl: env.SLACK_WEBHOOK_URL,
           kv: env.JOBFEED_DEDUP_KV
         })
