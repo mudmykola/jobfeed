@@ -4,9 +4,11 @@
     PRE_APPLY_SKIP_REASONS,
     SKIP_REASON_SHORT_LABELS,
     type JobStatus,
+    type ProfileShields,
+    type ShieldKey,
     type SkipReason
   } from '@jobfeed/shared';
-  import { Ban, Check, EyeOff, Undo2, X } from 'lucide-svelte';
+  import { Ban, Check, EyeOff, ShieldAlert, Undo2, X } from 'lucide-svelte';
 
   export interface SkipToastState {
     jobId: number;
@@ -17,15 +19,18 @@
     actionVerb?: string;
     selectedReason: SkipReason | null;
     companyMuted?: boolean;
+    shieldEnabled?: ShieldKey | null;
     token: number;
   }
 
   interface Props {
     toast: SkipToastState | null;
     paused?: boolean;
+    shields?: ProfileShields;
     onUndo: (jobId: number) => void;
     onSelectReason: (jobId: number, reason: SkipReason) => void;
     onMuteCompany?: (company: string) => void;
+    onEnableShield?: (shield: ShieldKey) => void;
     onDismiss: () => void;
     onPauseChange: (paused: boolean) => void;
   }
@@ -33,9 +38,11 @@
   let {
     toast,
     paused = false,
+    shields,
     onUndo,
     onSelectReason,
     onMuteCompany,
+    onEnableShield,
     onDismiss,
     onPauseChange
   }: Props = $props();
@@ -43,11 +50,50 @@
   const availableReasons = $derived<readonly SkipReason[]>(
     toast?.context === 'post-apply' ? POST_APPLY_SKIP_REASONS : PRE_APPLY_SKIP_REASONS
   );
+
+  const showCompanyMutePrompt = $derived(
+    Boolean(
+      toast &&
+        toast.company &&
+        onMuteCompany &&
+        (toast.selectedReason === 'toxic' || toast.selectedReason === 'gambling_scam')
+    )
+  );
+
+  const suggestedShield = $derived.by<{
+    key: ShieldKey;
+    label: string;
+    doneLabel: string;
+  } | null>(() => {
+    if (!toast || !onEnableShield) return null;
+    if (toast.selectedReason === 'gambling_scam' && shields?.gamblingScam !== 'hide') {
+      return {
+        key: 'gamblingScam',
+        label: 'Авто-ховати гемблінг/скам',
+        doneLabel: 'Щит «Гемблінг / Скам» увімкнено (Авто-ховати)'
+      };
+    }
+    if (toast.selectedReason === 'level' && shields?.excludeLead !== 'hide') {
+      return {
+        key: 'excludeLead',
+        label: 'Авто-ховати Lead / Head',
+        doneLabel: 'Щит «Lead / Head» увімкнено (Авто-ховати)'
+      };
+    }
+    if (toast.selectedReason === 'language' && shields?.languageMismatch !== 'hide') {
+      return {
+        key: 'languageMismatch',
+        label: 'Авто-ховати невідповідну мову',
+        doneLabel: 'Мовний щит увімкнено (Авто-ховати)'
+      };
+    }
+    return null;
+  });
 </script>
 
 {#if toast}
   <div
-    class="skip-toast fixed bottom-5 left-1/2 z-40 w-[min(95vw,590px)] -translate-x-1/2 overflow-hidden rounded-card border border-border-strong bg-surface/95 shadow-2xl backdrop-blur-md"
+    class="skip-toast fixed bottom-5 left-1/2 z-40 w-[min(95vw,640px)] -translate-x-1/2 overflow-hidden rounded-card border border-border-strong bg-surface/95 shadow-2xl backdrop-blur-md"
     role="status"
     aria-live="polite"
     onmouseenter={() => onPauseChange(true)}
@@ -99,7 +145,7 @@
             type="button"
             onclick={() => onSelectReason(toast.jobId, reason)}
             aria-pressed={toast.selectedReason === reason}
-            class="skip-toast__reason-chip {toast.selectedReason === reason ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300' : reason === 'toxic' ? 'border-rose-500/30 bg-rose-500/8 text-rose-300 hover:border-rose-400 hover:bg-rose-500/15' : 'border-border-subtle bg-canvas/70 text-secondary hover:border-border-strong hover:text-primary'} inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer"
+            class="skip-toast__reason-chip {toast.selectedReason === reason ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300' : reason === 'toxic' || reason === 'gambling_scam' ? 'border-rose-500/30 bg-rose-500/8 text-rose-300 hover:border-rose-400 hover:bg-rose-500/15' : 'border-border-subtle bg-canvas/70 text-secondary hover:border-border-strong hover:text-primary'} inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer"
           >
             {#if toast.selectedReason === reason}
               <Check class="h-3 w-3" />
@@ -109,25 +155,43 @@
         {/each}
       </div>
 
-      {#if toast.selectedReason === 'toxic' && onMuteCompany && toast.company}
-        <div class="flex items-center justify-between gap-2 rounded-control border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px]">
+      {#if showCompanyMutePrompt || suggestedShield || toast.shieldEnabled}
+        <div class="flex flex-wrap items-center justify-between gap-2 rounded-control border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px]">
           <span class="text-rose-200">
-            {#if toast.companyMuted}
-              Компанію <strong>{toast.company}</strong> додано в ігнор-лист стрічки
-            {:else}
-              Більше не показувати вакансії <strong>{toast.company}</strong>?
+            {#if toast.shieldEnabled}
+              ✓ Щит активовано — подібні вакансії ховатимуться автоматично
+            {:else if toast.companyMuted}
+              ✓ Компанію <strong>{toast.company}</strong> додано в ігнор-лист стрічки
+            {:else if showCompanyMutePrompt}
+              Заблокувати <strong>{toast.company}</strong> або увімкнути авто-щит?
+            {:else if suggestedShield}
+              Ховати такі вакансії автоматично у стрічці?
             {/if}
           </span>
-          {#if !toast.companyMuted}
-            <button
-              type="button"
-              onclick={() => onMuteCompany(toast.company)}
-              class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-rose-400/50 bg-rose-500/20 px-2 text-[10.5px] font-medium text-rose-100 hover:bg-rose-500/30 cursor-pointer"
-            >
-              <EyeOff class="h-3 w-3" />
-              <span>Не показувати</span>
-            </button>
-          {/if}
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            {#if showCompanyMutePrompt && !toast.companyMuted && onMuteCompany}
+              <button
+                type="button"
+                onclick={() => onMuteCompany(toast.company)}
+                class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-rose-400/50 bg-rose-500/20 px-2 text-[10.5px] font-medium text-rose-100 hover:bg-rose-500/30 cursor-pointer"
+              >
+                <EyeOff class="h-3 w-3" />
+                <span>Не показувати «{toast.company}»</span>
+              </button>
+            {/if}
+
+            {#if suggestedShield && !toast.shieldEnabled && onEnableShield}
+              <button
+                type="button"
+                onclick={() => onEnableShield(suggestedShield.key)}
+                class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-amber-400/50 bg-amber-500/20 px-2 text-[10.5px] font-medium text-amber-100 hover:bg-amber-500/30 cursor-pointer"
+              >
+                <ShieldAlert class="h-3 w-3" />
+                <span>{suggestedShield.label}</span>
+              </button>
+            {/if}
+          </div>
         </div>
       {/if}
     </div>

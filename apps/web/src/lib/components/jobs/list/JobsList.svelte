@@ -6,6 +6,7 @@
     type JobSort,
     type JobStatus,
     type PresetFilterSnapshot,
+    type ShieldFilterSummary,
     type SkipNudge,
     type SourceSlug,
     type StackPreset,
@@ -19,6 +20,7 @@
   import JobsFreshBanner from './JobsFreshBanner.svelte';
   import JobsPagination from './JobsPagination.svelte';
   import JobsPresetsBar, { type FilterChipRemoveAction } from './JobsPresetsBar.svelte';
+  import JobsShieldBanner from './JobsShieldBanner.svelte';
   import SkipNudgeBanner from './SkipNudgeBanner.svelte';
 
   const PROCESSED_STATUS_SET = new Set<JobStatus>(['applied', 'interview', 'offer', 'rejected']);
@@ -47,12 +49,15 @@
     watermarkMs: number;
     undoSnapshot: MarkAllSeenUndoSnapshot | null;
     onlyNewActive?: boolean;
+    shieldSummary?: ShieldFilterSummary;
+    showShielded?: boolean;
     getJobFreshness?: (job: JobRecord) => FreshnessLevel;
     onSelect: (job: JobRecord) => void;
     onStatusChange: (jobId: number, status: JobStatus) => void;
     onMarkJobRead?: (jobId: number) => void;
     onAcceptSkipNudge?: (nudge: SkipNudge) => void;
     onDismissSkipNudge?: (nudge: SkipNudge) => void;
+    onToggleShowShielded?: () => void;
     onTagClick: (tag: string) => void;
     onSortChange: (nextSort: JobSort) => void;
     onPresetSelect: (preset: StackPreset) => void;
@@ -90,12 +95,15 @@
     watermarkMs,
     undoSnapshot,
     onlyNewActive = false,
+    shieldSummary,
+    showShielded = false,
     getJobFreshness,
     onSelect,
     onStatusChange,
     onMarkJobRead,
     onAcceptSkipNudge,
     onDismissSkipNudge,
+    onToggleShowShielded,
     onTagClick,
     onSortChange,
     onPresetSelect,
@@ -230,6 +238,14 @@
     {onUndoMarkAllSeen}
     onSelectSource={onSelectFreshSource}
   />
+
+  {#if shieldSummary && onToggleShowShielded}
+    <JobsShieldBanner
+      summary={shieldSummary}
+      {showShielded}
+      {onToggleShowShielded}
+    />
+  {/if}
 
   {#if activeSkipNudge && onAcceptSkipNudge && onDismissSkipNudge}
     <SkipNudgeBanner

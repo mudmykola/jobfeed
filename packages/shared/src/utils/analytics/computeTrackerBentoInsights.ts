@@ -187,7 +187,10 @@ export function computeSkipNudges(
   const cutoff30d = nowMs - 30 * DAY_MS;
 
   const stackTagCounts = new Map<string, { display: string; stackCount: number; totalCount: number }>();
-  const companyCounts = new Map<string, { display: string; count: number; hasToxic: boolean }>();
+  const companyCounts = new Map<
+    string,
+    { display: string; count: number; hasToxic: boolean; hasGamblingScam: boolean }
+  >();
 
   for (const p of points) {
     if (p.status !== 'hidden' && p.status !== 'rejected') continue;
@@ -213,9 +216,15 @@ export function computeSkipNudges(
       const cleanCo = p.company.trim();
       const key = cleanCo.toLowerCase();
       if (!excludedSet.has(key)) {
-        const entry = companyCounts.get(key) ?? { display: cleanCo, count: 0, hasToxic: false };
+        const entry = companyCounts.get(key) ?? {
+          display: cleanCo,
+          count: 0,
+          hasToxic: false,
+          hasGamblingScam: false
+        };
         entry.count += 1;
         if (p.skipReason === 'toxic') entry.hasToxic = true;
+        if (p.skipReason === 'gambling_scam') entry.hasGamblingScam = true;
         companyCounts.set(key, entry);
       }
     }
@@ -235,12 +244,16 @@ export function computeSkipNudges(
   }
 
   for (const entry of companyCounts.values()) {
-    if (entry.hasToxic || entry.count >= 3) {
+    if (entry.hasToxic || entry.hasGamblingScam || entry.count >= 3) {
       nudges.push({
         kind: 'company',
         value: entry.display,
         count: entry.count,
-        reasonLabel: entry.hasToxic ? SKIP_REASON_LABELS.toxic : 'повторні скіпи компанії'
+        reasonLabel: entry.hasToxic
+          ? SKIP_REASON_LABELS.toxic
+          : entry.hasGamblingScam
+            ? SKIP_REASON_LABELS.gambling_scam
+            : 'повторні скіпи компанії'
       });
     }
   }
@@ -311,6 +324,7 @@ export function computeTrackerBentoInsights(
       ghosted: number;
       interviews: number;
       offers: number;
+      shieldedCount: number;
       salaries: number[];
       responseDays: number[];
     }
@@ -328,6 +342,7 @@ export function computeTrackerBentoInsights(
       ghosted: 0,
       interviews: 0,
       offers: 0,
+      shieldedCount: 0,
       salaries: [],
       responseDays: []
     });
@@ -431,6 +446,7 @@ export function computeTrackerBentoInsights(
       ghosted: 0,
       interviews: 0,
       offers: 0,
+      shieldedCount: 0,
       salaries: [],
       responseDays: []
     };
@@ -444,6 +460,7 @@ export function computeTrackerBentoInsights(
     if (isGhosted) src.ghosted += 1;
     if (isInterview) src.interviews += 1;
     if (p.status === 'offer') src.offers += 1;
+    if ((p.redFlagKinds?.length ?? 0) > 0) src.shieldedCount += 1;
     if (p.salaryUsd !== null && p.salaryUsd > 0 && p.status !== 'hidden') {
       src.salaries.push(p.salaryUsd);
     }
@@ -589,6 +606,7 @@ export function computeTrackerBentoInsights(
       offers: s.offers,
       ghostingRate: pct(s.ghosted, s.everApplied),
       medianResponseDays: computeMedianDecimal(s.responseDays),
+      shieldedCount: s.shieldedCount,
       medianSalaryUsd: computeMedian(s.salaries)
     }))
     .sort((a, b) => b.total - a.total);

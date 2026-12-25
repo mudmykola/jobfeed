@@ -20,6 +20,7 @@ export interface JobsFilterState {
   sort: JobSort;
   minScore: number | null;
   since: number | null;
+  showShielded: boolean;
   page: number;
   pageSize: number;
 }
@@ -37,6 +38,7 @@ export function createJobsFilterState(initial?: Partial<JobsFilterState>) {
     sort: initial?.sort ?? 'newest',
     minScore: initial?.minScore ?? null,
     since: initial?.since ?? null,
+    showShielded: initial?.showShielded ?? false,
     page: initial?.page ?? 1,
     pageSize: initial?.pageSize ?? 12
   });
@@ -53,6 +55,7 @@ export function createJobsFilterState(initial?: Partial<JobsFilterState>) {
     state.sort = next.sort ?? 'newest';
     state.minScore = next.minScore ?? null;
     state.since = next.since ?? null;
+    state.showShielded = next.showShielded ?? false;
     state.page = next.page ?? 1;
     state.pageSize = next.pageSize ?? 12;
   }
@@ -75,6 +78,9 @@ export function createJobsFilterState(initial?: Partial<JobsFilterState>) {
     }
     if (state.since !== null && state.since > 0) {
       params.set('since', String(state.since));
+    }
+    if (state.showShielded) {
+      params.set('showShielded', '1');
     }
     if (state.pageSize !== 12) params.set('pageSize', String(state.pageSize));
     if (state.page > 1) params.set('page', String(state.page));
@@ -181,6 +187,8 @@ export function parseFiltersFromUrl(url: URL): JobsFilterParams {
       ? Math.floor(Number(sinceRaw))
       : null;
 
+  const showShielded = url.searchParams.get('showShielded') === '1';
+
   const pageRaw = Number(url.searchParams.get('page') ?? '1');
   const page = Number.isFinite(pageRaw) && pageRaw >= 1 ? Math.floor(pageRaw) : 1;
 
@@ -200,6 +208,7 @@ export function parseFiltersFromUrl(url: URL): JobsFilterParams {
     sort,
     minScore,
     since,
+    showShielded,
     page,
     pageSize
   };

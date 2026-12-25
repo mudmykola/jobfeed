@@ -71,6 +71,12 @@ export const PROFILE_PRESETS: readonly ProfilePreset[] = [
       experienceYears: 4,
       preferredFormat: 'remote',
       englishLevel: 'a2',
+      shields: {
+        gamblingScam: 'hide',
+        excludeLead: 'warn',
+        excludeJunior: 'off',
+        languageMismatch: 'warn'
+      },
       stopWords: [
         'gambling',
         'casino',
@@ -99,6 +105,12 @@ export const PROFILE_PRESETS: readonly ProfilePreset[] = [
       experienceYears: 3,
       preferredFormat: 'remote',
       englishLevel: 'b2',
+      shields: {
+        gamblingScam: 'hide',
+        excludeLead: 'warn',
+        excludeJunior: 'off',
+        languageMismatch: 'warn'
+      },
       stopWords: ['gambling', 'arbitrage']
     }
   },
@@ -113,6 +125,12 @@ export const PROFILE_PRESETS: readonly ProfilePreset[] = [
       experienceYears: 4,
       preferredFormat: 'remote',
       englishLevel: 'b2',
+      shields: {
+        gamblingScam: 'hide',
+        excludeLead: 'warn',
+        excludeJunior: 'off',
+        languageMismatch: 'warn'
+      },
       stopWords: ['gambling', 'arbitrage']
     }
   }

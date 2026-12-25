@@ -68,6 +68,8 @@
           tags={job.tags}
           experienceYears={job.experienceYears}
           warnings={job.relevance?.warnings ?? []}
+          redFlags={job.redFlags ?? []}
+          shieldHiddenBy={job.shieldHiddenBy ?? null}
           {onTagClick}
         />
 
