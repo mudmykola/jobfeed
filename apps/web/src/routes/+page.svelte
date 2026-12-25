@@ -829,14 +829,6 @@
       return;
     }
 
-    if (event.key === '/') {
-      event.preventDefault();
-      const input = document.getElementById('global-job-search') as HTMLInputElement | null;
-      input?.focus();
-      input?.select();
-      return;
-    }
-
     if (event.key === '[') {
       event.preventDefault();
       handlePageChange(data.jobs.page - 1);
@@ -913,7 +905,6 @@
 
   <div class="dashboard-page__content flex flex-col gap-5 lg:flex-row">
     <FiltersSidebar
-      bind:q={filterStore.state.q}
       bind:sources={filterStore.state.sources}
       bind:tags={filterStore.state.tags}
       bind:tagMode={filterStore.state.tagMode}

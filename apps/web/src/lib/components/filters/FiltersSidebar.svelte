@@ -11,12 +11,10 @@
   import Card from '$lib/components/ui/card/Card.svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
   import FilterSalaryRange from './FilterSalaryRange.svelte';
-  import FilterSearchInput from './FilterSearchInput.svelte';
   import FilterSourceSelect from './FilterSourceSelect.svelte';
   import FilterTagsSelect from './FilterTagsSelect.svelte';
 
   interface Props {
-    q: string;
     sources: SourceSlug[];
     tags: string[];
     tagMode: TagMatchMode;
@@ -35,7 +33,6 @@
   }
 
   let {
-    q = $bindable(''),
     sources = $bindable([]),
     tags = $bindable([]),
     tagMode = $bindable('any'),
@@ -101,8 +98,6 @@
         </Button>
       {/if}
     </div>
-
-    <FilterSearchInput bind:value={q} {onApply} />
 
     <FilterSourceSelect
       selected={sources}
@@ -193,9 +188,5 @@
         {/each}
       </Select>
     </div>
-
-    <Button variant="secondary" size="sm" class="filters-sidebar__apply w-full" onclick={onApply}>
-      Застосувати фільтри
-    </Button>
   </Card>
 </aside>
