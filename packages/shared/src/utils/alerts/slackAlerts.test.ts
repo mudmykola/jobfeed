@@ -136,4 +136,54 @@ describe('slackAlerts', () => {
     expect(store.has(buildAlertOpenKey('watchdog:web-down'))).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it('rejects non-webhook URLs, Workflow Builder /triggers/ URLs, and non-"ok" HTTP 200 HTML bodies', async () => {
+    const fetchMock = vi.fn(async () => new Response('<html>Sign in to Slack</html>', { status: 200 }));
+
+    const wrongHost = await notifySlackWithDedup({
+      webhookUrl: 'https://api.slack.com/apps/A12345/incoming-webhooks',
+      fetchFn: fetchMock as unknown as typeof fetch,
+      payload: {
+        service: 'jobfeed-web',
+        severity: 'critical',
+        title: 'Test',
+        message: 'Test',
+        fingerprint: 'test'
+      }
+    });
+    expect(wrongHost.sent).toBe(false);
+    expect(wrongHost.reason).toBe('invalid_webhook_url');
+    expect(wrongHost.detail).toContain('api.slack.com');
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const triggerUrl = await notifySlackWithDedup({
+      webhookUrl: 'https://hooks.slack.com/triggers/T00/12345/abcdef',
+      fetchFn: fetchMock as unknown as typeof fetch,
+      payload: {
+        service: 'jobfeed-web',
+        severity: 'critical',
+        title: 'Test',
+        message: 'Test',
+        fingerprint: 'test'
+      }
+    });
+    expect(triggerUrl.sent).toBe(false);
+    expect(triggerUrl.reason).toBe('invalid_webhook_url');
+    expect(triggerUrl.detail).toContain('Workflow Builder');
+
+    const html200 = await notifySlackWithDedup({
+      webhookUrl: 'https://hooks.slack.com/services/T00/B00/XXX',
+      fetchFn: fetchMock as unknown as typeof fetch,
+      payload: {
+        service: 'jobfeed-web',
+        severity: 'critical',
+        title: 'Test',
+        message: 'Test',
+        fingerprint: 'test'
+      }
+    });
+    expect(html200.sent).toBe(false);
+    expect(html200.reason).toBe('unexpected_response');
+    expect(html200.detail).toContain('Sign in to Slack');
+  });
 });

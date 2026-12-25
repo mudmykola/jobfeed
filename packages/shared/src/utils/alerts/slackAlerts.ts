@@ -30,8 +30,18 @@ export interface SlackKvStore {
 
 export interface SlackAlertResult {
   sent: boolean;
-  reason: 'sent' | 'no_webhook' | 'throttled' | 'no_open_incident' | 'http_error' | 'network_error';
+  reason:
+    | 'sent'
+    | 'no_webhook'
+    | 'invalid_webhook_url'
+    | 'throttled'
+    | 'no_open_incident'
+    | 'http_error'
+    | 'unexpected_response'
+    | 'network_error';
   status?: number;
+  /** Безпечна діагностика (хост/перший сегмент шляху або фрагмент відповіді, без секретів) */
+  detail?: string;
 }
 
 const DEFAULT_COOLDOWN_SECONDS: Record<'critical' | 'warning', number> = {
@@ -137,6 +147,52 @@ export function buildSlackAlertBody(payload: SlackAlertPayload, nowIso = new Dat
  * та автоматичним відстеженням відкритих інцидентів для 🟢 Resolved.
  * Ніколи не кидає винятків (безпечно для waitUntil та критичних шляхів).
  */
+export function validateSlackWebhookUrl(
+  rawUrl: string
+): { valid: true } | { valid: false; detail: string } {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return {
+      valid: false,
+      detail: 'Некоректний URL (очікується https://hooks.slack.com/services/T.../B.../...)'
+    };
+  }
+
+  const firstSegment = parsed.pathname.split('/').filter(Boolean)[0] ?? '';
+  const safeLocation = `${parsed.protocol}//${parsed.host}${firstSegment ? `/${firstSegment}/...` : '/'}`;
+
+  if (parsed.protocol !== 'https:') {
+    return { valid: false, detail: `Потрібен HTTPS Incoming Webhook, отримано ${safeLocation}` };
+  }
+
+  if (parsed.host !== 'hooks.slack.com' && parsed.host !== 'hooks.slack-gov.com') {
+    return {
+      valid: false,
+      detail: `Невірний хост (${safeLocation}). Потрібен Incoming Webhook вигляду https://hooks.slack.com/services/...`
+    };
+  }
+
+  if (parsed.pathname.startsWith('/triggers/')) {
+    return {
+      valid: false,
+      detail:
+        'Це URL Slack Workflow Builder (/triggers/...). Створіть класичний Incoming Webhook (https://hooks.slack.com/services/...)'
+    };
+  }
+
+  const segments = parsed.pathname.split('/').filter(Boolean);
+  if (segments[0] !== 'services' || segments.length < 4) {
+    return {
+      valid: false,
+      detail: `Неповний шлях Incoming Webhook (${safeLocation}). Очікується /services/T.../B.../...`
+    };
+  }
+
+  return { valid: true };
+}
+
 export async function notifySlackWithDedup(options: {
   webhookUrl?: string | null;
   kv?: SlackKvStore | null;
@@ -146,6 +202,11 @@ export async function notifySlackWithDedup(options: {
   const webhookUrl = options.webhookUrl?.trim();
   if (!webhookUrl) {
     return { sent: false, reason: 'no_webhook' };
+  }
+
+  const urlCheck = validateSlackWebhookUrl(webhookUrl);
+  if (!urlCheck.valid) {
+    return { sent: false, reason: 'invalid_webhook_url', detail: urlCheck.detail };
   }
 
   const { kv, payload } = options;
@@ -176,8 +237,24 @@ export async function notifySlackWithDedup(options: {
       signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS)
     });
 
+    const responseText = (await response.text().catch(() => '')).trim();
+
     if (!response.ok) {
-      return { sent: false, reason: 'http_error', status: response.status };
+      return {
+        sent: false,
+        reason: 'http_error',
+        status: response.status,
+        detail: sanitizeText(responseText || `HTTP ${response.status}`, 120)
+      };
+    }
+
+    if (responseText.toLowerCase() !== 'ok') {
+      return {
+        sent: false,
+        reason: 'unexpected_response',
+        status: response.status,
+        detail: sanitizeText(responseText || '(empty body)', 120)
+      };
     }
 
     if (kv && !payload.bypassDedup) {
@@ -195,8 +272,12 @@ export async function notifySlackWithDedup(options: {
       }
     }
 
-    return { sent: true, reason: 'sent', status: response.status };
-  } catch {
-    return { sent: false, reason: 'network_error' };
+    return { sent: true, reason: 'sent', status: response.status, detail: 'ok' };
+  } catch (err) {
+    return {
+      sent: false,
+      reason: 'network_error',
+      detail: err instanceof Error ? sanitizeText(err.message, 120) : 'Network error'
+    };
   }
 }
