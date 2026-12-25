@@ -5,6 +5,7 @@
     type TrackerBentoInsights
   } from '@jobfeed/shared';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
+  import StackDemandChart from './StackDemandChart.svelte';
 
   interface Props {
     insights: TrackerBentoInsights;
@@ -19,8 +20,6 @@
       name: getSourceConfig(item.source).name
     }))
   );
-
-  const topStacks = $derived(marketInsights.stacks.slice(0, 10));
 
   function fmtUsd(val: number | null): string {
     if (val === null) return '—';
@@ -111,49 +110,26 @@
     </div>
   </div>
 
-  <!-- Right (5 cols): Top Stack Demand & Salary -->
+  <!-- Right (5 cols): Top Stack Demand & Salary Chart -->
   <div class="flex flex-col rounded-card border border-border-subtle bg-surface p-3.5 lg:col-span-5 lg:min-h-0">
-    <div class="mb-2.5 flex items-center justify-between">
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
       <div>
         <h3 class="text-xs font-semibold text-primary">Попит по стеках ринку</h3>
-        <p class="text-[11px] text-text-muted">Топ-10 технологій за поточний період</p>
+        <p class="text-[11px] text-text-muted">Топ-10 технологій · медіана ЗП у тултіпі</p>
       </div>
-      <span class="font-mono tabular-nums text-[10.5px] text-text-muted">
-        {marketInsights.totalInSlice} актуал.
-      </span>
+      <div class="flex items-center gap-2.5 text-[10px] text-text-muted">
+        <span class="inline-flex items-center gap-1">
+          <span class="h-2 w-2 rounded-xs bg-emerald-400"></span>
+          Мій стек
+        </span>
+        <span class="inline-flex items-center gap-1">
+          <span class="h-2 w-2 rounded-xs bg-accent"></span>
+          Ринок
+        </span>
+        <span class="font-mono tabular-nums text-secondary">{marketInsights.totalInSlice} актуал.</span>
+      </div>
     </div>
 
-    <div class="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
-      {#if topStacks.length === 0}
-        <p class="py-6 text-center text-xs text-text-muted">Недостатньо даних за вибраний період</p>
-      {:else}
-        {#each topStacks as stack (stack.skill)}
-          <div class="space-y-1">
-            <div class="flex items-center justify-between gap-2 text-[11px]">
-              <span class="inline-flex items-center gap-1.5 truncate font-medium text-primary">
-                <span>{stack.skill}</span>
-                {#if stack.isProfileSkill}
-                  <span class="rounded bg-emerald-500/15 px-1 py-0.2 text-[9.5px] font-medium text-emerald-400">
-                    Мій стек
-                  </span>
-                {/if}
-              </span>
-              <span class="shrink-0 font-mono tabular-nums text-secondary">
-                {stack.count} ({stack.percent}%)
-                {#if stack.medianSalaryUsd}
-                  <span class="ml-1 text-emerald-400">{fmtUsd(stack.medianSalaryUsd)}</span>
-                {/if}
-              </span>
-            </div>
-            <div class="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                class="h-full rounded-full {stack.isProfileSkill ? 'bg-emerald-400/85' : 'bg-accent/75'}"
-                style="width: {Math.max(5, stack.percent)}%"
-              ></div>
-            </div>
-          </div>
-        {/each}
-      {/if}
-    </div>
+    <StackDemandChart stacks={marketInsights.stacks} />
   </div>
 </div>

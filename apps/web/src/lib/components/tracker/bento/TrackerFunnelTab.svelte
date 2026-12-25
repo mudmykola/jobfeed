@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { SkipNudge, TrackerBentoInsights } from '@jobfeed/shared';
   import { Ban, EyeOff, TrendingUp } from 'lucide-svelte';
+  import FunnelCascadeChart from './FunnelCascadeChart.svelte';
+  import SalaryComparisonChart from './SalaryComparisonChart.svelte';
 
   interface Props {
     insights: TrackerBentoInsights;
@@ -10,40 +12,6 @@
 
   let { insights, nudgeBusy = false, onAddExcludedKeyword }: Props = $props();
 
-  const maxFunnel = $derived(Math.max(1, insights.funnel[0]?.count ?? 1));
-  const salaryMax = $derived(
-    Math.max(
-      1,
-      insights.salaryComparison.appliedMedianUsd ?? 0,
-      insights.salaryComparison.savedMedianUsd ?? 0,
-      insights.salaryComparison.skippedMedianUsd ?? 0
-    )
-  );
-
-  const salaryRows = $derived([
-    {
-      id: 'applied',
-      label: 'Подані вакансії',
-      value: insights.salaryComparison.appliedMedianUsd,
-      samples: insights.salaryComparison.appliedSamples,
-      barClass: 'bg-accent'
-    },
-    {
-      id: 'saved',
-      label: 'Збережені',
-      value: insights.salaryComparison.savedMedianUsd,
-      samples: insights.salaryComparison.savedSamples,
-      barClass: 'bg-sky-400'
-    },
-    {
-      id: 'skipped',
-      label: 'Скіпнуті',
-      value: insights.salaryComparison.skippedMedianUsd,
-      samples: insights.salaryComparison.skippedSamples,
-      barClass: 'bg-rose-400/80'
-    }
-  ]);
-
   function fmtUsd(val: number | null): string {
     if (val === null) return '—';
     return `$${val.toLocaleString('en-US')}`;
@@ -51,10 +19,10 @@
 </script>
 
 <div class="tracker-funnel grid grid-cols-1 gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-12">
-  <!-- Left column (7 cols): Full Cascade Funnel + Role Conversion -->
+  <!-- Left column (7 cols): Full Cascade Funnel Chart + Role Conversion -->
   <div class="flex flex-col gap-3 lg:col-span-7 lg:min-h-0">
-    <div class="rounded-card border border-border-subtle bg-surface p-3.5">
-      <div class="mb-2.5 flex items-center justify-between">
+    <div class="flex flex-col rounded-card border border-border-subtle bg-surface p-3.5">
+      <div class="mb-2 flex items-center justify-between">
         <h3 class="text-xs font-semibold text-primary">Каскадна воронка (включно зі скіпами)</h3>
         <span class="font-mono tabular-nums text-[11px] text-text-muted">
           Скіпів: <strong class="text-rose-400">{insights.totalSkipped}</strong> · Відмов:
@@ -62,25 +30,7 @@
         </span>
       </div>
 
-      <div class="space-y-2">
-        {#each insights.funnel as stage (stage.id)}
-          <div class="grid grid-cols-[136px_1fr_92px] items-center gap-2.5 text-[11px]">
-            <span class="truncate font-medium text-secondary">{stage.label}</span>
-            <div class="h-2.5 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                class="h-full rounded-full transition-all duration-300 {stage.id === 'offer' ? 'bg-emerald-400' : stage.id === 'interview' ? 'bg-amber-400' : stage.id === 'applied' ? 'bg-accent' : stage.id === 'saved' ? 'bg-sky-400' : 'bg-zinc-500'}"
-                style="width: {Math.max(stage.count > 0 ? 4 : 0, Math.round((stage.count / maxFunnel) * 100))}%"
-              ></div>
-            </div>
-            <span class="text-right font-mono tabular-nums text-primary">
-              {stage.count}
-              <span class="text-[10px] text-text-muted">
-                ({stage.conversionFromPrev ?? stage.shareOfDiscovered}%)
-              </span>
-            </span>
-          </div>
-        {/each}
-      </div>
+      <FunnelCascadeChart stages={insights.funnel} />
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col rounded-card border border-border-subtle bg-surface p-3.5">
@@ -128,7 +78,7 @@
     </div>
   </div>
 
-  <!-- Right column (5 cols): Response Speed + Salary Comparison + Top Skipped Tags & Companies -->
+  <!-- Right column (5 cols): Response Speed + Salary Comparison Chart + Top Skipped Tags & Companies -->
   <div class="flex flex-col gap-3 lg:col-span-5 lg:min-h-0">
     <div class="grid grid-cols-3 gap-2">
       <div class="rounded-card border border-border-subtle bg-surface px-3 py-2">
@@ -153,30 +103,12 @@
     </div>
 
     <div class="rounded-card border border-border-subtle bg-surface p-3.5">
-      <div class="mb-2.5 flex items-center justify-between">
+      <div class="mb-2 flex items-center justify-between">
         <h3 class="text-xs font-semibold text-primary">ЗП: Подані vs Скіпнуті</h3>
         <span class="font-mono text-[10.5px] text-text-muted">Медіана USD</span>
       </div>
 
-      <div class="space-y-2.5">
-        {#each salaryRows as row (row.id)}
-          <div class="space-y-1">
-            <div class="flex items-center justify-between text-[11px]">
-              <span class="text-secondary">{row.label}</span>
-              <span class="font-mono tabular-nums text-primary">
-                {fmtUsd(row.value)}
-                <span class="text-[10px] text-text-muted">· n={row.samples}</span>
-              </span>
-            </div>
-            <div class="h-2 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                class="h-full rounded-full {row.barClass}"
-                style="width: {row.value ? Math.max(8, Math.round((row.value / salaryMax) * 100)) : 0}%"
-              ></div>
-            </div>
-          </div>
-        {/each}
-      </div>
+      <SalaryComparisonChart comparison={insights.salaryComparison} />
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col gap-3 rounded-card border border-border-subtle bg-surface p-3.5">
