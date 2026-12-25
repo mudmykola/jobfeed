@@ -1,11 +1,15 @@
 import type { BrowserWorker } from '@cloudflare/puppeteer';
-import type { ScrapeQueueMessage } from '@jobfeed/shared';
+import { notifySlackWithDedup, type ScrapeQueueMessage } from '@jobfeed/shared';
 import { handleIngest } from './handlers/ingest/handleIngest.ts';
 import { runDirectScrape } from './handlers/local/runDirectScrape.ts';
 import {
   handleMaintenanceGc,
   MAINTENANCE_GC_CRON
 } from './handlers/maintenance/handleMaintenanceGc.ts';
+import {
+  handleWebWatchdog,
+  WEB_WATCHDOG_CRON
+} from './handlers/monitoring/handleWebWatchdog.ts';
 import { handleQueueBatch } from './handlers/queue/handleQueueBatch.ts';
 import { handleCron } from './handlers/scheduled/handleCron.ts';
 import { requireBearerToken } from './services/auth/verifyBearerToken.ts';
@@ -18,6 +22,8 @@ export interface ScraperWorkerEnv {
   INGEST_TOKEN?: string;
   RSS2JSON_API_KEY?: string;
   JSEARCH_API_KEY?: string;
+  SLACK_WEBHOOK_URL?: string;
+  WEB_APP_URL?: string;
 }
 
 export default {
@@ -62,6 +68,37 @@ export default {
       return Response.json({ ok: true, ...report });
     }
 
+    if (request.method === 'POST' && url.pathname === '/maintenance/watchdog') {
+      const authError = requireBearerToken(request, env.INGEST_TOKEN);
+      if (authError) return authError;
+      const report = await handleWebWatchdog({
+        webAppUrl: env.WEB_APP_URL,
+        webhookUrl: env.SLACK_WEBHOOK_URL,
+        kv: env.JOBFEED_DEDUP_KV
+      });
+      return Response.json(report, { status: report.ok ? 200 : 503 });
+    }
+
+    if (request.method === 'POST' && url.pathname === '/maintenance/test-alert') {
+      const authError = requireBearerToken(request, env.INGEST_TOKEN);
+      if (authError) return authError;
+      const result = await notifySlackWithDedup({
+        webhookUrl: env.SLACK_WEBHOOK_URL,
+        kv: env.JOBFEED_DEDUP_KV,
+        payload: {
+          service: 'jobfeed-scraper-worker',
+          severity: 'resolved',
+          title: 'Тестовий алерт JobFeed',
+          message: 'Інтеграція зі Slack працює. Сповіщення про 5xx, Error 1102, падіння парсерів та GC активні.',
+          fingerprint: 'manual:test-alert',
+          bypassDedup: true,
+          actionUrl: env.WEB_APP_URL || 'https://jobfeed-web.sonysmile999.workers.dev',
+          actionLabel: 'Відкрити JobFeed'
+        }
+      });
+      return Response.json({ ok: result.sent, result }, { status: result.sent ? 200 : 502 });
+    }
+
     return Response.json({ error: 'Not Found' }, { status: 404 });
   },
 
@@ -70,17 +107,60 @@ export default {
     env: ScraperWorkerEnv,
     ctx: ExecutionContext
   ): Promise<void> {
-    if (controller.cron === MAINTENANCE_GC_CRON) {
+    if (controller.cron === WEB_WATCHDOG_CRON) {
       ctx.waitUntil(
-        handleMaintenanceGc(env.DB, {
-          dryRun: false,
-          triggeredBy: 'cron'
+        handleWebWatchdog({
+          webAppUrl: env.WEB_APP_URL,
+          webhookUrl: env.SLACK_WEBHOOK_URL,
+          kv: env.JOBFEED_DEDUP_KV
         })
       );
       return;
     }
 
-    ctx.waitUntil(handleCron(env.DB, env.SCRAPE_QUEUE, 'cron'));
+    if (controller.cron === MAINTENANCE_GC_CRON) {
+      ctx.waitUntil(
+        handleMaintenanceGc(env.DB, {
+          dryRun: false,
+          triggeredBy: 'cron'
+        }).catch(async (err) => {
+          const msg = err instanceof Error ? err.message : String(err);
+          await notifySlackWithDedup({
+            webhookUrl: env.SLACK_WEBHOOK_URL,
+            kv: env.JOBFEED_DEDUP_KV,
+            payload: {
+              service: 'jobfeed-scraper-worker',
+              severity: 'critical',
+              title: 'Помилка нічного Data Retention GC (03:00 UTC)',
+              message: msg,
+              fingerprint: 'gc:nightly-error',
+              cooldownSeconds: 3600
+            }
+          });
+          throw err;
+        })
+      );
+      return;
+    }
+
+    ctx.waitUntil(
+      handleCron(env.DB, env.SCRAPE_QUEUE, 'cron').catch(async (err) => {
+        const msg = err instanceof Error ? err.message : String(err);
+        await notifySlackWithDedup({
+          webhookUrl: env.SLACK_WEBHOOK_URL,
+          kv: env.JOBFEED_DEDUP_KV,
+          payload: {
+            service: 'jobfeed-scraper-worker',
+            severity: 'critical',
+            title: 'Помилка щогодинного Cron-диспетчера парсингу',
+            message: msg,
+            fingerprint: 'cron:hourly-dispatch-error',
+            cooldownSeconds: 3600
+          }
+        });
+        throw err;
+      })
+    );
   },
 
   async queue(

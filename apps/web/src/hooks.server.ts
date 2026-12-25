@@ -1,4 +1,5 @@
-import type { Handle } from '@sveltejs/kit';
+import { notifySlackWithDedup } from '@jobfeed/shared';
+import type { Handle, HandleServerError } from '@sveltejs/kit';
 
 let cachedLocalD1: D1Database | null = null;
 
@@ -152,4 +153,51 @@ export const handle: Handle = async ({ event, resolve }) => {
     response.headers.set('cache-control', 'private, no-store');
   }
   return response;
+};
+
+export const handleError: HandleServerError = ({ error, event, status, message }) => {
+  const errMsg = error instanceof Error ? error.message : String(error ?? message);
+  const stackLine =
+    error instanceof Error && error.stack
+      ? error.stack.split('\n')[1]?.trim() ?? ''
+      : '';
+
+  if (status >= 500) {
+    const webhookUrl = event.platform?.env?.SLACK_WEBHOOK_URL;
+    const kv = event.platform?.env?.JOBFEED_DEDUP_KV;
+
+    if (webhookUrl) {
+      const pathname = event.url.pathname || '/';
+      const baseUrl = event.platform?.env?.WEB_APP_URL?.replace(/\/+$/, '') || event.url.origin;
+      const notifyTask = notifySlackWithDedup({
+        webhookUrl,
+        kv,
+        payload: {
+          service: 'jobfeed-web',
+          severity: 'critical',
+          title: `HTTP ${status} на ${event.request.method} ${pathname}`,
+          message: errMsg || message || 'Неочікувана серверна помилка',
+          fingerprint: `web:${status}:${pathname}`,
+          cooldownSeconds: 1800,
+          fields: [
+            { label: 'Маршрут', value: `${event.request.method} ${pathname}` },
+            { label: 'Статус', value: String(status) },
+            ...(stackLine ? [{ label: 'Місце', value: stackLine }] : [])
+          ],
+          actionUrl: `${baseUrl}${pathname}`,
+          actionLabel: 'Відкрити сторінку'
+        }
+      });
+
+      if (event.platform?.ctx?.waitUntil) {
+        event.platform.ctx.waitUntil(notifyTask);
+      } else {
+        void notifyTask;
+      }
+    }
+  }
+
+  return {
+    message: status >= 500 ? 'Внутрішня помилка сервера' : message
+  };
 };
