@@ -1,6 +1,10 @@
 import type { BrowserWorker } from '@cloudflare/puppeteer';
 import { clearSourceCooldown, createDb, getSourceBySlug, setSourceCooldown } from '@jobfeed/db';
-import type { NormalizedJob, ScrapeQueueMessage } from '@jobfeed/shared';
+import {
+  notifySlackWithDedup,
+  type NormalizedJob,
+  type ScrapeQueueMessage
+} from '@jobfeed/shared';
 import { getParser } from '../../parsers/core/parserRegistry.ts';
 import {
   filterNewJobsWithKv,
@@ -23,6 +27,16 @@ export interface QueueHandlerEnv {
   BROWSER?: BrowserWorker;
   RSS2JSON_API_KEY?: string;
   JSEARCH_API_KEY?: string;
+  SLACK_WEBHOOK_URL?: string;
+  WEB_APP_URL?: string;
+}
+
+const ZERO_JOBS_ALERT_THRESHOLD = 3;
+const ZERO_STREAK_TTL_SECONDS = 60 * 60 * 24;
+const DEFAULT_WEB_URL = 'https://jobfeed-web.sonysmile999.workers.dev';
+
+function buildZeroStreakKey(source: string): string {
+  return `alert:zero_streak:${source}`;
 }
 
 export async function handleQueueBatch(
@@ -117,11 +131,80 @@ export async function handleQueueBatch(
       });
 
       await clearSourceCooldown(db, payload.source);
-
       await markJobsSeenInKv(env.JOBFEED_DEDUP_KV, enrichedJobs);
+
+      const sourcesPageUrl = `${(env.WEB_APP_URL || DEFAULT_WEB_URL).replace(/\/+$/, '')}/sources`;
+      const zeroKey = buildZeroStreakKey(payload.source);
+
+      if (parsedJobs.length > 0) {
+        // Скидаємо лічильник нульових прогонів та закриваємо відкриті інциденти джерела (🟢 Resolved)
+        await env.JOBFEED_DEDUP_KV.delete(zeroKey);
+        if (env.SLACK_WEBHOOK_URL) {
+          await Promise.all([
+            notifySlackWithDedup({
+              webhookUrl: env.SLACK_WEBHOOK_URL,
+              kv: env.JOBFEED_DEDUP_KV,
+              payload: {
+                service: 'jobfeed-scraper-worker',
+                severity: 'resolved',
+                title: `Джерело ${payload.source} відновило роботу`,
+                message: `Успішний збір: знайдено ${parsedJobs.length} вакансій (нових: ${enrichedJobs.length}).`,
+                fingerprint: `scraper:${payload.source}`,
+                actionUrl: sourcesPageUrl,
+                actionLabel: 'Відкрити /sources'
+              }
+            }),
+            notifySlackWithDedup({
+              webhookUrl: env.SLACK_WEBHOOK_URL,
+              kv: env.JOBFEED_DEDUP_KV,
+              payload: {
+                service: 'jobfeed-scraper-worker',
+                severity: 'resolved',
+                title: `Парсер ${payload.source} знову знаходить вакансії`,
+                message: `Знайдено ${parsedJobs.length} вакансій після серії нульових запусків.`,
+                fingerprint: `scraper:${payload.source}:zero-jobs`,
+                actionUrl: sourcesPageUrl,
+                actionLabel: 'Відкрити /sources'
+              }
+            })
+          ]);
+        }
+      } else if (env.SLACK_WEBHOOK_URL) {
+        // Тиха поломка селекторів: HTTP 200, але 3 запуски поспіль 0 вакансій
+        const prevStreak = Number((await env.JOBFEED_DEDUP_KV.get(zeroKey)) ?? '0') || 0;
+        const nextStreak = prevStreak + 1;
+        await env.JOBFEED_DEDUP_KV.put(zeroKey, String(nextStreak), {
+          expirationTtl: ZERO_STREAK_TTL_SECONDS
+        });
+
+        if (nextStreak >= ZERO_JOBS_ALERT_THRESHOLD) {
+          await notifySlackWithDedup({
+            webhookUrl: env.SLACK_WEBHOOK_URL,
+            kv: env.JOBFEED_DEDUP_KV,
+            payload: {
+              service: 'jobfeed-scraper-worker',
+              severity: 'warning',
+              title: `Тиха поломка парсера: ${payload.source} повернув 0 вакансій (${nextStreak}× поспіль)`,
+              message:
+                'Сторінка завантажилась без HTTP-помилки, але парсер не витягнув жодної вакансії. Ймовірно змінились CSS-селектори або формат відповіді.',
+              fingerprint: `scraper:${payload.source}:zero-jobs`,
+              cooldownSeconds: 60 * 60 * 6,
+              fields: [
+                { label: 'Джерело', value: payload.source },
+                { label: 'Нульових запусків підряд', value: String(nextStreak) },
+                { label: 'URL', value: payload.url }
+              ],
+              actionUrl: sourcesPageUrl,
+              actionLabel: 'Перевірити /sources'
+            }
+          });
+        }
+      }
+
       message.ack();
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown scraper error';
+      const sourcesPageUrl = `${(env.WEB_APP_URL || DEFAULT_WEB_URL).replace(/\/+$/, '')}/sources`;
 
       await saveParsedJobs({
         d1: env.DB,
@@ -138,11 +221,74 @@ export async function handleQueueBatch(
         const cooldownMs = computeCooldownDurationMs(error);
         const cooldownUntil = new Date(Date.now() + cooldownMs);
         await setSourceCooldown(db, payload.source, cooldownUntil);
+
+        if (env.SLACK_WEBHOOK_URL) {
+          await notifySlackWithDedup({
+            webhookUrl: env.SLACK_WEBHOOK_URL,
+            kv: env.JOBFEED_DEDUP_KV,
+            payload: {
+              service: 'jobfeed-scraper-worker',
+              severity: 'warning',
+              title: `Rate-Limit (HTTP 429) на джерелі ${payload.source}`,
+              message: errorMessage,
+              fingerprint: `scraper:${payload.source}`,
+              cooldownSeconds: 7200,
+              fields: [
+                { label: 'Джерело', value: payload.source },
+                { label: 'Cooldown до', value: cooldownUntil.toISOString() }
+              ],
+              actionUrl: sourcesPageUrl,
+              actionLabel: 'Відкрити /sources'
+            }
+          });
+        }
         message.ack();
       } else if (isRetryableError(error)) {
+        // Шлемо алерт лише коли вичерпуються ретраї (attempts >= 3), щоб не реагувати на разовий мережевий глітч
+        if (env.SLACK_WEBHOOK_URL && (message.attempts ?? 1) >= 3) {
+          await notifySlackWithDedup({
+            webhookUrl: env.SLACK_WEBHOOK_URL,
+            kv: env.JOBFEED_DEDUP_KV,
+            payload: {
+              service: 'jobfeed-scraper-worker',
+              severity: 'critical',
+              title: `Парсер ${payload.source} впав після ${message.attempts} спроб`,
+              message: errorMessage,
+              fingerprint: `scraper:${payload.source}`,
+              cooldownSeconds: 7200,
+              fields: [
+                { label: 'Джерело', value: payload.source },
+                { label: 'Спроба', value: String(message.attempts) },
+                { label: 'URL', value: payload.url }
+              ],
+              actionUrl: sourcesPageUrl,
+              actionLabel: 'Відкрити /sources'
+            }
+          });
+        }
         const retryDelay = payload.source === 'linkedin' ? 90 : 60;
         message.retry({ delaySeconds: retryDelay });
       } else {
+        if (env.SLACK_WEBHOOK_URL) {
+          await notifySlackWithDedup({
+            webhookUrl: env.SLACK_WEBHOOK_URL,
+            kv: env.JOBFEED_DEDUP_KV,
+            payload: {
+              service: 'jobfeed-scraper-worker',
+              severity: 'critical',
+              title: `Помилка парсера ${payload.source}`,
+              message: errorMessage,
+              fingerprint: `scraper:${payload.source}`,
+              cooldownSeconds: 7200,
+              fields: [
+                { label: 'Джерело', value: payload.source },
+                { label: 'URL', value: payload.url }
+              ],
+              actionUrl: sourcesPageUrl,
+              actionLabel: 'Відкрити /sources'
+            }
+          });
+        }
         message.ack();
       }
     }

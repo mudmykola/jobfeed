@@ -9,10 +9,14 @@ enabled = true
 [observability.traces]
 enabled = true
 
+[vars]
+WEB_APP_URL = "https://jobfeed-web.sonysmile999.workers.dev"
+
 [triggers]
-# 0 * * * * -> щогодинний парсинг джерел
-# 0 3 * * * -> нічний батчевий Data Retention & Garbage Collection (03:00 UTC)
-crons = ["0 * * * *", "0 3 * * *"]
+# */15 * * * * -> зовнішній Cross-Worker Watchdog для jobfeed-web (проти Error 1102 / 5xx)
+# 0 * * * *    -> щогодинний парсинг джерел
+# 0 3 * * *    -> нічний батчевий Data Retention & Garbage Collection (03:00 UTC)
+crons = ["*/15 * * * *", "0 * * * *", "0 3 * * *"]
 
 [[d1_databases]]
 binding = "DB"

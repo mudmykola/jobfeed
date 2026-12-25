@@ -32,6 +32,10 @@
   - Компактний `100vh` дашборд із 5 KPI-картками, періодом (`7д` / `30д` / `Усе`) та 4 вкладками: **Огляд**, **Воронка**, **Джерела**, **Канбан**.
   - **6 інтерактивних графіків на Chart.js v4:** активність (перемикач Bar/Area), каскадна воронка, пончик причин відсіву (Топ-4 + розкривний `Інші (+N)` у 2 колонки без вертикального скролу), сигнал vs шум джерел, порівняння ЗП та попит стеків.
   - **Аналітика Шортлиста та радари:** конверсія `Шортлист → Відгук %`, медіанний `Час до відгуку (Time-to-Apply)`, `Відсіяв після збереження %`, Ghosting Radar (`≥10д`), радар протухлих закладок (`≥7д`) і Drag & Drop Канбан із пріоритетною колонкою «Збережені».
+- **Алертинг у Slack та Cross-Worker Watchdog (24/7 моніторинг):**
+  - **Зовнішній Watchdog (`*/15 * * * *`):** `jobfeed-scraper-worker` кожні 15 хв перевіряє `/`, `/tracker`, `/sources` і SSR-шлях із профільним cookie + щитами (ловить навіть Cloudflare `Error 1102`, коли сам веб-воркер не може викликати `catch`).
+  - **Внутрішні алерти:** SvelteKit `handleError` (500-ки через non-blocking `waitUntil`), падіння парсерів / `HTTP 429` cooldown, **тиха поломка селекторів** (3 запуски поспіль із `0` вакансій) та помилки Cron / нічного GC.
+  - **KV анти-спам + Recovery:** дедуплікація інцидентів через `JOBFEED_DEDUP_KV` та автоматичне повідомлення **🟢 Resolved** після відновлення, плюс `POST /maintenance/test-alert` і `POST /maintenance/watchdog`.
 - **Конструктор джерел (`/sources`):**
   - Керування активними платформами, пошуковими URL (із серверним allowlist HTTPS-доменів), інтервалами синхронізації та моніторингом здоровʼя джерел.
 
@@ -69,9 +73,9 @@
 
 - **Frontend / BFF:** SvelteKit, Svelte 5 Runes, Tailwind CSS v4, **Chart.js v4** (tree-shaken), **Simple Icons**, Lucide Icons, TypeScript (`strict: true`)
 - **База даних:** Cloudflare D1 (SQLite), Drizzle ORM + **10 SQL-міграцій (`0000..0009`)** із цільовими та частковими індексами
-- **Фонова інфраструктура:** Cloudflare Workers, Cloudflare Queues, Cloudflare KV (TTL 45д), Cron Triggers (`0 * * * *` та `0 3 * * *`)
+- **Фонова інфраструктура:** Cloudflare Workers, Cloudflare Queues, Cloudflare KV (TTL 45д + дедуплікація Slack-алертів), Cron Triggers (`*/15 * * * *`, `0 * * * *` та `0 3 * * *`)
 - **Парсинг:** `linkedom`, `rss2json` API (DOU RSS), JSearch API (LinkedIn), нативний `fetch`
-- **Монорепозиторій і тестування:** `pnpm workspaces`, Vitest (**`30` файлів / `98` тестів**, включно з D1-інтеграцією та GC-тестами на реальному `node:sqlite`, регресійним тестом 10ms CPU-бюджету Workers), `svelte-check`
+- **Монорепозиторій і тестування:** `pnpm workspaces`, Vitest (**`32` файли / `102` тести**, включно з D1-інтеграцією та GC-тестами на реальному `node:sqlite`, Slack/Watchdog тестами та регресійним тестом 10ms CPU-бюджету Workers), `svelte-check`
 
 ---
 
@@ -147,9 +151,9 @@ pnpm scrape:local
    ```bash
    pnpm db:migrate:remote
    ```
-4. Встановіть секрети на `jobfeed-scraper-worker`:
+4. Встановіть секрети на `jobfeed-scraper-worker` (і `SLACK_WEBHOOK_URL` на `jobfeed-web` для SSR/API 5xx алертів):
    ```bash
-   # Захист HTTP-ендпоінтів воркера (/ingest, /trigger, /scrape-now, /maintenance/gc)
+   # Захист HTTP-ендпоінтів воркера (/ingest, /trigger, /scrape-now, /maintenance/*)
    pnpm --filter @jobfeed/scraper-worker exec wrangler secret put INGEST_TOKEN
 
    # Ключ rss2json.com для стабільного парсингу DOU RSS у Workers
@@ -157,21 +161,28 @@ pnpm scrape:local
 
    # Ключ JSearch (RapidAPI) для стабільного збору вакансій LinkedIn
    pnpm --filter @jobfeed/scraper-worker exec wrangler secret put JSEARCH_API_KEY
+
+   # Slack Incoming Webhook для алертів (5xx, Error 1102 Watchdog, парсери, GC)
+   pnpm --filter @jobfeed/scraper-worker exec wrangler secret put SLACK_WEBHOOK_URL
+   pnpm --filter @jobfeed/web exec wrangler secret put SLACK_WEBHOOK_URL
    ```
 5. Задеплойте воркер і веб-додаток:
    ```bash
    pnpm deploy:worker
    pnpm deploy:web
    ```
-6. Ручний dry-run аудит Data Retention GC (0 мутацій у БД):
+6. Ручні перевірки після деплою (`dry-run` GC, Watchdog та тест Slack):
    ```bash
    curl -sS -X POST "https://<your-worker>.workers.dev/maintenance/gc?dryRun=true" \
+     -H "Authorization: Bearer $INGEST_TOKEN"
+
+   curl -sS -X POST "https://<your-worker>.workers.dev/maintenance/test-alert" \
      -H "Authorization: Bearer $INGEST_TOKEN"
    ```
 
 ### Безпека
-- Секрети (`INGEST_TOKEN`, `RSS2JSON_API_KEY`, `JSEARCH_API_KEY`) зберігаються виключно в **Cloudflare Secrets** (локально — у `.env`, виключеному через `.gitignore`).
-- Усі мутуючі HTTP-ендпоінти `jobfeed-scraper-worker` (`/trigger`, `/scrape-now`, `/ingest`, `/maintenance/gc`) захищені constant-time перевіркою `Authorization: Bearer <INGEST_TOKEN>`.
+- Секрети (`INGEST_TOKEN`, `RSS2JSON_API_KEY`, `JSEARCH_API_KEY`, `SLACK_WEBHOOK_URL`) зберігаються виключно в **Cloudflare Secrets** (локально — у `.env`, виключеному через `.gitignore`).
+- Усі мутуючі HTTP-ендпоінти `jobfeed-scraper-worker` (`/trigger`, `/scrape-now`, `/ingest`, `/maintenance/gc`, `/maintenance/watchdog`, `/maintenance/test-alert`) захищені constant-time перевіркою `Authorization: Bearer <INGEST_TOKEN>`.
 - Ендпоінт `POST /maintenance/gc` працює у безпечному режимі `dryRun=true` за замовчуванням і потребує явного `?dryRun=false` для мутацій; нічний Cron ніколи не видаляє `saved`, `applied`, `interview`, `offer`, `rejected`, `manual` та воркспейси з профілем.
 - Ідентифікатор анонімного простору (`jobfeed_ws`) зберігається у `HttpOnly`, `SameSite=Lax`, `Secure` cookie; на `GET`-запитах нові простори не створюються (захист D1 від бот-спаму).
 - Збереження URL джерел у `/sources` перевіряється через серверний allowlist HTTPS-доменів (захист від SSRF), а ручні посилання валідуються на безпечний протокол.
