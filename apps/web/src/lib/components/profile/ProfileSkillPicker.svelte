@@ -1,6 +1,7 @@
 <script lang="ts">
   import { AVAILABLE_SKILLS } from '@jobfeed/shared';
   import { Plus, Search, Star, X } from 'lucide-svelte';
+  import TechIcon from '$lib/components/ui/tech/TechIcon.svelte';
 
   interface Props {
     coreSkills: string[];
@@ -94,6 +95,7 @@
           >
             <Star class="h-3 w-3 fill-emerald-400 text-emerald-400" />
           </button>
+          <TechIcon tag={skill} size="xs" />
           <span>{skill}</span>
           <button
             type="button"
@@ -118,6 +120,7 @@
           >
             <Star class="h-3 w-3" />
           </button>
+          <TechIcon tag={skill} size="xs" />
           <span>{skill}</span>
           <button
             type="button"
@@ -169,9 +172,10 @@
           type="button"
           aria-pressed="false"
           onclick={() => addSkill(skill)}
-          class="skill-picker__suggestion rounded-md border border-border-subtle bg-canvas px-2 py-0.5 text-[11px] font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+          class="skill-picker__suggestion inline-flex items-center gap-1 rounded-md border border-border-subtle bg-canvas px-2 py-0.5 text-[11px] font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         >
-          + {skill}
+          <TechIcon tag={skill} size="xs" />
+          <span>{skill}</span>
         </button>
       {/each}
     </div>

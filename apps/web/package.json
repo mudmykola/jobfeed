@@ -14,7 +14,8 @@
     "@jobfeed/db": "workspace:*",
     "@jobfeed/shared": "workspace:*",
     "chart.js": "^4.6.4",
-    "lucide-svelte": "^0.511.0"
+    "lucide-svelte": "^0.511.0",
+    "simple-icons": "^16.41.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250404.0",

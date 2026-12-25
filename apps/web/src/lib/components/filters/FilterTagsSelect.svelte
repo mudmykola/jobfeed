@@ -1,6 +1,8 @@
 <script lang="ts">
   import { AVAILABLE_SKILLS, POPULAR_TAGS, type TagMatchMode } from '@jobfeed/shared';
   import { ChevronDown, ChevronUp, Plus, Sparkles, X } from 'lucide-svelte';
+  import TechIcon from '$lib/components/ui/tech/TechIcon.svelte';
+  import { resolveTechIcon } from '$lib/components/ui/tech/techIconRegistry';
 
   interface Props {
     selected: string[];
@@ -199,9 +201,12 @@
         style="--tag-color: {getTagAccent(tag)}"
         aria-pressed={isSelected(tag)}
         onclick={() => toggleTag(tag)}
-        class="filter-tags__chip {isSelected(tag) ? 'filter-tags__chip--active' : ''} inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-all duration-150 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        title={isCoreSkill(tag) ? `${tag} · твій основний стек` : tag}
+        class="filter-tags__chip {isSelected(tag) ? 'filter-tags__chip--active' : isCoreSkill(tag) ? 'ring-1 ring-emerald-500/25' : ''} inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-all duration-150 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
-        {#if isCoreSkill(tag) && !isSelected(tag)}
+        {#if resolveTechIcon(tag)}
+          <TechIcon {tag} size="xs" />
+        {:else if isCoreSkill(tag) && !isSelected(tag)}
           <Sparkles class="filter-tags__core-icon h-2.5 w-2.5 shrink-0 opacity-80" aria-hidden="true" />
         {/if}
         <span class="filter-tags__chip-label">{tag}</span>
