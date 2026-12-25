@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { invalidateAll, replaceState } from '$app/navigation';
+  import { beforeNavigate, invalidateAll, replaceState } from '$app/navigation';
   import {
     computeMarketInsights,
     computeTrackerBentoInsights,
@@ -58,6 +58,25 @@
   let skipToastRemainingMs = 5000;
   let skipToastStartedAt = 0;
   let skipToastSeq = 0;
+  let pendingSkipSnapshot: JobRecord[] | null = null;
+
+  $effect(() => {
+    const handlePageHide = () => {
+      void commitPendingSkipToast({ keepalive: true });
+    };
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      if (skipToastTimer !== null) {
+        clearTimeout(skipToastTimer);
+        skipToastTimer = null;
+      }
+    };
+  });
+
+  beforeNavigate(() => {
+    void commitPendingSkipToast({ keepalive: true });
+  });
 
   $effect(() => {
     return () => {
@@ -209,8 +228,8 @@
     skipToastRemainingMs = durationMs;
     skipToastStartedAt = Date.now();
     skipToastTimer = setTimeout(() => {
-      skipToast = null;
       skipToastTimer = null;
+      void commitPendingSkipToast();
     }, durationMs);
   }
 
@@ -226,54 +245,117 @@
     }
   }
 
-  function handleDismissSkipToast() {
+  async function commitPendingSkipToast(
+    options: { keepalive?: boolean; skipInvalidate?: boolean } = {}
+  ) {
+    const pending = skipToast;
+    const rollbackSnapshot = pendingSkipSnapshot;
     clearSkipToastTimer();
     skipToast = null;
     skipToastPaused = false;
-  }
+    pendingSkipSnapshot = null;
+    if (!pending) return;
 
-  async function handleUndoSkipToast(jobId: number) {
-    const prevStatus = skipToast?.jobId === jobId ? skipToast.previousStatus : 'applied';
-    handleDismissSkipToast();
-    await handleMove(jobId, prevStatus, { silentToast: true });
-  }
-
-  async function handleSelectSkipReason(jobId: number, reason: SkipReason) {
-    if (skipToast?.jobId === jobId) {
-      skipToast = { ...skipToast, selectedReason: reason };
-    }
-    clearSkipToastTimer();
-
-    await fetch(`/api/jobs/${jobId}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ skipReason: reason })
-    });
-    await invalidateAll();
-
-    const closeDelay = reason === 'toxic' || reason === 'gambling_scam' ? 4500 : 800;
-    skipToastTimer = setTimeout(() => {
-      if (skipToast?.jobId === jobId) {
-        skipToast = null;
+    try {
+      const res = await fetch(`/api/jobs/${pending.jobId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: Boolean(options.keepalive),
+        body: JSON.stringify({
+          status: pending.targetStatus,
+          ...(pending.selectedReason ? { skipReason: pending.selectedReason } : {})
+        })
+      });
+      if (!res.ok && !options.keepalive && rollbackSnapshot) {
+        localJobs = rollbackSnapshot;
+        return;
       }
-      skipToastTimer = null;
-    }, closeDelay);
+      if (!options.keepalive && !options.skipInvalidate) {
+        await invalidateAll();
+      }
+    } catch {
+      if (!options.keepalive && rollbackSnapshot) {
+        localJobs = rollbackSnapshot;
+      }
+    }
+  }
+
+  function handleUndoSkipToast(jobId: number) {
+    if (skipToast?.jobId !== jobId) return;
+    clearSkipToastTimer();
+    skipToast = null;
+    skipToastPaused = false;
+    if (pendingSkipSnapshot) {
+      localJobs = pendingSkipSnapshot;
+      pendingSkipSnapshot = null;
+    }
+  }
+
+  function handleConfirmSkipToast(jobId: number) {
+    if (skipToast?.jobId !== jobId) return;
+    void commitPendingSkipToast();
+  }
+
+  function handleSelectSkipReason(jobId: number, reason: SkipReason) {
+    if (!skipToast || skipToast.jobId !== jobId) return;
+    const nextReason: SkipReason | null = skipToast.selectedReason === reason ? null : reason;
+    const nextDuration =
+      nextReason === null
+        ? 4000
+        : nextReason === 'toxic' || nextReason === 'gambling_scam'
+          ? 5000
+          : 3000;
+
+    skipToast = {
+      ...skipToast,
+      selectedReason: nextReason,
+      durationMs: nextDuration,
+      token: ++skipToastSeq
+    };
+
+    if (skipToastPaused) {
+      skipToastRemainingMs = nextDuration;
+      clearSkipToastTimer();
+    } else {
+      startSkipToastCountdown(nextDuration);
+    }
   }
 
   async function handleMuteCompanyFromToast(company: string) {
+    const reasonLabel =
+      skipToast?.selectedReason === 'gambling_scam'
+        ? 'Гемблінг / Скам'
+        : 'Токсична компанія';
+    await commitPendingSkipToast({ skipInvalidate: true });
     await handleAcceptNudge({
       kind: 'company',
       value: company,
       count: 1,
-      reasonLabel: 'Токсична компанія'
+      reasonLabel
     });
-    if (skipToast && skipToast.company === company) {
-      skipToast = { ...skipToast, companyMuted: true };
-      clearSkipToastTimer();
-      skipToastTimer = setTimeout(() => {
-        skipToast = null;
-        skipToastTimer = null;
-      }, 1400);
+  }
+
+  function handleTrackerKeydown(event: KeyboardEvent) {
+    if (!skipToast) return;
+    const target = event.target as HTMLElement | null;
+    const isTyping =
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable);
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      handleUndoSkipToast(skipToast.jobId);
+      return;
+    }
+
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'z' && !event.shiftKey) {
+      if (!isTyping) {
+        event.preventDefault();
+        handleUndoSkipToast(skipToast.jobId);
+      }
     }
   }
 
@@ -286,6 +368,11 @@
     nextStatus: JobStatus,
     options: { silentToast?: boolean; presetSkipReason?: SkipReason } = {}
   ) {
+    // Якщо попередній скіп ще чекає у тості — фіксуємо його в БД перед новою дією
+    if (skipToast && skipToast.jobId !== jobId) {
+      await commitPendingSkipToast({ skipInvalidate: true });
+    }
+
     const snapshot = localJobs.map((j) => ({ ...j }));
     const targetJob = localJobs.find((j) => j.id === jobId) ?? selectedJob;
 
@@ -312,6 +399,7 @@
           : { ...selectedJob, status: nextStatus };
     }
 
+    // Відкладений коміт для скіпів/відмов із тостом: у БД пишемо лише після таймера або «Готово»
     if (
       !options.silentToast &&
       targetJob &&
@@ -323,19 +411,23 @@
         targetJob.status === 'offer' ||
         Boolean(targetJob.appliedAt);
 
+      pendingSkipSnapshot = snapshot;
       skipToastPaused = false;
       skipToast = {
         jobId,
         title: targetJob.title,
         company: targetJob.company,
         previousStatus: targetJob.status,
+        targetStatus: nextStatus,
         context: wasApplied ? 'post-apply' : 'pre-apply',
         actionVerb: nextStatus === 'rejected' ? 'Перенесено у відмови' : 'Скіпнуто',
         selectedReason: options.presetSkipReason ?? null,
         companyMuted: false,
+        durationMs: 5000,
         token: ++skipToastSeq
       };
       startSkipToastCountdown(5000);
+      return;
     }
 
     busyJobId = jobId;
@@ -385,6 +477,8 @@
     await invalidateAll();
   }
 </script>
+
+<svelte:window onkeydown={handleTrackerKeydown} />
 
 <svelte:head>
   <title>Трекер і аналітика — JobFeed</title>
@@ -591,8 +685,8 @@
   toast={skipToast}
   paused={skipToastPaused}
   onUndo={handleUndoSkipToast}
+  onConfirm={handleConfirmSkipToast}
   onSelectReason={handleSelectSkipReason}
   onMuteCompany={handleMuteCompanyFromToast}
-  onDismiss={handleDismissSkipToast}
   onPauseChange={handleSkipToastPauseChange}
 />

@@ -15,11 +15,13 @@
     title: string;
     company: string;
     previousStatus: JobStatus;
+    targetStatus: JobStatus;
     context: 'pre-apply' | 'post-apply';
     actionVerb?: string;
     selectedReason: SkipReason | null;
     companyMuted?: boolean;
     shieldEnabled?: ShieldKey | null;
+    durationMs: number;
     token: number;
   }
 
@@ -28,10 +30,10 @@
     paused?: boolean;
     shields?: ProfileShields;
     onUndo: (jobId: number) => void;
+    onConfirm: (jobId: number) => void;
     onSelectReason: (jobId: number, reason: SkipReason) => void;
     onMuteCompany?: (company: string) => void;
     onEnableShield?: (shield: ShieldKey) => void;
-    onDismiss: () => void;
     onPauseChange: (paused: boolean) => void;
   }
 
@@ -40,10 +42,10 @@
     paused = false,
     shields,
     onUndo,
+    onConfirm,
     onSelectReason,
     onMuteCompany,
     onEnableShield,
-    onDismiss,
     onPauseChange
   }: Props = $props();
 
@@ -93,7 +95,7 @@
 
 {#if toast}
   <div
-    class="skip-toast fixed bottom-5 left-1/2 z-40 w-[min(95vw,640px)] -translate-x-1/2 overflow-hidden rounded-card border border-border-strong bg-surface/95 shadow-2xl backdrop-blur-md"
+    class="skip-toast fixed bottom-5 left-1/2 z-40 w-[min(95vw,660px)] -translate-x-1/2 overflow-hidden rounded-card border border-border-strong bg-surface/95 shadow-2xl backdrop-blur-md"
     role="status"
     aria-live="polite"
     onmouseenter={() => onPauseChange(true)}
@@ -115,7 +117,20 @@
         <div class="skip-toast__actions flex shrink-0 items-center gap-1.5">
           <button
             type="button"
+            onclick={() => onConfirm(toast.jobId)}
+            title="Підтвердити скіп зараз"
+            class="skip-toast__confirm inline-flex h-7 items-center gap-1 rounded-control border px-2 text-[11px] font-medium transition-colors cursor-pointer {toast.selectedReason
+              ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+              : 'border-border-subtle bg-canvas/80 text-secondary hover:border-border-strong hover:text-primary'}"
+          >
+            <Check class="h-3 w-3" />
+            <span>Готово</span>
+          </button>
+
+          <button
+            type="button"
             onclick={() => onUndo(toast.jobId)}
+            title="Скасувати скіп і повернути вакансію (⌘Z / Esc)"
             class="skip-toast__undo inline-flex h-7 items-center gap-1 rounded-control border border-accent/45 bg-accent/15 px-2.5 text-[11px] font-medium text-accent transition-colors hover:bg-accent/25 cursor-pointer"
           >
             <Undo2 class="h-3 w-3" />
@@ -127,9 +142,10 @@
 
           <button
             type="button"
-            onclick={onDismiss}
-            aria-label="Закрити сповіщення"
-            class="skip-toast__close inline-flex h-7 w-7 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
+            onclick={() => onUndo(toast.jobId)}
+            title="Скасувати скіп (Esc)"
+            aria-label="Скасувати скіп"
+            class="skip-toast__close inline-flex h-7 w-7 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-rose-500/15 hover:text-rose-300 cursor-pointer"
           >
             <X class="h-3.5 w-3.5" />
           </button>
@@ -200,6 +216,7 @@
       <div class="skip-toast__progress-track h-0.5 w-full bg-border-subtle/60">
         <div
           class="skip-toast__progress-bar h-full bg-accent/80 {paused ? 'skip-toast__progress-bar--paused' : ''}"
+          style="animation-duration: {toast.durationMs}ms"
         ></div>
       </div>
     {/key}

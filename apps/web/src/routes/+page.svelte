@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { goto, invalidateAll } from '$app/navigation';
+  import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
   import {
     applyPresetToFilters,
     resolveProfileShields,
@@ -93,8 +93,11 @@
   const visibleItems = $derived(
     data.jobs.items.filter((item) => !optimisticallySkippedIds.includes(item.id))
   );
+  const activeOptimisticSkipCount = $derived(
+    data.jobs.items.filter((item) => optimisticallySkippedIds.includes(item.id)).length
+  );
   const visibleTotal = $derived(
-    Math.max(0, data.jobs.total - optimisticallySkippedIds.length)
+    Math.max(0, data.jobs.total - activeOptimisticSkipCount)
   );
   const activeSkipNudge = $derived.by(() => {
     const dismissed = new Set(dismissedNudgeKeys);
@@ -158,6 +161,7 @@
     };
     const handlePageHide = () => {
       visitWatermark.persistVisitEnd();
+      void commitPendingSkip({ keepalive: true });
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
@@ -172,6 +176,10 @@
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
     };
+  });
+
+  beforeNavigate(() => {
+    void commitPendingSkip({ keepalive: true });
   });
 
   $effect(() => {
@@ -413,8 +421,8 @@
     skipToastRemainingMs = durationMs;
     skipToastStartedAt = Date.now();
     skipToastTimer = setTimeout(() => {
-      skipToast = null;
       skipToastTimer = null;
+      void commitPendingSkip();
     }, durationMs);
   }
 
@@ -430,54 +438,95 @@
     }
   }
 
-  function handleDismissSkipToast() {
+  /**
+   * Відкладений коміт скіпу: відправляє один атомарний PATCH у БД тільки після
+   * завершення таймера, натискання «Готово», наступного скіпу або виходу зі сторінки.
+   */
+  async function commitPendingSkip(
+    options: { keepalive?: boolean; skipInvalidate?: boolean } = {}
+  ) {
+    const pending = skipToast;
     clearSkipToastTimer();
     skipToast = null;
     skipToastPaused = false;
+    if (!pending) return;
+
+    const { jobId, targetStatus, selectedReason } = pending;
+    exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
+    if (!optimisticallySkippedIds.includes(jobId)) {
+      optimisticallySkippedIds = [...optimisticallySkippedIds, jobId];
+    }
+
+    try {
+      const response = await fetch(`/api/jobs/${jobId}/status`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: Boolean(options.keepalive),
+        body: JSON.stringify({
+          status: targetStatus,
+          ...(selectedReason ? { skipReason: selectedReason } : {})
+        })
+      });
+
+      if (!response.ok && !options.keepalive) {
+        optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
+        return;
+      }
+
+      if (!options.keepalive && !options.skipInvalidate) {
+        await invalidateAll();
+        optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
+      }
+    } catch {
+      if (!options.keepalive) {
+        optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
+      }
+    }
   }
 
-  async function handleUndoSkip(jobId: number) {
-    const previousStatus = skipToast?.jobId === jobId ? skipToast.previousStatus : 'new';
-    handleDismissSkipToast();
+  /**
+   * Скасування скіпу (×, «Скасувати», Esc, ⌘Z): миттєво повертає картку назад
+   * без жодного запиту в БД.
+   */
+  function handleUndoSkip(jobId: number) {
+    clearSkipToastTimer();
+    skipToast = null;
+    skipToastPaused = false;
     exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
     optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
-
-    const response = await fetch(`/api/jobs/${jobId}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: previousStatus, skipReason: null })
-    });
-    if (response.ok) {
-      await invalidateAll();
-    }
   }
 
-  async function handleSelectSkipReason(jobId: number, reason: SkipReason) {
-    if (skipToast?.jobId === jobId) {
-      skipToast = { ...skipToast, selectedReason: reason };
-    }
-    clearSkipToastTimer();
+  function handleConfirmSkip(jobId: number) {
+    if (skipToast?.jobId !== jobId) return;
+    void commitPendingSkip();
+  }
 
-    await fetch(`/api/jobs/${jobId}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ skipReason: reason })
-    });
+  function handleSelectSkipReason(jobId: number, reason: SkipReason) {
+    if (!skipToast || skipToast.jobId !== jobId) return;
 
-    // Якщо є контекстна 1-клік дія (ігнор компанії або увімкнення щита) — даємо 4.5с
+    const nextReason: SkipReason | null = skipToast.selectedReason === reason ? null : reason;
     const currentShields = resolveProfileShields(data.profile);
     const hasQuickFollowup =
-      reason === 'toxic' ||
-      reason === 'gambling_scam' ||
-      (reason === 'level' && currentShields.excludeLead !== 'hide') ||
-      (reason === 'language' && currentShields.languageMismatch !== 'hide');
-    const closeDelay = hasQuickFollowup ? 4500 : 750;
-    skipToastTimer = setTimeout(() => {
-      if (skipToast?.jobId === jobId) {
-        skipToast = null;
-      }
-      skipToastTimer = null;
-    }, closeDelay);
+      nextReason !== null &&
+      (nextReason === 'toxic' ||
+        nextReason === 'gambling_scam' ||
+        (nextReason === 'level' && currentShields.excludeLead !== 'hide') ||
+        (nextReason === 'language' && currentShields.languageMismatch !== 'hide'));
+
+    const nextDuration = nextReason === null ? 4000 : hasQuickFollowup ? 5000 : 3000;
+    skipToast = {
+      ...skipToast,
+      selectedReason: nextReason,
+      durationMs: nextDuration,
+      token: ++skipToastSeq
+    };
+
+    if (skipToastPaused) {
+      skipToastRemainingMs = nextDuration;
+      clearSkipToastTimer();
+    } else {
+      startSkipToastCountdown(nextDuration);
+    }
   }
 
   async function handleEnableShieldFromToast(shield: ShieldKey) {
@@ -495,39 +544,33 @@
       stopWords: current?.stopWords ?? []
     };
 
+    // Комітимо очікуючий скіп до оновлення профілю, щоб дані не загубились
+    await commitPendingSkip({ skipInvalidate: true });
+
     const res = await fetch('/api/profile', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(nextProfile)
     });
     if (res.ok) {
-      if (skipToast) {
-        skipToast = { ...skipToast, shieldEnabled: shield };
-      }
-      clearSkipToastTimer();
-      skipToastTimer = setTimeout(() => {
-        skipToast = null;
-        skipToastTimer = null;
-      }, 1500);
       await invalidateAll();
+      optimisticallySkippedIds = [];
     }
   }
 
   async function handleMuteCompanyFromToast(company: string) {
+    const reasonLabel =
+      skipToast?.selectedReason === 'gambling_scam'
+        ? 'Гемблінг / Скам'
+        : 'Токсична компанія';
+    await commitPendingSkip({ skipInvalidate: true });
     await handleAcceptSkipNudge({
       kind: 'company',
       value: company,
       count: 1,
-      reasonLabel: 'Токсична компанія'
+      reasonLabel
     });
-    if (skipToast && skipToast.company === company) {
-      skipToast = { ...skipToast, companyMuted: true };
-      clearSkipToastTimer();
-      skipToastTimer = setTimeout(() => {
-        skipToast = null;
-        skipToastTimer = null;
-      }, 1400);
-    }
+    optimisticallySkippedIds = [];
   }
 
   function handleDismissSkipNudge(nudge: SkipNudge) {
@@ -581,10 +624,15 @@
   async function handleStatusChange(jobId: number, status: JobStatus) {
     visitWatermark.markRead(jobId);
 
-    // Плавний оптимістичний Skip із Undo-тостом і 1-кліковими причинами
+    // Відкладений оптимістичний Skip: у БД пишемо лише після таймера або «Готово»
     if (status === 'hidden' && filterStore.state.status !== 'hidden') {
       const targetJob = visibleItems.find((item) => item.id === jobId);
       if (!targetJob || exitingJobIdsSet.has(jobId)) return;
+
+      // Якщо інший скіп ще чекав у тості — фіксуємо його в БД перед новим
+      if (skipToast && skipToast.jobId !== jobId) {
+        void commitPendingSkip({ skipInvalidate: true });
+      }
 
       if (drawerJob?.id === jobId) drawerJob = null;
       if (previewJobId === jobId) {
@@ -606,9 +654,11 @@
         title: targetJob.title,
         company: targetJob.company,
         previousStatus: targetJob.status,
+        targetStatus: 'hidden',
         context: wasApplied ? 'post-apply' : 'pre-apply',
         selectedReason: null,
         companyMuted: false,
+        durationMs: 5000,
         token: ++skipToastSeq
       };
       startSkipToastCountdown(5000);
@@ -619,23 +669,6 @@
           exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
         }
       }, 260);
-
-      try {
-        const response = await fetch(`/api/jobs/${jobId}/status`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ status: 'hidden' })
-        });
-        if (!response.ok) {
-          exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
-          optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
-          handleDismissSkipToast();
-        }
-      } catch {
-        exitingJobIdsList = exitingJobIdsList.filter((id) => id !== jobId);
-        optimisticallySkippedIds = optimisticallySkippedIds.filter((id) => id !== jobId);
-        handleDismissSkipToast();
-      }
       return;
     }
 
@@ -697,7 +730,10 @@
         target.isContentEditable);
 
     if (event.key === 'Escape') {
-      if (shortcutsOpen) {
+      if (skipToast) {
+        event.preventDefault();
+        handleUndoSkip(skipToast.jobId);
+      } else if (shortcutsOpen) {
         shortcutsOpen = false;
       } else if (drawerJob) {
         drawerJob = null;
@@ -911,9 +947,9 @@
   paused={skipToastPaused}
   shields={resolveProfileShields(data.profile)}
   onUndo={handleUndoSkip}
+  onConfirm={handleConfirmSkip}
   onSelectReason={handleSelectSkipReason}
   onMuteCompany={handleMuteCompanyFromToast}
   onEnableShield={handleEnableShieldFromToast}
-  onDismiss={handleDismissSkipToast}
   onPauseChange={handleSkipToastPauseChange}
 />
