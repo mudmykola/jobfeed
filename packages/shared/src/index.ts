@@ -17,3 +17,4 @@ export * from './utils/sources/groupScrapeRunsIntoCycles.ts';
 export * from './utils/filters/presets.ts';
 export * from './utils/freshness/freshness.ts';
 export * from './utils/freshness/appliedElapsed.ts';
+export * from './utils/freshness/savedAging.ts';

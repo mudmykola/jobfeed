@@ -2,6 +2,8 @@ import { SOURCE_SLUGS } from '../../constants/sources.ts';
 import {
   POST_APPLY_SKIP_REASONS,
   PRE_APPLY_SKIP_REASONS,
+  SAVE_INTENTS,
+  SAVE_INTENT_SHORT_LABELS,
   SKIP_REASON_LABELS,
   SKIP_REASON_SHORT_LABELS,
   SKIP_REASONS,
@@ -12,6 +14,8 @@ import {
   type MarketJobPoint,
   type RoleConversionStat,
   type SalaryComparisonStat,
+  type SaveIntent,
+  type ShortlistInsights,
   type SkipNudge,
   type SkipReason,
   type SkipReasonStat,
@@ -21,6 +25,7 @@ import {
 import type { CandidateProfile } from '../../types/profile.ts';
 import type { SourceSlug } from '../../types/source.ts';
 import { GHOSTING_WAIT_DAYS } from '../freshness/appliedElapsed.ts';
+import { SAVED_AGING_WARN_DAYS, SAVED_EXPIRING_DAYS } from '../freshness/savedAging.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SUBMITTED_STATUSES = new Set<JobStatus>(['applied', 'interview', 'offer', 'rejected']);
@@ -81,7 +86,7 @@ function getEffectiveTimestampMs(point: MarketJobPoint): number {
     return point.stageUpdatedAtMs ?? point.appliedAtMs ?? point.createdAtMs;
   }
   if (point.status === 'saved') {
-    return point.stageUpdatedAtMs ?? point.createdAtMs;
+    return point.savedAtMs ?? point.stageUpdatedAtMs ?? point.createdAtMs;
   }
   return point.createdAtMs;
 }
@@ -311,6 +316,17 @@ export function computeTrackerBentoInsights(
   const activeWaitDaysList: number[] = [];
   const ghostCandidateIds: number[] = [];
 
+  // Shortlist (saved) lifecycle tracking
+  let everSavedCount = 0;
+  let savedToAppliedCount = 0;
+  let savedToSkippedCount = 0;
+  let agingWarningCount = 0;
+  let expiringCount = 0;
+  const expiringJobIds: number[] = [];
+  const agingJobIds: number[] = [];
+  const timeToApplyHoursList: number[] = [];
+  const intentCounts = new Map<SaveIntent | 'none', number>();
+
   const sourceAcc = new Map<
     SourceSlug,
     {
@@ -403,6 +419,38 @@ export function computeTrackerBentoInsights(
     if (p.status === 'offer') totalOffers += 1;
     if (p.status === 'rejected') totalRejected += 1;
     if (hadApplied) totalEverApplied += 1;
+
+    // Shortlist (saved) lifecycle metrics
+    const wasEverSaved = p.status === 'saved' || Boolean(p.savedAtMs);
+    if (wasEverSaved) {
+      everSavedCount += 1;
+      const savedTs = p.savedAtMs ?? (p.status === 'saved' ? (p.stageUpdatedAtMs ?? p.createdAtMs) : null);
+
+      if (p.status === 'saved') {
+        const intentKey: SaveIntent | 'none' = p.saveIntent ?? 'none';
+        intentCounts.set(intentKey, (intentCounts.get(intentKey) ?? 0) + 1);
+        if (savedTs) {
+          const savedDays = Math.max(0, (nowMs - savedTs) / DAY_MS);
+          if (savedDays >= SAVED_EXPIRING_DAYS) {
+            expiringCount += 1;
+            expiringJobIds.push(p.id);
+            agingJobIds.push(p.id);
+          } else if (savedDays >= SAVED_AGING_WARN_DAYS) {
+            agingWarningCount += 1;
+            agingJobIds.push(p.id);
+          }
+        }
+      } else if (hadApplied) {
+        savedToAppliedCount += 1;
+        const appliedForLag = p.appliedAtMs ?? p.stageUpdatedAtMs;
+        if (savedTs && appliedForLag && appliedForLag >= savedTs) {
+          const lagHours = (appliedForLag - savedTs) / (60 * 60 * 1000);
+          timeToApplyHoursList.push(lagHours);
+        }
+      } else if (p.status === 'hidden') {
+        savedToSkippedCount += 1;
+      }
+    }
 
     // Response speed & active wait tracking
     const appliedTs = p.appliedAtMs ?? (isSubmitted ? (p.stageUpdatedAtMs ?? p.createdAtMs) : null);
@@ -653,6 +701,37 @@ export function computeTrackerBentoInsights(
         ) / 10
       : null;
 
+  const shortlist: ShortlistInsights = {
+    currentSavedCount: totalSaved,
+    everSavedCount,
+    savedToAppliedCount,
+    savedToSkippedCount,
+    savedToAppliedRate: pct(savedToAppliedCount, everSavedCount),
+    savedToSkippedRate: pct(savedToSkippedCount, everSavedCount),
+    medianTimeToApplyHours: computeMedianDecimal(timeToApplyHoursList),
+    timeToApplySamples: timeToApplyHoursList.length,
+    agingWarningCount,
+    expiringCount,
+    expiringJobIds,
+    agingJobIds,
+    byIntent: [
+      ...SAVE_INTENTS.map((intent) => ({
+        intent,
+        label: SAVE_INTENT_SHORT_LABELS[intent],
+        count: intentCounts.get(intent) ?? 0
+      })).filter((item) => item.count > 0),
+      ...(intentCounts.get('none')
+        ? [
+            {
+              intent: 'none' as const,
+              label: 'Без тегу',
+              count: intentCounts.get('none') ?? 0
+            }
+          ]
+        : [])
+    ]
+  };
+
   return {
     period: options.period,
     totalDiscovered,
@@ -687,6 +766,7 @@ export function computeTrackerBentoInsights(
     salaryComparison,
     topSkippedTags,
     topSkippedCompanies,
-    nudges
+    nudges,
+    shortlist
   };
 }

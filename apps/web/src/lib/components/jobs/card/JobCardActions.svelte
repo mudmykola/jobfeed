@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { JobRecord, JobStatus } from '@jobfeed/shared';
-  import { Ban, Bookmark, CheckCircle2, ExternalLink, PanelRightOpen, RotateCcw } from 'lucide-svelte';
+  import { Ban, Bookmark, CheckCircle2, ExternalLink, PanelRightOpen, RotateCcw, Send } from 'lucide-svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
 
   interface Props {
@@ -15,6 +15,11 @@
 
   const isSaved = $derived(job.status === 'saved');
   const isApplied = $derived(job.status === 'applied');
+
+  function handleApplyAndOpen() {
+    onExternalOpen?.(job.id);
+    onStatusChange(job.id, 'applied');
+  }
 </script>
 
 <div class="job-card-actions flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle/80 pt-2.5">
@@ -25,21 +30,36 @@
       class="job-card-actions__save {isSaved ? 'job-card-actions__save--active' : ''}"
       disabled={busy}
       onclick={() => onStatusChange(job.id, isSaved ? 'new' : 'saved')}
+      title={isSaved ? 'Прибрати зі шортлиста (S)' : 'Зберегти у шортлист (S)'}
     >
       <Bookmark class="job-card-actions__icon h-3.5 w-3.5" />
-      <span class="job-card-actions__label">{isSaved ? 'Збережено' : 'Зберегти'}</span>
+      <span class="job-card-actions__label">{isSaved ? 'У шортлисті' : 'Зберегти'}</span>
     </Button>
 
-    <Button
-      variant={isApplied ? 'primary' : 'ghost'}
-      size="sm"
-      class="job-card-actions__apply {isApplied ? 'job-card-actions__apply--active' : ''}"
-      disabled={busy}
-      onclick={() => onStatusChange(job.id, isApplied ? 'new' : 'applied')}
-    >
-      <CheckCircle2 class="job-card-actions__icon h-3.5 w-3.5" />
-      <span class="job-card-actions__label">{isApplied ? 'Відгукнувся' : 'Відгук'}</span>
-    </Button>
+    {#if isSaved}
+      <a
+        href={job.url}
+        target="_blank"
+        rel="noreferrer"
+        onclick={handleApplyAndOpen}
+        title="Відкрити вакансію та одразу позначити як «Відгукнувся»"
+        class="job-card-actions__apply-open inline-flex h-8 items-center gap-1.5 rounded-control border border-emerald-500/45 bg-emerald-500/15 px-2.5 text-xs font-medium text-emerald-300 transition-colors hover:border-emerald-400 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+      >
+        <Send class="h-3 w-3" />
+        <span>Відгук + Оригінал</span>
+      </a>
+    {:else}
+      <Button
+        variant={isApplied ? 'primary' : 'ghost'}
+        size="sm"
+        class="job-card-actions__apply {isApplied ? 'job-card-actions__apply--active' : ''}"
+        disabled={busy}
+        onclick={() => onStatusChange(job.id, isApplied ? 'new' : 'applied')}
+      >
+        <CheckCircle2 class="job-card-actions__icon h-3.5 w-3.5" />
+        <span class="job-card-actions__label">{isApplied ? 'Відгукнувся' : 'Відгук'}</span>
+      </Button>
+    {/if}
 
     <Button
       variant="ghost"

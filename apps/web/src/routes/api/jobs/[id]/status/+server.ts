@@ -1,4 +1,10 @@
-import { SKIP_REASONS, type JobStatus, type SkipReason } from '@jobfeed/shared';
+import {
+  SAVE_INTENTS,
+  SKIP_REASONS,
+  type JobStatus,
+  type SaveIntent,
+  type SkipReason
+} from '@jobfeed/shared';
 import { error, json } from '@sveltejs/kit';
 import { getEnv } from '$lib/server/platform/getEnv';
 import { changeJobStatus } from '$lib/server/services/jobsService';
@@ -26,6 +32,7 @@ export const PATCH: RequestHandler = async ({ params, request, platform, cookies
   const body = (await request.json().catch(() => null)) as {
     status?: string;
     skipReason?: string | null;
+    saveIntent?: string | null;
     notes?: string | null;
     contact?: string | null;
     relatedJobIds?: unknown;
@@ -35,10 +42,11 @@ export const PATCH: RequestHandler = async ({ params, request, platform, cookies
     !body ||
     (body.status === undefined &&
       body.skipReason === undefined &&
+      body.saveIntent === undefined &&
       body.notes === undefined &&
       body.contact === undefined)
   ) {
-    throw error(400, 'Передайте status, skipReason, notes або contact для оновлення');
+    throw error(400, 'Передайте status, skipReason, saveIntent, notes або contact для оновлення');
   }
 
   let validatedStatus: JobStatus | undefined;
@@ -57,6 +65,17 @@ export const PATCH: RequestHandler = async ({ params, request, platform, cookies
       validatedSkipReason = body.skipReason as SkipReason;
     } else {
       throw error(400, 'Некоректна причина скіпу');
+    }
+  }
+
+  let validatedSaveIntent: SaveIntent | null | undefined;
+  if (body.saveIntent !== undefined) {
+    if (body.saveIntent === null) {
+      validatedSaveIntent = null;
+    } else if ((SAVE_INTENTS as readonly string[]).includes(body.saveIntent)) {
+      validatedSaveIntent = body.saveIntent as SaveIntent;
+    } else {
+      throw error(400, 'Некоректний намір збереження');
     }
   }
 
@@ -82,6 +101,7 @@ export const PATCH: RequestHandler = async ({ params, request, platform, cookies
     {
       status: validatedStatus,
       skipReason: validatedSkipReason,
+      saveIntent: validatedSaveIntent,
       notes: body.notes,
       contact: body.contact,
       relatedJobIds: validatedRelatedJobIds

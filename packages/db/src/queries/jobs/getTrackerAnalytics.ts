@@ -219,6 +219,8 @@ export function computeTrackerAnalytics(
       status: job.status,
       skipReason: job.skipReason ?? null,
       skippedAtMs: job.skippedAt ? job.skippedAt.getTime() : null,
+      savedAtMs: job.savedAt ? job.savedAt.getTime() : null,
+      saveIntent: job.saveIntent ?? null,
       appliedAtMs: job.appliedAt ? job.appliedAt.getTime() : null,
       firstResponseAtMs: job.firstResponseAt ? job.firstResponseAt.getTime() : null,
       stageUpdatedAtMs: job.stageUpdatedAt ? job.stageUpdatedAt.getTime() : null,
@@ -318,6 +320,8 @@ export async function getTrackerAnalytics(
       contact: state?.contact ?? null,
       skipReason: state?.skipReason ?? null,
       skippedAt: state?.skippedAt ?? null,
+      savedAt: state?.savedAt ?? null,
+      saveIntent: state?.saveIntent ?? null,
       appliedAt: state?.appliedAt ?? null,
       firstResponseAt: state?.firstResponseAt ?? null,
       stageUpdatedAt: state?.stageUpdatedAt ?? null
@@ -338,6 +342,8 @@ export async function getTrackerAnalytics(
       contact: null,
       skipReason: null,
       skippedAt: null,
+      savedAt: null,
+      saveIntent: null,
       appliedAt: null,
       firstResponseAt: null,
       stageUpdatedAt: null

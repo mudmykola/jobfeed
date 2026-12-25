@@ -1,4 +1,4 @@
-import type { JobRecord, JobStatus, SkipReason } from '@jobfeed/shared';
+import type { JobRecord, JobStatus, SaveIntent, SkipReason } from '@jobfeed/shared';
 import { and, eq } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { jobs } from '../../schema/jobs.ts';
@@ -7,6 +7,7 @@ import { userJobStates } from '../../schema/userJobStates.ts';
 export interface UpdateJobPayload {
   status?: JobStatus;
   skipReason?: SkipReason | null;
+  saveIntent?: SaveIntent | null;
   notes?: string | null;
   contact?: string | null;
   relatedJobIds?: number[];
@@ -37,6 +38,8 @@ async function applySingleJobStatusUpdate(
   let nextContact: string | null = existing?.contact ?? null;
   let nextSkipReason: SkipReason | null = existing?.skipReason ?? null;
   let nextSkippedAt: Date | null = existing?.skippedAt ?? null;
+  let nextSavedAt: Date | null = existing?.savedAt ?? null;
+  let nextSaveIntent: SaveIntent | null = existing?.saveIntent ?? null;
   let nextAppliedAt: Date | null = existing?.appliedAt ?? null;
   let nextFirstResponseAt: Date | null = existing?.firstResponseAt ?? null;
   let nextStageUpdatedAt: Date | null = existing?.stageUpdatedAt ?? null;
@@ -48,12 +51,24 @@ async function applySingleJobStatusUpdate(
     nextStatus = payload.status;
     nextStageUpdatedAt = now;
 
-    if (payload.status === 'applied') {
+    if (payload.status === 'saved') {
+      nextSavedAt = nextSavedAt ?? now;
+      nextSkipReason = null;
+      nextSkippedAt = null;
+    } else if (payload.status === 'new') {
+      // Чистий відкат назад у new (Undo / роззбереження) стирає мітки шортлиста й скіпу
+      nextSavedAt = null;
+      nextSaveIntent = null;
+      nextSkipReason = null;
+      nextSkippedAt = null;
+    } else if (payload.status === 'applied') {
+      // Зберігаємо nextSavedAt / nextSaveIntent недоторканими для аналітики Saved -> Applied
       nextAppliedAt = nextAppliedAt ?? now;
       nextFirstResponseAt = null;
       nextSkipReason = null;
       nextSkippedAt = null;
     } else if (payload.status === 'hidden') {
+      // Зберігаємо nextSavedAt / nextSaveIntent для аналітики Saved -> Skipped
       nextSkippedAt = now;
     } else if (payload.status === 'rejected') {
       if (nextAppliedAt && !nextFirstResponseAt && payload.skipReason !== 'ghosting') {
@@ -80,6 +95,17 @@ async function applySingleJobStatusUpdate(
     }
   }
 
+  if (payload.saveIntent !== undefined) {
+    changed = true;
+    nextSaveIntent = payload.saveIntent;
+    if (nextStatus === 'saved' && !nextSavedAt) {
+      nextSavedAt = now;
+    }
+    if (payload.saveIntent !== null && payload.status === undefined) {
+      nextStageUpdatedAt = now;
+    }
+  }
+
   if (payload.notes !== undefined) {
     changed = true;
     const trimmed = payload.notes?.trim() ?? '';
@@ -99,6 +125,8 @@ async function applySingleJobStatusUpdate(
       nextContact === null &&
       nextSkipReason === null &&
       nextSkippedAt === null &&
+      nextSavedAt === null &&
+      nextSaveIntent === null &&
       nextAppliedAt === null &&
       nextFirstResponseAt === null &&
       job.source !== 'manual';
@@ -119,6 +147,8 @@ async function applySingleJobStatusUpdate(
           contact: nextContact,
           skipReason: nextSkipReason,
           skippedAt: nextSkippedAt,
+          savedAt: nextSavedAt,
+          saveIntent: nextSaveIntent,
           appliedAt: nextAppliedAt,
           firstResponseAt: nextFirstResponseAt,
           stageUpdatedAt: nextStageUpdatedAt ?? now,
@@ -132,6 +162,8 @@ async function applySingleJobStatusUpdate(
             contact: nextContact,
             skipReason: nextSkipReason,
             skippedAt: nextSkippedAt,
+            savedAt: nextSavedAt,
+            saveIntent: nextSaveIntent,
             appliedAt: nextAppliedAt,
             firstResponseAt: nextFirstResponseAt,
             stageUpdatedAt: nextStageUpdatedAt ?? now
@@ -148,6 +180,8 @@ async function applySingleJobStatusUpdate(
     contact: nextContact,
     skipReason: nextSkipReason,
     skippedAt: nextSkippedAt,
+    savedAt: nextSavedAt,
+    saveIntent: nextSaveIntent,
     appliedAt: nextAppliedAt,
     firstResponseAt: nextFirstResponseAt,
     stageUpdatedAt: nextStageUpdatedAt
@@ -170,7 +204,9 @@ export async function updateJobStatus(
   if (
     relatedJobIds &&
     relatedJobIds.length > 0 &&
-    (singlePayload.status !== undefined || singlePayload.skipReason !== undefined)
+    (singlePayload.status !== undefined ||
+      singlePayload.skipReason !== undefined ||
+      singlePayload.saveIntent !== undefined)
   ) {
     const uniqueRelated = Array.from(
       new Set(
@@ -184,7 +220,8 @@ export async function updateJobStatus(
         relatedId,
         {
           status: singlePayload.status,
-          skipReason: singlePayload.skipReason
+          skipReason: singlePayload.skipReason,
+          saveIntent: singlePayload.saveIntent
         },
         workspaceId
       );
@@ -192,4 +229,22 @@ export async function updateJobStatus(
   }
 
   return primary;
+}
+
+export async function batchUpdateJobStatus(
+  db: JobFeedDb,
+  jobIds: readonly number[],
+  payload: Omit<UpdateJobPayload, 'relatedJobIds'>,
+  workspaceId: string
+): Promise<number> {
+  const uniqueIds = Array.from(
+    new Set(jobIds.filter((id) => Number.isInteger(id) && id > 0))
+  ).slice(0, 50);
+
+  let updatedCount = 0;
+  for (const id of uniqueIds) {
+    const res = await applySingleJobStatusUpdate(db, id, payload, workspaceId);
+    if (res) updatedCount += 1;
+  }
+  return updatedCount;
 }

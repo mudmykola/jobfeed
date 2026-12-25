@@ -198,4 +198,67 @@ describe('computeTrackerBentoInsights', () => {
     const djinniSrc = res.sourceQuality.find((s) => s.source === 'djinni');
     expect(djinniSrc?.shieldedCount).toBe(1);
   });
+
+  it('computes shortlist conversion, median time-to-apply, saved->skipped rate, and aging/expiring radar', () => {
+    const HOUR = 60 * 60 * 1000;
+    const DAY = 24 * HOUR;
+    const points: MarketJobPoint[] = [
+      // Saved -> Applied after 12h
+      makePoint({
+        id: 41,
+        status: 'applied',
+        savedAtMs: now - 24 * HOUR,
+        appliedAtMs: now - 12 * HOUR,
+        stageUpdatedAtMs: now - 12 * HOUR
+      }),
+      // Saved -> Interview after 36h
+      makePoint({
+        id: 42,
+        status: 'interview',
+        savedAtMs: now - 60 * HOUR,
+        appliedAtMs: now - 24 * HOUR,
+        stageUpdatedAtMs: now - 6 * HOUR
+      }),
+      // Saved -> Skipped (changed mind)
+      makePoint({
+        id: 43,
+        status: 'hidden',
+        skipReason: 'salary',
+        savedAtMs: now - 3 * DAY,
+        skippedAtMs: now - 2 * DAY
+      }),
+      // Still saved, aging (4d, top)
+      makePoint({
+        id: 44,
+        status: 'saved',
+        saveIntent: 'top',
+        savedAtMs: now - 4 * DAY,
+        stageUpdatedAtMs: now - 4 * DAY
+      }),
+      // Still saved, expiring (9d, later)
+      makePoint({
+        id: 45,
+        status: 'saved',
+        saveIntent: 'later',
+        savedAtMs: now - 9 * DAY,
+        stageUpdatedAtMs: now - 9 * DAY
+      })
+    ];
+
+    const res = computeTrackerBentoInsights(points, { period: '30d', nowMs: now });
+    expect(res.shortlist.everSavedCount).toBe(5);
+    expect(res.shortlist.currentSavedCount).toBe(2);
+    expect(res.shortlist.savedToAppliedCount).toBe(2);
+    expect(res.shortlist.savedToAppliedRate).toBe(40);
+    expect(res.shortlist.savedToSkippedCount).toBe(1);
+    expect(res.shortlist.savedToSkippedRate).toBe(20);
+    expect(res.shortlist.medianTimeToApplyHours).toBe(24);
+    expect(res.shortlist.agingWarningCount).toBe(1);
+    expect(res.shortlist.expiringCount).toBe(1);
+    expect(res.shortlist.expiringJobIds).toEqual([45]);
+    expect(res.shortlist.byIntent).toEqual([
+      { intent: 'top', label: 'Топ', count: 1 },
+      { intent: 'later', label: 'На вечір', count: 1 }
+    ]);
+  });
 });

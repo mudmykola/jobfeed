@@ -13,7 +13,7 @@ import {
   pruneOrphanedOldJobs
 } from './getJobsList.ts';
 import { getDashboardSkipNudges, getTrackerAnalytics } from './getTrackerAnalytics.ts';
-import { updateJobStatus } from './updateJobStatus.ts';
+import { batchUpdateJobStatus, updateJobStatus } from './updateJobStatus.ts';
 import { upsertJobs } from './upsertJobs.ts';
 
 function sampleJob(index: number, overrides: Partial<NormalizedJob> = {}): NormalizedJob {
@@ -49,7 +49,7 @@ async function seedDefaultSource(db: ReturnType<typeof createDb>) {
     .onConflictDoNothing({ target: sources.slug });
 }
 
-describe('D1 SQLite integration (migrations 0000..0007 + multi-workspace)', () => {
+describe('D1 SQLite integration (migrations 0000..0008 + multi-workspace)', () => {
   it('applies all migrations, upserts jobs across chunks with precomputed metadata, and deduplicates', async () => {
     const { d1, sqlite } = createInMemoryD1();
     const db = createDb(d1);
@@ -360,6 +360,55 @@ describe('D1 SQLite integration (migrations 0000..0007 + multi-workspace)', () =
     // Hidden job stays hidden — zero resurrected 'new' cards
     const afterRescrape = await getJobsList(db, {}, null, ws.id);
     expect(afterRescrape.total).toBe(0);
+
+    sqlite.close();
+  });
+
+  it('tracks savedAt and saveIntent across saved -> applied/hidden, cleans on undo, prioritizes shortlist, and batch-cleans expired', async () => {
+    const { d1, sqlite } = createInMemoryD1();
+    const db = createDb(d1);
+    await seedDefaultSource(db);
+    await upsertJobs(db, [sampleJob(60), sampleJob(61), sampleJob(62)]);
+
+    const ws = await createWorkspace(db, null);
+    const catalog = await getJobsList(db, {}, null, ws.id);
+    const j1 = catalog.items.find((j) => j.externalId === 'ext-60')!;
+    const j2 = catalog.items.find((j) => j.externalId === 'ext-61')!;
+    const j3 = catalog.items.find((j) => j.externalId === 'ext-62')!;
+
+    // Save j1 with 'later' and j2 with 'top'
+    const saved1 = await updateJobStatus(db, j1.id, { status: 'saved', saveIntent: 'later' }, ws.id);
+    const saved2 = await updateJobStatus(db, j2.id, { status: 'saved', saveIntent: 'top' }, ws.id);
+    expect(saved1?.savedAt).toBeInstanceOf(Date);
+    expect(saved2?.saveIntent).toBe('top');
+
+    // Shortlist feed sorts 'top' before 'later'
+    const shortlist = await getJobsList(db, { status: 'saved' }, null, ws.id);
+    expect(shortlist.items.map((j) => j.id)).toEqual([j2.id, j1.id]);
+
+    // Moving saved -> applied preserves savedAt and saveIntent for shortlist analytics
+    const applied2 = await updateJobStatus(db, j2.id, { status: 'applied' }, ws.id);
+    expect(applied2?.savedAt?.getTime()).toBe(saved2?.savedAt?.getTime());
+    expect(applied2?.saveIntent).toBe('top');
+
+    // Save j3 then undo to 'new' -> clears savedAt/saveIntent and deletes row cleanly
+    await updateJobStatus(db, j3.id, { status: 'saved', saveIntent: 'research' }, ws.id);
+    const undone3 = await updateJobStatus(db, j3.id, { status: 'new' }, ws.id);
+    expect(undone3?.savedAt).toBeNull();
+    expect(undone3?.saveIntent).toBeNull();
+
+    // Batch-clean j1 to hidden preserves savedAt (for Saved -> Skipped analytics)
+    const cleaned = await batchUpdateJobStatus(db, [j1.id], { status: 'hidden' }, ws.id);
+    expect(cleaned).toBe(1);
+
+    const tracker = await getTrackerJobs(db, null, ws.id);
+    const analytics = await getTrackerAnalytics(db, tracker, null, ws.id);
+    const j1Point = analytics.marketPoints.find((p) => p.id === j1.id);
+    const j2Point = analytics.marketPoints.find((p) => p.id === j2.id);
+    expect(j1Point?.status).toBe('hidden');
+    expect(j1Point?.savedAtMs).toBe(saved1?.savedAt?.getTime());
+    expect(j2Point?.status).toBe('applied');
+    expect(j2Point?.savedAtMs).toBe(saved2?.savedAt?.getTime());
 
     sqlite.close();
   });

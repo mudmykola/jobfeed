@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    computeSavedAging,
     findFreshBoundaryIndex,
     type FreshnessLevel,
     type JobRecord,
@@ -12,7 +13,7 @@
     type StackPreset,
     type UnseenSummary
   } from '@jobfeed/shared';
-  import { ChevronLeft, ChevronRight, Keyboard } from 'lucide-svelte';
+  import { ArrowRight, Bookmark, ChevronLeft, ChevronRight, Flame, Keyboard, Trash2 } from 'lucide-svelte';
   import BrandLoader from '$lib/components/ui/loader/BrandLoader.svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
   import type { MarkAllSeenUndoSnapshot } from '$lib/stores/visitWatermark.svelte';
@@ -40,6 +41,8 @@
     filterState: PresetFilterSnapshot;
     pendingPresetId?: string | null;
     isLast24hActive?: boolean;
+    savedCount?: number;
+    cleaningExpired?: boolean;
     focusedIndex: number;
     selectedJobId?: number | null;
     busyJobId: number | null;
@@ -65,6 +68,8 @@
     onTagClick: (tag: string) => void;
     onSortChange: (nextSort: JobSort) => void;
     onPresetSelect: (preset: StackPreset) => void;
+    onToggleShortlist?: () => void;
+    onCleanupExpiredSaved?: (jobIds: number[]) => void;
     onRemoveFilterChip: (action: FilterChipRemoveAction) => void;
     onToggleOnlyNew?: () => void;
     onMarkAllSeen?: () => void;
@@ -88,6 +93,8 @@
     filterState,
     pendingPresetId = null,
     isLast24hActive = false,
+    savedCount = 0,
+    cleaningExpired = false,
     focusedIndex,
     selectedJobId = null,
     busyJobId,
@@ -113,6 +120,8 @@
     onTagClick,
     onSortChange,
     onPresetSelect,
+    onToggleShortlist,
+    onCleanupExpiredSaved,
     onRemoveFilterChip,
     onToggleOnlyNew,
     onMarkAllSeen,
@@ -138,6 +147,18 @@
     const idx = findFreshBoundaryIndex(itemFreshness);
     if (idx <= 0 || idx === firstProcessedIndex) return -1;
     return idx;
+  });
+
+  const shortlistSummary = $derived.by(() => {
+    if (statusFilter !== 'saved') return null;
+    let topCount = 0;
+    const expiringIds: number[] = [];
+    for (const job of items) {
+      if (job.saveIntent === 'top') topCount += 1;
+      const aging = computeSavedAging(job);
+      if (aging?.isExpiring) expiringIds.push(job.id);
+    }
+    return { topCount, expiringIds };
   });
 
   function isProcessed(job: JobRecord): boolean {
@@ -234,10 +255,54 @@
     {hasProfile}
     {pendingPresetId}
     {isLast24hActive}
+    {savedCount}
+    {onToggleShortlist}
     {onPresetSelect}
     onRemoveChip={onRemoveFilterChip}
     onResetAll={onResetFilters}
   />
+
+  {#if statusFilter === 'saved' && shortlistSummary}
+    <div class="shortlist-triage-bar flex flex-wrap items-center justify-between gap-2 rounded-card border border-sky-500/30 bg-sky-500/8 px-3 py-2 text-xs">
+      <div class="flex flex-wrap items-center gap-2 text-secondary">
+        <span class="inline-flex items-center gap-1.5 font-medium text-sky-200">
+          <Bookmark class="h-3.5 w-3.5 text-sky-400" />
+          <span>Шортлист відгуків</span>
+        </span>
+        <span class="text-border-strong">·</span>
+        <span class="text-[11px] text-text-muted">
+          Сортування: <strong class="text-secondary">Топ → Протухають → Свіжі</strong>
+        </span>
+        {#if shortlistSummary.topCount > 0}
+          <span class="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/12 px-1.5 py-0.5 font-mono text-[10.5px] text-amber-300">
+            <Flame class="h-2.5 w-2.5" />
+            <span>Топ: {shortlistSummary.topCount}</span>
+          </span>
+        {/if}
+      </div>
+
+      <div class="flex items-center gap-2">
+        {#if shortlistSummary.expiringIds.length > 0 && onCleanupExpiredSaved}
+          <button
+            type="button"
+            disabled={cleaningExpired}
+            onclick={() => onCleanupExpiredSaved(shortlistSummary.expiringIds)}
+            class="inline-flex h-7 items-center gap-1.5 rounded-control border border-rose-500/40 bg-rose-500/15 px-2.5 text-[11px] font-medium text-rose-200 transition-colors hover:bg-rose-500/25 disabled:opacity-50 cursor-pointer"
+          >
+            <Trash2 class="h-3 w-3" />
+            <span>Очистити протухлі &ge;7д ({shortlistSummary.expiringIds.length})</span>
+          </button>
+        {/if}
+        <a
+          href="/tracker?tab=board"
+          class="inline-flex h-7 items-center gap-1 rounded-control border border-border-subtle bg-surface px-2.5 text-[11px] font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary"
+        >
+          <span>Канбан</span>
+          <ArrowRight class="h-3 w-3" />
+        </a>
+      </div>
+    </div>
+  {/if}
 
   <JobsFreshBanner
     {unseenSummary}

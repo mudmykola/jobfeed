@@ -12,6 +12,7 @@ import type {
   SourceSlug
 } from '@jobfeed/shared';
 import {
+  compareShortlistPriority,
   detectActiveJobRedFlags,
   findMatchingStopWord,
   getBlockingShield,
@@ -49,6 +50,8 @@ function overlayWorkspaceState(row: JobRow, state: UserJobStateRow | null | unde
     contact: state?.contact ?? null,
     skipReason: state?.skipReason ?? null,
     skippedAt: state?.skippedAt ?? null,
+    savedAt: state?.savedAt ?? null,
+    saveIntent: state?.saveIntent ?? null,
     appliedAt: state?.appliedAt ?? null,
     firstResponseAt: state?.firstResponseAt ?? null,
     stageUpdatedAt: state?.stageUpdatedAt ?? null
@@ -231,6 +234,12 @@ export function mergeCrossSourceDuplicates(records: JobRecord[]): JobRecord[] {
     }
     if (preferIncomingStatus) {
       existing.status = job.status;
+    }
+    if (!existing.savedAt && job.savedAt) {
+      existing.savedAt = job.savedAt;
+    }
+    if (!existing.saveIntent && job.saveIntent) {
+      existing.saveIntent = job.saveIntent;
     }
     if (!existing.notes && job.notes) {
       existing.notes = job.notes;
@@ -516,11 +525,15 @@ export async function getJobsList(
   }
 
   const applyTieredRanking = !filters.status || filters.status === 'all';
-  enriched = sortJobsForFeed(enriched, {
-    sort,
-    hasProfile,
-    applyTieredRanking
-  });
+  if (filters.status === 'saved' && sort === 'newest') {
+    enriched = [...enriched].sort((a, b) => compareShortlistPriority(a, b));
+  } else {
+    enriched = sortJobsForFeed(enriched, {
+      sort,
+      hasProfile,
+      applyTieredRanking
+    });
+  }
 
   const total = enriched.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));

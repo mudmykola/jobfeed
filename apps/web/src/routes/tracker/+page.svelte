@@ -50,6 +50,7 @@
   let onlyStale = $state(false);
   let boardDisplayMode = $state<'kanban' | 'table'>('kanban');
   let nudgeBusy = $state(false);
+  let cleaningExpired = $state(false);
 
   // Post-apply Skip / Reject Toast state (Undo + Post-Apply Reasons + 1-click mute toxic company)
   let skipToast = $state<SkipToastState | null>(null);
@@ -123,6 +124,11 @@
 
   const ghostJobs = $derived.by(() => {
     const idSet = new Set(bentoInsights.ghostCandidateIds);
+    return localJobs.filter((j) => idSet.has(j.id));
+  });
+
+  const expiringSavedJobs = $derived.by(() => {
+    const idSet = new Set(bentoInsights.shortlist.expiringJobIds);
     return localJobs.filter((j) => idSet.has(j.id));
   });
 
@@ -390,6 +396,35 @@
     await handleMove(job.id, 'rejected', { presetSkipReason: 'ghosting' });
   }
 
+  async function handleCleanupExpiredSaved(jobIds: number[]) {
+    if (cleaningExpired || jobIds.length === 0) return;
+    cleaningExpired = true;
+    const idSet = new Set(jobIds);
+    const snapshot = localJobs.map((j) => ({ ...j }));
+    localJobs = localJobs.filter((j) => !idSet.has(j.id));
+    if (selectedJob && idSet.has(selectedJob.id)) {
+      selectedJob = null;
+    }
+    try {
+      await enqueueStatusWrite(async () => {
+        const res = await fetch('/api/jobs/batch-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jobIds, status: 'hidden' })
+        });
+        if (!res.ok) {
+          localJobs = snapshot;
+          return;
+        }
+        await invalidateAll();
+      });
+    } catch {
+      localJobs = snapshot;
+    } finally {
+      cleaningExpired = false;
+    }
+  }
+
   async function handleMove(
     jobId: number,
     nextStatus: JobStatus,
@@ -627,11 +662,14 @@
       <TrackerOverviewTab
         insights={bentoInsights}
         {ghostJobs}
+        {expiringSavedJobs}
         staleCount={data.analytics.staleCount}
         {nudgeBusy}
+        {cleaningExpired}
         onOpenTab={(t) => handleTabChange(t)}
         onOpenStaleBoard={handleOpenStaleBoard}
         onQuickGhostClose={handleQuickGhostClose}
+        onCleanupExpiredSaved={handleCleanupExpiredSaved}
         onAcceptNudge={handleAcceptNudge}
       />
     {:else if activeTab === 'funnel'}
@@ -700,9 +738,11 @@
             jobs={filteredJobs}
             staleIds={staleIdSet}
             {busyJobId}
+            {cleaningExpired}
             onSelect={(job) => (selectedJob = job)}
             onMove={handleMove}
             onQuickGhostClose={handleQuickGhostClose}
+            onCleanupExpiredSaved={handleCleanupExpiredSaved}
           />
         {:else}
           <TrackerTableView

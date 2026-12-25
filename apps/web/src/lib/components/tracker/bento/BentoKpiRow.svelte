@@ -62,7 +62,9 @@
       </span>
     </div>
     <p class="mt-0.5 truncate text-[10.5px] text-text-muted">
-      із <span class="font-mono tabular-nums">{insights.totalDiscovered}</span> знайдених
+      із <span class="font-mono tabular-nums">{insights.totalDiscovered}</span> знайдених{#if insights.shortlist.currentSavedCount > 0}
+        <span> · шортлист: <span class="font-mono tabular-nums text-sky-400">{insights.shortlist.currentSavedCount}</span></span>
+      {/if}
     </p>
   </div>
 
@@ -80,7 +82,9 @@
       </span>
     </div>
     <p class="mt-0.5 truncate text-[10.5px] text-text-muted">
-      тиждень: <span class="font-mono tabular-nums text-secondary">{weeklyApplied}/{weeklyGoal}</span>
+      тижд.: <span class="font-mono tabular-nums text-secondary">{weeklyApplied}/{weeklyGoal}</span>{#if insights.shortlist.everSavedCount > 0}
+        <span> · із збер.: <span class="font-mono tabular-nums text-sky-400">{insights.shortlist.savedToAppliedRate}%</span></span>
+      {/if}
     </p>
   </div>
 
