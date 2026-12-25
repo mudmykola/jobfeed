@@ -27,8 +27,6 @@ const COUNTRY_NAME_TO_ISO: Record<string, string> = {
   україна: 'ua',
   poland: 'pl',
   germany: 'de',
-  'european union': 'de',
-  europe: 'de',
   'united kingdom': 'gb',
   uk: 'gb',
   'united states': 'us',
@@ -42,15 +40,16 @@ const COUNTRY_NAME_TO_ISO: Record<string, string> = {
 function mapLinkedInTimeRangeToDatePosted(
   rawTpr: string | null
 ): 'all' | 'today' | '3days' | 'week' | 'month' {
-  if (!rawTpr) return 'week';
+  if (!rawTpr) return 'month';
   const match = rawTpr.match(/r(\d+)/i);
-  if (!match?.[1]) return 'week';
+  if (!match?.[1]) return 'month';
 
   const seconds = Number(match[1]);
-  if (!Number.isFinite(seconds) || seconds <= 0) return 'week';
+  if (!Number.isFinite(seconds) || seconds <= 0) return 'month';
   if (seconds <= 86_400) return 'today';
   if (seconds <= 259_200) return '3days';
-  if (seconds <= 604_800) return 'week';
+  // Google for Jobs часто індексує LinkedIn-вакансії з затримкою 1–2 тижні,
+  // тому для тижневих URL беремо 'month' (KV/D1 дедуплікація прибирає повтори)
   return 'month';
 }
 
@@ -96,15 +95,23 @@ export function buildJSearchRequestParams(linkedInUrl: string): JSearchRequestPa
   }
 
   const normalizedLocation = /^european\s+union$/i.test(location) ? 'Europe' : location;
-  const baseQuery = normalizedLocation ? `${keywords} in ${normalizedLocation}` : keywords;
-  const query = /\bvia\s+linkedin\b/i.test(baseQuery) ? baseQuery : `${baseQuery} via linkedin`;
   const country = location ? COUNTRY_NAME_TO_ISO[location.toLowerCase()] : undefined;
+
+  // У Google for Jobs суворий work_from_home=true + "via linkedin" ріже видачу для UA/EU до 0,
+  // тому для регіональних запитів (Europe) додаємо "remote" у текст запиту, а для UA — чистий country=ua
+  const parts = [keywords];
+  if (isRemote && !country) {
+    parts.push('remote');
+  }
+  if (normalizedLocation) {
+    parts.push(normalizedLocation);
+  }
+  const query = parts.join(' ');
 
   return {
     query,
     num_pages: '1',
     date_posted: datePosted,
-    ...(isRemote ? { work_from_home: 'true' as const } : {}),
     ...(country ? { country } : {})
   };
 }
