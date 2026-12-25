@@ -1,6 +1,12 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import { Kanban, LayoutList, SlidersHorizontal } from 'lucide-svelte';
+  import { LayoutDashboard, LayoutList, SlidersHorizontal } from 'lucide-svelte';
+
+  interface Props {
+    trackerCount?: number;
+  }
+
+  let { trackerCount = 0 }: Props = $props();
 
   const pathname = $derived(page.url.pathname);
   const isFeed = $derived(pathname === '/');
@@ -20,8 +26,16 @@
     href="/tracker"
     class="header-nav__link {isTracker ? 'header-nav__link--active bg-surface-hover text-primary border border-border-subtle' : 'text-secondary hover:bg-surface-hover hover:text-primary'} inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
   >
-    <Kanban class="header-nav__icon h-3.5 w-3.5" />
-    <span class="header-nav__label">Трекер</span>
+    <LayoutDashboard class="header-nav__icon h-3.5 w-3.5" />
+    <span class="header-nav__label">Дашборд</span>
+    {#if trackerCount > 0}
+      <span
+        title={`Активних заявок у трекері: ${trackerCount}`}
+        class="header-nav__badge rounded px-1 py-0 font-mono tabular-nums text-[10px] font-semibold leading-4 {isTracker ? 'bg-accent/20 text-accent' : 'bg-muted text-secondary'}"
+      >
+        {trackerCount}
+      </span>
+    {/if}
   </a>
   <a
     href="/sources"

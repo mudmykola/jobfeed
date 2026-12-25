@@ -532,7 +532,7 @@
 <svelte:window onkeydown={handleTrackerKeydown} />
 
 <svelte:head>
-  <title>Трекер і аналітика — JobFeed</title>
+  <title>Дашборд — JobFeed</title>
 </svelte:head>
 
 <div class="tracker-page flex flex-col gap-3 lg:h-[calc(100vh-92px)] lg:overflow-hidden">
@@ -547,7 +547,7 @@
         <span class="hidden sm:inline">Стрічка</span>
       </a>
 
-      <h1 class="text-sm font-semibold text-primary">Трекер і аналітика</h1>
+      <h1 class="text-sm font-semibold text-primary">Дашборд</h1>
     </div>
 
     <!-- Single-Level Segmented Navigation -->
