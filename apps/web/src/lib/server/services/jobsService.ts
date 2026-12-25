@@ -45,14 +45,15 @@ export interface TrackerPagePayload {
 export async function loadDashboardData(
   d1: D1Database,
   filters: JobsFilterParams,
-  profile: CandidateProfile | null = null
+  profile: CandidateProfile | null = null,
+  workspaceId: string | null = null
 ): Promise<DashboardPayload> {
   const db = createDb(d1);
   const [jobs, stats, allSources, skipNudges] = await Promise.all([
-    getJobsList(db, filters, profile),
-    getJobsStats(db),
+    getJobsList(db, filters, profile, workspaceId),
+    getJobsStats(db, workspaceId),
     getAllSources(db),
-    getDashboardSkipNudges(db, profile)
+    getDashboardSkipNudges(db, profile, workspaceId)
   ]);
 
   return {
@@ -66,26 +67,32 @@ export async function loadDashboardData(
 
 export async function loadTrackerPageData(
   d1: D1Database,
-  profile: CandidateProfile | null = null
+  profile: CandidateProfile | null = null,
+  workspaceId: string | null = null
 ): Promise<TrackerPagePayload> {
   const db = createDb(d1);
-  const trackerJobs = await getTrackerJobs(db, profile);
-  const analytics = await getTrackerAnalytics(db, trackerJobs, profile);
+  const trackerJobs = await getTrackerJobs(db, profile, workspaceId);
+  const analytics = await getTrackerAnalytics(db, trackerJobs, profile, workspaceId);
   return { jobs: trackerJobs, analytics };
 }
 
-export async function addManualJob(d1: D1Database, input: CreateManualJobInput) {
+export async function addManualJob(
+  d1: D1Database,
+  input: CreateManualJobInput,
+  workspaceId: string
+) {
   const db = createDb(d1);
-  return createManualJob(db, input);
+  return createManualJob(db, input, workspaceId);
 }
 
 export async function changeJobStatus(
   d1: D1Database,
   jobId: number,
-  statusOrPayload: JobStatus | UpdateJobPayload
+  statusOrPayload: JobStatus | UpdateJobPayload,
+  workspaceId: string
 ) {
   const db = createDb(d1);
-  return updateJobStatus(db, jobId, statusOrPayload);
+  return updateJobStatus(db, jobId, statusOrPayload, workspaceId);
 }
 
 export async function listSources(d1: D1Database) {

@@ -1,8 +1,12 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import type { CandidateProfile } from '@jobfeed/shared';
-  import { Moon, Search, Sun, UserCheck, UserCog } from 'lucide-svelte';
+  import {
+    resolveProfileShields,
+    type CandidateProfile,
+    type WorkspaceSummary
+  } from '@jobfeed/shared';
+  import { Cloud, Moon, Search, Shield, Sun, UserCheck, UserCog } from 'lucide-svelte';
   import ProfileDrawer from '$lib/components/profile/ProfileDrawer.svelte';
   import SyncStatusToast, {
     type SyncToastState
@@ -13,14 +17,36 @@
 
   interface Props {
     profile: CandidateProfile | null;
+    workspace: WorkspaceSummary | null;
   }
 
-  let { profile }: Props = $props();
+  let { profile, workspace }: Props = $props();
 
   let searchQuery = $state(page.url.searchParams.get('q') ?? '');
   let isDark = $state(true);
   let profileDrawerOpen = $state(false);
   let syncToast = $state<SyncToastState | null>(null);
+
+  const activeShieldCount = $derived.by(() => {
+    if (!profile) return 0;
+    const s = resolveProfileShields(profile);
+    return [s.gamblingScam, s.excludeLead, s.excludeJunior, s.languageMismatch].filter(
+      (mode) => mode !== 'off'
+    ).length;
+  });
+
+  const profileButtonLabel = $derived.by(() => {
+    if (profile) {
+      return profile.name ?? (profile.coreSkills.slice(0, 2).join(' / ') || 'Мій профіль');
+    }
+    return workspace ? 'Мій простір' : 'Мій профіль';
+  });
+
+  const profileButtonTooltip = $derived(
+    workspace
+      ? 'Профіль і дані синхронізовані з хмарою D1 · натисніть, щоб переглянути ключ синхронізації або щити'
+      : 'Налаштуйте профіль, щити або підключіть існуючий ключ простору'
+  );
 
   $effect(() => {
     searchQuery = page.url.searchParams.get('q') ?? '';
@@ -73,15 +99,32 @@
         type="button"
         aria-haspopup="dialog"
         aria-expanded={profileDrawerOpen}
+        title={profileButtonTooltip}
         onclick={() => (profileDrawerOpen = true)}
-        class="app-header__profile-btn {profile ? 'app-header__profile-btn--active border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20' : 'border-border-subtle bg-surface text-secondary hover:bg-surface-hover hover:text-primary'} inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        class="app-header__profile-btn {profile || workspace ? 'app-header__profile-btn--active border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20' : 'border-border-subtle bg-surface text-secondary hover:bg-surface-hover hover:text-primary'} inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
+        {#if workspace}
+          <span
+            class="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]"
+            aria-hidden="true"
+          ></span>
+        {/if}
+
         {#if profile}
-          <UserCheck class="h-3.5 w-3.5" />
-          <span class="max-w-[130px] truncate">{profile.name ?? `${profile.coreSkills.slice(0, 2).join(' / ')}`}</span>
+          <UserCheck class="h-3.5 w-3.5 shrink-0" />
+        {:else if workspace}
+          <Cloud class="h-3.5 w-3.5 shrink-0" />
         {:else}
-          <UserCog class="h-3.5 w-3.5" />
-          <span>Мій профіль</span>
+          <UserCog class="h-3.5 w-3.5 shrink-0" />
+        {/if}
+
+        <span class="max-w-[125px] truncate">{profileButtonLabel}</span>
+
+        {#if activeShieldCount > 0}
+          <span class="hidden items-center gap-0.5 rounded bg-emerald-500/20 px-1 py-0.2 font-mono text-[10px] tabular-nums text-emerald-200 sm:inline-flex">
+            <Shield class="h-2.5 w-2.5" />
+            {activeShieldCount}
+          </span>
         {/if}
       </button>
 
@@ -121,5 +164,6 @@
 <ProfileDrawer
   open={profileDrawerOpen}
   {profile}
+  {workspace}
   onClose={() => (profileDrawerOpen = false)}
 />

@@ -16,9 +16,10 @@ import {
   type TrackerAnalytics,
   type TrackerStatus
 } from '@jobfeed/shared';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, ne, or } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { jobs } from '../../schema/jobs.ts';
+import { userJobStates } from '../../schema/userJobStates.ts';
 
 const STALE_APPLIED_DAYS = 5;
 const WEEKLY_GOAL_DEFAULT = 10;
@@ -285,59 +286,112 @@ export function computeTrackerAnalytics(
 export async function getTrackerAnalytics(
   db: JobFeedDb,
   trackerJobs: JobRecord[],
-  profile: CandidateProfile | null = null
+  profile: CandidateProfile | null = null,
+  workspaceId: string | null = null
 ): Promise<TrackerAnalytics> {
-  const poolRows = await db
-    .select()
-    .from(jobs)
-    .orderBy(desc(jobs.publishedAt))
-    .limit(1200);
+  let poolJobs: JobRecord[];
 
-  const poolJobs: JobRecord[] = poolRows.map((row) => ({
-    ...row,
-    tags: Array.isArray(row.tags) ? row.tags : []
-  }));
+  if (workspaceId) {
+    const joinedRows = await db
+      .select({ job: jobs, state: userJobStates })
+      .from(jobs)
+      .leftJoin(
+        userJobStates,
+        and(eq(userJobStates.jobId, jobs.id), eq(userJobStates.workspaceId, workspaceId))
+      )
+      .where(or(ne(jobs.source, 'manual'), isNotNull(userJobStates.jobId)))
+      .orderBy(desc(jobs.publishedAt))
+      .limit(1200);
+
+    poolJobs = joinedRows.map(({ job, state }) => ({
+      ...job,
+      tags: Array.isArray(job.tags) ? job.tags : [],
+      status: state?.status ?? 'new',
+      notes: state?.notes ?? null,
+      contact: state?.contact ?? null,
+      skipReason: state?.skipReason ?? null,
+      skippedAt: state?.skippedAt ?? null,
+      appliedAt: state?.appliedAt ?? null,
+      firstResponseAt: state?.firstResponseAt ?? null,
+      stageUpdatedAt: state?.stageUpdatedAt ?? null
+    }));
+  } else {
+    const poolRows = await db
+      .select()
+      .from(jobs)
+      .where(ne(jobs.source, 'manual'))
+      .orderBy(desc(jobs.publishedAt))
+      .limit(1200);
+
+    poolJobs = poolRows.map((row) => ({
+      ...row,
+      tags: Array.isArray(row.tags) ? row.tags : [],
+      status: 'new',
+      notes: null,
+      contact: null,
+      skipReason: null,
+      skippedAt: null,
+      appliedAt: null,
+      firstResponseAt: null,
+      stageUpdatedAt: null
+    }));
+  }
 
   return computeTrackerAnalytics(trackerJobs, poolJobs, profile);
 }
 
 /**
  * Легкий запит для головної стрічки: виявляє теги/компанії, які користувач
- * регулярно скіпає, щоб запропонувати додати їх у мінус-слова профілю.
+ * регулярно скіпає, щоб запропонувати додати їх у ігнор-лист профілю.
  */
 export async function getDashboardSkipNudges(
   db: JobFeedDb,
-  profile: CandidateProfile | null = null
+  profile: CandidateProfile | null = null,
+  workspaceId: string | null = null
 ): Promise<SkipNudge[]> {
+  if (!workspaceId) return [];
+
   const hiddenRows = await db
-    .select()
-    .from(jobs)
-    .where(eq(jobs.status, 'hidden'))
-    .orderBy(desc(jobs.skippedAt), desc(jobs.stageUpdatedAt))
+    .select({ job: jobs, state: userJobStates })
+    .from(userJobStates)
+    .innerJoin(jobs, eq(userJobStates.jobId, jobs.id))
+    .where(and(eq(userJobStates.workspaceId, workspaceId), eq(userJobStates.status, 'hidden')))
+    .orderBy(desc(userJobStates.skippedAt), desc(userJobStates.stageUpdatedAt))
     .limit(200);
 
   if (hiddenRows.length === 0) return [];
 
-  const points: MarketJobPoint[] = hiddenRows.map((row) => {
-    const tags = Array.isArray(row.tags) ? row.tags : [];
-    const record: JobRecord = { ...row, tags };
+  const points: MarketJobPoint[] = hiddenRows.map(({ job, state }) => {
+    const tags = Array.isArray(job.tags) ? job.tags : [];
+    const record: JobRecord = {
+      ...job,
+      tags,
+      status: state.status,
+      notes: state.notes,
+      contact: state.contact,
+      skipReason: state.skipReason,
+      skippedAt: state.skippedAt,
+      appliedAt: state.appliedAt,
+      firstResponseAt: state.firstResponseAt,
+      stageUpdatedAt: state.stageUpdatedAt
+    };
     return {
-      id: row.id,
-      source: row.source,
-      title: row.title,
-      company: row.company,
-      status: row.status,
-      skipReason: row.skipReason ?? null,
-      skippedAtMs: row.skippedAt ? row.skippedAt.getTime() : null,
+      id: job.id,
+      source: job.source,
+      title: job.title,
+      company: job.company,
+      status: state.status,
+      skipReason: state.skipReason ?? null,
+      skippedAtMs: state.skippedAt ? state.skippedAt.getTime() : null,
       appliedAtMs: null,
-      stageUpdatedAtMs: row.stageUpdatedAt ? row.stageUpdatedAt.getTime() : null,
+      stageUpdatedAtMs: state.stageUpdatedAt ? state.stageUpdatedAt.getTime() : null,
       skills: extractNormalizedSkills(record),
       salaryUsd: toUsdComparable(record),
-      workFormat: detectWorkFormat(row.location, row.descriptionSnippet),
-      experienceYears: row.experienceYears,
+      workFormat: detectWorkFormat(job.location, job.descriptionSnippet),
+      experienceYears: job.experienceYears,
       relevanceScore: null,
       warnings: [],
-      createdAtMs: row.createdAt.getTime()
+      createdAtMs: job.createdAt.getTime()
     };
   });
 

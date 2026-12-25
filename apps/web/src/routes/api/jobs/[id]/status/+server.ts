@@ -2,6 +2,7 @@ import { SKIP_REASONS, type JobStatus, type SkipReason } from '@jobfeed/shared';
 import { error, json } from '@sveltejs/kit';
 import { getEnv } from '$lib/server/platform/getEnv';
 import { changeJobStatus } from '$lib/server/services/jobsService';
+import { ensureWorkspace } from '$lib/server/workspace/resolveWorkspace';
 import type { RequestHandler } from './$types';
 
 const ALLOWED_STATUSES: readonly JobStatus[] = [
@@ -14,7 +15,7 @@ const ALLOWED_STATUSES: readonly JobStatus[] = [
   'hidden'
 ];
 
-export const PATCH: RequestHandler = async ({ params, request, platform }) => {
+export const PATCH: RequestHandler = async ({ params, request, platform, cookies, url }) => {
   const env = getEnv(platform);
   const jobId = Number(params.id);
 
@@ -58,12 +59,19 @@ export const PATCH: RequestHandler = async ({ params, request, platform }) => {
     }
   }
 
-  const updated = await changeJobStatus(env.DB, jobId, {
-    status: validatedStatus,
-    skipReason: validatedSkipReason,
-    notes: body.notes,
-    contact: body.contact
-  });
+  const workspace = await ensureWorkspace(env.DB, cookies, url.protocol === 'https:');
+
+  const updated = await changeJobStatus(
+    env.DB,
+    jobId,
+    {
+      status: validatedStatus,
+      skipReason: validatedSkipReason,
+      notes: body.notes,
+      contact: body.contact
+    },
+    workspace.id
+  );
 
   if (!updated) {
     throw error(404, 'Вакансію не знайдено');

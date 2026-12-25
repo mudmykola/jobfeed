@@ -1,7 +1,37 @@
-import { parseProfileCookie } from '$lib/server/profile/parseProfileCookie';
+import { redirect } from '@sveltejs/kit';
+import { getEnv } from '$lib/server/platform/getEnv';
+import {
+  attachWorkspaceBySyncKey,
+  resolveCurrentWorkspace
+} from '$lib/server/workspace/resolveWorkspace';
 import type { LayoutServerLoad } from './$types';
 
-export const load: LayoutServerLoad = async ({ cookies }) => {
-  const profile = parseProfileCookie(cookies);
-  return { profile };
+export const load: LayoutServerLoad = async ({ cookies, platform, url }) => {
+  const env = getEnv(platform);
+
+  // Magic Sync Link (?syncKey=JF-XXXX-XXXX-XXXX) — прив’язуємо пристрій і одразу чистимо ключ із URL
+  const incomingSyncKey = url.searchParams.get('syncKey')?.trim();
+  if (incomingSyncKey) {
+    const attached = await attachWorkspaceBySyncKey(
+      env.DB,
+      cookies,
+      incomingSyncKey,
+      url.protocol === 'https:'
+    );
+
+    const cleanUrl = new URL(url);
+    cleanUrl.searchParams.delete('syncKey');
+    if (!attached) {
+      cleanUrl.searchParams.set('syncError', 'not_found');
+    } else {
+      cleanUrl.searchParams.delete('syncError');
+    }
+    throw redirect(303, `${cleanUrl.pathname}${cleanUrl.search}`);
+  }
+
+  const { profile, summary } = await resolveCurrentWorkspace(env.DB, cookies);
+  return {
+    profile,
+    workspace: summary
+  };
 };
