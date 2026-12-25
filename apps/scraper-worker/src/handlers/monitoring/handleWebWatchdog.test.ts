@@ -73,4 +73,22 @@ describe('handleWebWatchdog', () => {
     expect(quietReport.alert).toEqual({ sent: false, reason: 'no_open_incident' });
     expect(slackCalls).toHaveLength(2);
   });
+
+  it('uses Cloudflare Service Binding (webService) for probes when provided', async () => {
+    const kv = createKv();
+    const serviceFetch = vi.fn(async () => new Response('<html>OK</html>', { status: 200 }));
+    const publicFetch = vi.fn(async () => new Response('Should not be called', { status: 404 }));
+
+    const report = await handleWebWatchdog({
+      webAppUrl: 'https://jobfeed-web.example.workers.dev',
+      webService: { fetch: serviceFetch as unknown as Fetcher['fetch'] },
+      webhookUrl: null,
+      kv,
+      fetchFn: publicFetch as unknown as typeof fetch
+    });
+
+    expect(report.ok).toBe(true);
+    expect(serviceFetch).toHaveBeenCalledTimes(4);
+    expect(publicFetch).not.toHaveBeenCalled();
+  });
 });
