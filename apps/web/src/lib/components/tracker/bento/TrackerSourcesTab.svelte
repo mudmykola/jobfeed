@@ -50,6 +50,7 @@
             <th class="py-1.5 text-right font-medium">Шум</th>
             <th class="py-1.5 text-right font-medium">Подано</th>
             <th class="py-1.5 text-right font-medium">Інтервʼю</th>
+            <th class="py-1.5 text-right font-medium">Ігнор / Відп.</th>
             <th class="py-1.5 text-right font-medium">Медіана ЗП</th>
           </tr>
         </thead>
@@ -79,6 +80,19 @@
               </td>
               <td class="py-2 text-right font-mono tabular-nums text-accent">{row.applied}</td>
               <td class="py-2 text-right font-mono tabular-nums text-amber-400">{row.interviews}</td>
+              <td class="py-2 text-right font-mono tabular-nums">
+                {#if row.ghostingRate > 0}
+                  <span class="text-orange-400">{row.ghostingRate}%</span>
+                {:else}
+                  <span class="text-text-muted">0%</span>
+                {/if}
+                <span class="text-text-muted"> / </span>
+                {#if row.medianResponseDays !== null}
+                  <span class="text-emerald-400">{row.medianResponseDays}д</span>
+                {:else}
+                  <span class="text-text-muted">—</span>
+                {/if}
+              </td>
               <td class="py-2 text-right font-mono tabular-nums text-primary">
                 {fmtUsd(row.medianSalaryUsd)}
               </td>

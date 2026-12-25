@@ -102,7 +102,11 @@
       </span>
     </div>
     <p class="mt-0.5 truncate text-[10.5px] text-text-muted">
-      {#if insights.totalOffers > 0}
+      {#if insights.medianResponseDays !== null}
+        відповідь: <span class="font-mono tabular-nums text-emerald-400">~{insights.medianResponseDays}д</span>
+      {:else if insights.avgActiveWaitDays !== null}
+        очікування: <span class="font-mono tabular-nums text-amber-400">~{insights.avgActiveWaitDays}д</span>
+      {:else if insights.totalOffers > 0}
         <span class="text-emerald-400">Офферів: {insights.totalOffers}</span>
       {:else if staleCount > 0}
         <span class="text-amber-400">{staleCount} без відповіді &gt;5д</span>
@@ -130,7 +134,12 @@
       </span>
     </div>
     <p class="mt-0.5 truncate text-[10.5px] text-text-muted">
-      {#if insights.topSkipReasonLabel}
+      {#if insights.ghostingRate > 0}
+        <span class="text-orange-400">Ігнор: {insights.ghostingRate}%</span>
+        {#if insights.topSkipReasonLabel}
+          <span> · {insights.topSkipReasonLabel}</span>
+        {/if}
+      {:else if insights.topSkipReasonLabel}
         {insights.topSkipReasonShare}% · {insights.topSkipReasonLabel}
       {:else}
         нерелевантні скіпи

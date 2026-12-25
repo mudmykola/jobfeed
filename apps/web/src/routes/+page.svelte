@@ -455,12 +455,31 @@
       body: JSON.stringify({ skipReason: reason })
     });
 
+    // Якщо обрано «Токсична компанія» — даємо 4.5с на 1-кліковий ігнор компанії
+    const closeDelay = reason === 'toxic' ? 4500 : 750;
     skipToastTimer = setTimeout(() => {
       if (skipToast?.jobId === jobId) {
         skipToast = null;
       }
       skipToastTimer = null;
-    }, 700);
+    }, closeDelay);
+  }
+
+  async function handleMuteCompanyFromToast(company: string) {
+    await handleAcceptSkipNudge({
+      kind: 'company',
+      value: company,
+      count: 1,
+      reasonLabel: 'Токсична компанія'
+    });
+    if (skipToast && skipToast.company === company) {
+      skipToast = { ...skipToast, companyMuted: true };
+      clearSkipToastTimer();
+      skipToastTimer = setTimeout(() => {
+        skipToast = null;
+        skipToastTimer = null;
+      }, 1400);
+    }
   }
 
   function handleDismissSkipNudge(nudge: SkipNudge) {
@@ -524,6 +543,12 @@
         previewJobId = nextPreview?.id ?? null;
       }
 
+      const wasApplied =
+        targetJob.status === 'applied' ||
+        targetJob.status === 'interview' ||
+        targetJob.status === 'offer' ||
+        Boolean(targetJob.appliedAt);
+
       exitingJobIdsList = [...exitingJobIdsList, jobId];
       skipToastPaused = false;
       skipToast = {
@@ -531,7 +556,9 @@
         title: targetJob.title,
         company: targetJob.company,
         previousStatus: targetJob.status,
+        context: wasApplied ? 'post-apply' : 'pre-apply',
         selectedReason: null,
+        companyMuted: false,
         token: ++skipToastSeq
       };
       startSkipToastCountdown(5000);
@@ -831,6 +858,7 @@
   paused={skipToastPaused}
   onUndo={handleUndoSkip}
   onSelectReason={handleSelectSkipReason}
+  onMuteCompany={handleMuteCompanyFromToast}
   onDismiss={handleDismissSkipToast}
   onPauseChange={handleSkipToastPauseChange}
 />

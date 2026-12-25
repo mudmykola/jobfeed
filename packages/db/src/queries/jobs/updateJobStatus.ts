@@ -10,6 +10,8 @@ export interface UpdateJobPayload {
   contact?: string | null;
 }
 
+const RESPONSE_STATUSES = new Set<JobStatus>(['interview', 'offer', 'rejected']);
+
 export async function updateJobStatus(
   db: JobFeedDb,
   jobId: number,
@@ -18,18 +20,38 @@ export async function updateJobStatus(
   const payload: UpdateJobPayload =
     typeof statusOrPayload === 'string' ? { status: statusOrPayload } : statusOrPayload;
 
+  const existingRows = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
+  const existing = existingRows[0];
+  if (!existing) return null;
+
   const patch: Partial<typeof jobs.$inferInsert> = {};
   const now = new Date();
 
   if (payload.status !== undefined) {
     patch.status = payload.status;
     patch.stageUpdatedAt = now;
+
     if (payload.status === 'applied') {
-      patch.appliedAt = now;
-    }
-    if (payload.status === 'hidden') {
+      // Зберігаємо початковий час відгуку, якщо він вже був зафіксований
+      patch.appliedAt = existing.appliedAt ?? now;
+      patch.skipReason = null;
+      patch.skippedAt = null;
+    } else if (payload.status === 'hidden') {
       patch.skippedAt = now;
+    } else if (payload.status === 'rejected') {
+      if (existing.appliedAt && !existing.firstResponseAt && payload.skipReason !== 'ghosting') {
+        patch.firstResponseAt = now;
+      }
+      patch.skippedAt = existing.skippedAt ?? now;
     } else {
+      // Повернення у new / saved / interview / offer
+      if (
+        RESPONSE_STATUSES.has(payload.status) &&
+        existing.appliedAt &&
+        !existing.firstResponseAt
+      ) {
+        patch.firstResponseAt = now;
+      }
       patch.skipReason = null;
       patch.skippedAt = null;
     }
@@ -37,6 +59,10 @@ export async function updateJobStatus(
 
   if (payload.skipReason !== undefined) {
     patch.skipReason = payload.skipReason;
+    if (payload.skipReason === 'ghosting') {
+      // При ігнорі реальної відповіді не було — чистимо помилковий firstResponseAt
+      patch.firstResponseAt = null;
+    }
     if (payload.skipReason !== null && payload.status === undefined) {
       patch.stageUpdatedAt = now;
     }
@@ -53,8 +79,7 @@ export async function updateJobStatus(
   }
 
   if (Object.keys(patch).length === 0) {
-    const existing = await db.select().from(jobs).where(eq(jobs.id, jobId)).limit(1);
-    return existing[0] ?? null;
+    return existing;
   }
 
   const updated = await db

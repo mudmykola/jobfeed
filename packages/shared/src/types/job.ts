@@ -9,20 +9,52 @@ export type JobStatus =
   | 'rejected'
   | 'hidden';
 
-export type SkipReason = 'stack' | 'salary' | 'format' | 'company';
+export type PreApplySkipReason = 'stack' | 'salary' | 'format' | 'company';
+export type PostApplySkipReason = 'ghosting' | 'toxic' | 'bad_terms' | 'rejected_hr' | 'closed';
+export type SkipReason = PreApplySkipReason | PostApplySkipReason;
 
-export const SKIP_REASONS: readonly SkipReason[] = [
+export const PRE_APPLY_SKIP_REASONS: readonly PreApplySkipReason[] = [
   'stack',
   'salary',
   'format',
   'company'
 ] as const;
 
+export const POST_APPLY_SKIP_REASONS: readonly PostApplySkipReason[] = [
+  'ghosting',
+  'toxic',
+  'bad_terms',
+  'rejected_hr',
+  'closed'
+] as const;
+
+export const SKIP_REASONS: readonly SkipReason[] = [
+  ...PRE_APPLY_SKIP_REASONS,
+  ...POST_APPLY_SKIP_REASONS
+] as const;
+
 export const SKIP_REASON_LABELS: Record<SkipReason, string> = {
   stack: 'Не мій стек',
   salary: 'Мала ЗП',
   format: 'Не той формат',
-  company: 'Компанія / дубль'
+  company: 'Компанія / дубль',
+  ghosting: 'Ігнор / довго без відповіді',
+  toxic: 'Токсична компанія',
+  bad_terms: 'Погані умови / ЗП',
+  rejected_hr: 'Відмова після етапу',
+  closed: 'Позицію закрили'
+};
+
+export const SKIP_REASON_SHORT_LABELS: Record<SkipReason, string> = {
+  stack: 'Не мій стек',
+  salary: 'Мала ЗП',
+  format: 'Не той формат',
+  company: 'Компанія / дубль',
+  ghosting: 'Ігнор / тиша',
+  toxic: 'Токсична компанія',
+  bad_terms: 'Погані умови',
+  rejected_hr: 'Відмова',
+  closed: 'Закрили позицію'
 };
 
 export type TrackerStatus = 'saved' | 'applied' | 'interview' | 'offer' | 'rejected';
@@ -83,6 +115,7 @@ export interface JobRecord extends NormalizedJob {
   skipReason?: SkipReason | null;
   skippedAt?: Date | null;
   appliedAt: Date | null;
+  firstResponseAt?: Date | null;
   stageUpdatedAt: Date | null;
   createdAt: Date;
   relevance?: JobRelevance | null;
@@ -180,6 +213,7 @@ export interface MarketJobPoint {
   skipReason?: SkipReason | null;
   skippedAtMs?: number | null;
   appliedAtMs?: number | null;
+  firstResponseAtMs?: number | null;
   stageUpdatedAtMs?: number | null;
   skills: string[];
   salaryUsd: number | null;
@@ -217,6 +251,8 @@ export interface SourceQualityStat {
   applied: number;
   interviews: number;
   offers: number;
+  ghostingRate: number;
+  medianResponseDays: number | null;
   medianSalaryUsd: number | null;
 }
 
@@ -271,8 +307,19 @@ export interface TrackerBentoInsights {
   interviewRate: number;
   topSkipReasonLabel: string | null;
   topSkipReasonShare: number;
+  ghostingCount: number;
+  ghostingRate: number;
+  medianResponseDays: number | null;
+  responseSamples: number;
+  avgActiveWaitDays: number | null;
+  activeWaitingCount: number;
+  ghostCandidateIds: number[];
   funnel: FunnelStageStat[];
   skipReasons: SkipReasonStat[];
+  preApplyReasons: SkipReasonStat[];
+  postApplyReasons: SkipReasonStat[];
+  totalPreApplySkipped: number;
+  totalPostApplyClosed: number;
   sourceQuality: SourceQualityStat[];
   dailyActivity: DailyActivityPoint[];
   roleConversion: RoleConversionStat[];

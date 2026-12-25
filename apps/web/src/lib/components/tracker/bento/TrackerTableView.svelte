@@ -6,6 +6,7 @@
     type JobStatus
   } from '@jobfeed/shared';
   import { Clock, ExternalLink } from 'lucide-svelte';
+  import AppliedElapsedBadge from '$lib/components/jobs/card/AppliedElapsedBadge.svelte';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
   import { formatRelativeDate } from '$lib/utils/format/formatDate';
   import { formatSalary } from '$lib/utils/format/formatSalary';
@@ -77,10 +78,14 @@
                 </select>
               </td>
               <td class="whitespace-nowrap px-3 py-2 font-mono tabular-nums text-[11px] text-text-muted">
-                <span class="inline-flex items-center gap-1">
-                  <Clock class="h-3 w-3" />
-                  {formatRelativeDate(job.stageUpdatedAt ?? job.appliedAt ?? job.createdAt)}
-                </span>
+                {#if job.appliedAt || job.status === 'applied' || job.status === 'interview' || job.status === 'offer'}
+                  <AppliedElapsedBadge {job} compact />
+                {:else}
+                  <span class="inline-flex items-center gap-1">
+                    <Clock class="h-3 w-3" />
+                    {formatRelativeDate(job.stageUpdatedAt ?? job.createdAt)}
+                  </span>
+                {/if}
               </td>
               <td class="px-3 py-2 text-right">
                 <a

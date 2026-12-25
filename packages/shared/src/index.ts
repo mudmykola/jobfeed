@@ -14,3 +14,4 @@ export * from './utils/sources/parseSourceUrlLabel.ts';
 export * from './utils/sources/groupScrapeRunsIntoCycles.ts';
 export * from './utils/filters/presets.ts';
 export * from './utils/freshness/freshness.ts';
+export * from './utils/freshness/appliedElapsed.ts';

@@ -1,29 +1,34 @@
 <script lang="ts">
   import {
     getSourceConfig,
+    type JobRecord,
     type SkipNudge,
     type TrackerBentoInsights
   } from '@jobfeed/shared';
-  import { AlertTriangle, ArrowRight, EyeOff, FilterX } from 'lucide-svelte';
+  import { AlertTriangle, ArrowRight, Ban, EyeOff, FilterX, Flame } from 'lucide-svelte';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
   import ActivityBarChart from './ActivityBarChart.svelte';
   import SkipReasonsDonut from './SkipReasonsDonut.svelte';
 
   interface Props {
     insights: TrackerBentoInsights;
+    ghostJobs?: JobRecord[];
     staleCount: number;
     nudgeBusy?: boolean;
     onOpenTab: (tab: 'funnel' | 'sources' | 'board') => void;
     onOpenStaleBoard: () => void;
+    onQuickGhostClose?: (job: JobRecord) => void;
     onAcceptNudge: (nudge: SkipNudge) => void;
   }
 
   let {
     insights,
+    ghostJobs = [],
     staleCount,
     nudgeBusy = false,
     onOpenTab,
     onOpenStaleBoard,
+    onQuickGhostClose,
     onAcceptNudge
   }: Props = $props();
 
@@ -85,8 +90,10 @@
   <div class="grid grid-cols-1 gap-3 lg:min-h-0 lg:grid-cols-12">
     <div class="rounded-card border border-border-subtle bg-surface p-3.5 lg:col-span-4 lg:min-h-0">
       <SkipReasonsDonut
-        reasons={insights.skipReasons}
-        totalSkipped={insights.totalSkipped}
+        preApplyReasons={insights.preApplyReasons}
+        totalPreApply={insights.totalPreApplySkipped}
+        postApplyReasons={insights.postApplyReasons}
+        totalPostApply={insights.totalPostApplyClosed}
       />
     </div>
 
@@ -134,11 +141,35 @@
       <div class="flex items-center justify-between">
         <h3 class="text-xs font-semibold text-primary">Потребують уваги</h3>
         <span class="font-mono tabular-nums text-[10.5px] text-text-muted">
-          {(staleCount > 0 ? 1 : 0) + insights.nudges.length} сигналів
+          {ghostJobs.length + (staleCount > 0 ? 1 : 0) + insights.nudges.length} сигналів
         </span>
       </div>
 
       <div class="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
+        {#each ghostJobs.slice(0, 2) as ghostJob (ghostJob.id)}
+          <div class="flex items-center justify-between gap-2 rounded-control border border-rose-500/35 bg-rose-500/10 px-2.5 py-2 text-[11px]">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 text-primary">
+                <Flame class="h-3 w-3 shrink-0 text-rose-400" />
+                <span class="truncate font-medium">{ghostJob.company}</span>
+              </div>
+              <p class="mt-0.5 truncate text-[10px] text-rose-300/90">
+                Тиша &ge;10 дн. · {ghostJob.title}
+              </p>
+            </div>
+            {#if onQuickGhostClose}
+              <button
+                type="button"
+                onclick={() => onQuickGhostClose(ghostJob)}
+                class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-rose-400/50 bg-rose-500/20 px-2 text-[10px] font-medium text-rose-200 transition-colors hover:bg-rose-500/30 cursor-pointer"
+              >
+                <Ban class="h-2.5 w-2.5" />
+                <span>Ігнор</span>
+              </button>
+            {/if}
+          </div>
+        {/each}
+
         {#if staleCount > 0}
           <button
             type="button"
@@ -180,7 +211,7 @@
           </div>
         {/each}
 
-        {#if staleCount === 0 && insights.nudges.length === 0}
+        {#if ghostJobs.length === 0 && staleCount === 0 && insights.nudges.length === 0}
           <div class="flex h-full min-h-[72px] flex-col items-center justify-center rounded-control border border-dashed border-border-subtle/70 p-3 text-center">
             <p class="text-xs text-secondary">Усе під контролем</p>
             <p class="mt-0.5 text-[11px] text-text-muted">

@@ -10,6 +10,7 @@
     isDropTarget: boolean;
     onSelect: (job: JobRecord) => void;
     onMove: (jobId: number, status: JobStatus) => void;
+    onQuickGhostClose?: (job: JobRecord) => void;
     onDragStart: (jobId: number) => void;
     onDragOver: (status: TrackerStatus) => void;
     onDrop: (status: TrackerStatus) => void;
@@ -23,6 +24,7 @@
     isDropTarget,
     onSelect,
     onMove,
+    onQuickGhostClose,
     onDragStart,
     onDragOver,
     onDrop
@@ -74,6 +76,7 @@
           busy={busyJobId === job.id}
           {onSelect}
           {onMove}
+          {onQuickGhostClose}
           {onDragStart}
         />
       {/each}

@@ -15,9 +15,10 @@
     busyJobId: number | null;
     onSelect: (job: JobRecord) => void;
     onMove: (jobId: number, status: JobStatus) => void;
+    onQuickGhostClose?: (job: JobRecord) => void;
   }
 
-  let { jobs, staleIds, busyJobId, onSelect, onMove }: Props = $props();
+  let { jobs, staleIds, busyJobId, onSelect, onMove, onQuickGhostClose }: Props = $props();
 
   let draggingJobId = $state<number | null>(null);
   let dragOverStatus = $state<TrackerStatus | null>(null);
@@ -70,6 +71,7 @@
         isDropTarget={dragOverStatus === status}
         {onSelect}
         {onMove}
+        {onQuickGhostClose}
         onDragStart={(id) => (draggingJobId = id)}
         onDragOver={(st) => (dragOverStatus = st)}
         onDrop={handleDrop}

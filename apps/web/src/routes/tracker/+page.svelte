@@ -7,7 +7,8 @@
     type CandidateProfile,
     type JobRecord,
     type JobStatus,
-    type SkipNudge
+    type SkipNudge,
+    type SkipReason
   } from '@jobfeed/shared';
   import {
     ArrowLeft,
@@ -21,6 +22,9 @@
     Table2
   } from 'lucide-svelte';
   import JobDetailsDrawer from '$lib/components/jobs/details/JobDetailsDrawer.svelte';
+  import SkipFeedbackToast, {
+    type SkipToastState
+  } from '$lib/components/jobs/list/SkipFeedbackToast.svelte';
   import ManualJobModal from '$lib/components/tracker/ManualJobModal.svelte';
   import TrackerBoard from '$lib/components/tracker/TrackerBoard.svelte';
   import BentoKpiRow from '$lib/components/tracker/bento/BentoKpiRow.svelte';
@@ -47,6 +51,23 @@
   let boardDisplayMode = $state<'kanban' | 'table'>('kanban');
   let nudgeBusy = $state(false);
 
+  // Post-apply Skip / Reject Toast state (Undo + Post-Apply Reasons + 1-click mute toxic company)
+  let skipToast = $state<SkipToastState | null>(null);
+  let skipToastPaused = $state(false);
+  let skipToastTimer: ReturnType<typeof setTimeout> | null = null;
+  let skipToastRemainingMs = 5000;
+  let skipToastStartedAt = 0;
+  let skipToastSeq = 0;
+
+  $effect(() => {
+    return () => {
+      if (skipToastTimer !== null) {
+        clearTimeout(skipToastTimer);
+        skipToastTimer = null;
+      }
+    };
+  });
+
   // SSR-safe single-level tab + period state
   let tabOverride = $state<TrackerMainTab | null>(null);
   let periodOverride = $state<AnalyticsPeriod | null>(null);
@@ -70,6 +91,11 @@
       profile: data.profile
     })
   );
+
+  const ghostJobs = $derived.by(() => {
+    const idSet = new Set(bentoInsights.ghostCandidateIds);
+    return localJobs.filter((j) => idSet.has(j.id));
+  });
 
   const activeMarketPoints = $derived(
     data.analytics.marketPoints.filter((p) => p.status !== 'hidden')
@@ -169,8 +195,97 @@
     }
   }
 
-  async function handleMove(jobId: number, nextStatus: JobStatus) {
+  function clearSkipToastTimer() {
+    if (skipToastTimer !== null) {
+      clearTimeout(skipToastTimer);
+      skipToastTimer = null;
+    }
+  }
+
+  function startSkipToastCountdown(durationMs: number) {
+    clearSkipToastTimer();
+    skipToastRemainingMs = durationMs;
+    skipToastStartedAt = Date.now();
+    skipToastTimer = setTimeout(() => {
+      skipToast = null;
+      skipToastTimer = null;
+    }, durationMs);
+  }
+
+  function handleSkipToastPauseChange(paused: boolean) {
+    skipToastPaused = paused;
+    if (!skipToast) return;
+    if (paused) {
+      const elapsed = Date.now() - skipToastStartedAt;
+      skipToastRemainingMs = Math.max(400, skipToastRemainingMs - elapsed);
+      clearSkipToastTimer();
+    } else {
+      startSkipToastCountdown(skipToastRemainingMs);
+    }
+  }
+
+  function handleDismissSkipToast() {
+    clearSkipToastTimer();
+    skipToast = null;
+    skipToastPaused = false;
+  }
+
+  async function handleUndoSkipToast(jobId: number) {
+    const prevStatus = skipToast?.jobId === jobId ? skipToast.previousStatus : 'applied';
+    handleDismissSkipToast();
+    await handleMove(jobId, prevStatus, { silentToast: true });
+  }
+
+  async function handleSelectSkipReason(jobId: number, reason: SkipReason) {
+    if (skipToast?.jobId === jobId) {
+      skipToast = { ...skipToast, selectedReason: reason };
+    }
+    clearSkipToastTimer();
+
+    await fetch(`/api/jobs/${jobId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ skipReason: reason })
+    });
+    await invalidateAll();
+
+    const closeDelay = reason === 'toxic' ? 4500 : 800;
+    skipToastTimer = setTimeout(() => {
+      if (skipToast?.jobId === jobId) {
+        skipToast = null;
+      }
+      skipToastTimer = null;
+    }, closeDelay);
+  }
+
+  async function handleMuteCompanyFromToast(company: string) {
+    await handleAcceptNudge({
+      kind: 'company',
+      value: company,
+      count: 1,
+      reasonLabel: 'Токсична компанія'
+    });
+    if (skipToast && skipToast.company === company) {
+      skipToast = { ...skipToast, companyMuted: true };
+      clearSkipToastTimer();
+      skipToastTimer = setTimeout(() => {
+        skipToast = null;
+        skipToastTimer = null;
+      }, 1400);
+    }
+  }
+
+  async function handleQuickGhostClose(job: JobRecord) {
+    await handleMove(job.id, 'rejected', { presetSkipReason: 'ghosting' });
+  }
+
+  async function handleMove(
+    jobId: number,
+    nextStatus: JobStatus,
+    options: { silentToast?: boolean; presetSkipReason?: SkipReason } = {}
+  ) {
     const snapshot = localJobs.map((j) => ({ ...j }));
+    const targetJob = localJobs.find((j) => j.id === jobId) ?? selectedJob;
 
     if (nextStatus === 'new' || nextStatus === 'hidden') {
       localJobs = localJobs.filter((j) => j.id !== jobId);
@@ -182,7 +297,7 @@
               ...j,
               status: nextStatus,
               stageUpdatedAt: now,
-              appliedAt: nextStatus === 'applied' ? now : j.appliedAt
+              appliedAt: nextStatus === 'applied' ? (j.appliedAt ?? now) : j.appliedAt
             }
           : j
       );
@@ -195,12 +310,41 @@
           : { ...selectedJob, status: nextStatus };
     }
 
+    if (
+      !options.silentToast &&
+      targetJob &&
+      (nextStatus === 'rejected' || nextStatus === 'hidden')
+    ) {
+      const wasApplied =
+        targetJob.status === 'applied' ||
+        targetJob.status === 'interview' ||
+        targetJob.status === 'offer' ||
+        Boolean(targetJob.appliedAt);
+
+      skipToastPaused = false;
+      skipToast = {
+        jobId,
+        title: targetJob.title,
+        company: targetJob.company,
+        previousStatus: targetJob.status,
+        context: wasApplied ? 'post-apply' : 'pre-apply',
+        actionVerb: nextStatus === 'rejected' ? 'Перенесено у відмови' : 'Скіпнуто',
+        selectedReason: options.presetSkipReason ?? null,
+        companyMuted: false,
+        token: ++skipToastSeq
+      };
+      startSkipToastCountdown(5000);
+    }
+
     busyJobId = jobId;
     try {
       const res = await fetch(`/api/jobs/${jobId}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus })
+        body: JSON.stringify({
+          status: nextStatus,
+          ...(options.presetSkipReason ? { skipReason: options.presetSkipReason } : {})
+        })
       });
       if (!res.ok) {
         localJobs = snapshot;
@@ -335,10 +479,12 @@
     {#if activeTab === 'overview'}
       <TrackerOverviewTab
         insights={bentoInsights}
+        {ghostJobs}
         staleCount={data.analytics.staleCount}
         {nudgeBusy}
         onOpenTab={(t) => handleTabChange(t)}
         onOpenStaleBoard={handleOpenStaleBoard}
+        onQuickGhostClose={handleQuickGhostClose}
         onAcceptNudge={handleAcceptNudge}
       />
     {:else if activeTab === 'funnel'}
@@ -409,6 +555,7 @@
             {busyJobId}
             onSelect={(job) => (selectedJob = job)}
             onMove={handleMove}
+            onQuickGhostClose={handleQuickGhostClose}
           />
         {:else}
           <TrackerTableView
@@ -436,4 +583,14 @@
   open={manualModalOpen}
   onClose={() => (manualModalOpen = false)}
   onCreated={handleManualCreated}
+/>
+
+<SkipFeedbackToast
+  toast={skipToast}
+  paused={skipToastPaused}
+  onUndo={handleUndoSkipToast}
+  onSelectReason={handleSelectSkipReason}
+  onMuteCompany={handleMuteCompanyFromToast}
+  onDismiss={handleDismissSkipToast}
+  onPauseChange={handleSkipToastPauseChange}
 />

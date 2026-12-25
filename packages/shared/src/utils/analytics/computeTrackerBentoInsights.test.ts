@@ -105,4 +105,53 @@ describe('computeTrackerBentoInsights', () => {
     expect(afterExclude.find((n) => n.value === 'Java')).toBeUndefined();
     expect(afterExclude.find((n) => n.value === 'SpamCo')).toBeDefined();
   });
+
+  it('tracks ghosting rate, median response speed, and splits pre-apply vs post-apply reasons', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const points: MarketJobPoint[] = [
+      makePoint({
+        id: 21,
+        source: 'djinni',
+        status: 'interview',
+        appliedAtMs: now - 4 * DAY,
+        firstResponseAtMs: now - 2 * DAY,
+        stageUpdatedAtMs: now - 2 * DAY
+      }),
+      makePoint({
+        id: 22,
+        source: 'linkedin',
+        status: 'applied',
+        appliedAtMs: now - 12 * DAY,
+        stageUpdatedAtMs: now - 12 * DAY
+      }),
+      makePoint({
+        id: 23,
+        source: 'linkedin',
+        company: 'ToxicInc',
+        status: 'rejected',
+        skipReason: 'toxic',
+        appliedAtMs: now - 6 * DAY,
+        skippedAtMs: now - 1 * DAY,
+        stageUpdatedAtMs: now - 1 * DAY
+      }),
+      makePoint({
+        id: 24,
+        source: 'dou',
+        status: 'hidden',
+        skipReason: 'stack',
+        skippedAtMs: now - 1 * DAY
+      })
+    ];
+
+    const res = computeTrackerBentoInsights(points, { period: '30d', nowMs: now });
+    expect(res.medianResponseDays).toBe(2);
+    expect(res.avgActiveWaitDays).toBe(12);
+    expect(res.ghostingCount).toBe(1);
+    expect(res.ghostingRate).toBe(33);
+    expect(res.ghostCandidateIds).toEqual([22]);
+    expect(res.totalPreApplySkipped).toBe(1);
+    expect(res.totalPostApplyClosed).toBe(1);
+    expect(res.postApplyReasons[0]?.reason).toBe('toxic');
+    expect(res.nudges.some((n) => n.kind === 'company' && n.value === 'ToxicInc')).toBe(true);
+  });
 });
