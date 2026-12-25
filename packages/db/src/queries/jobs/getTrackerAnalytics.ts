@@ -240,6 +240,7 @@ export function computeTrackerAnalytics(
       skipReason: job.skipReason ?? null,
       skippedAtMs: job.skippedAt ? job.skippedAt.getTime() : null,
       appliedAtMs: job.appliedAt ? job.appliedAt.getTime() : null,
+      firstResponseAtMs: job.firstResponseAt ? job.firstResponseAt.getTime() : null,
       stageUpdatedAtMs: job.stageUpdatedAt ? job.stageUpdatedAt.getTime() : null,
       skills: extractNormalizedSkills(job),
       salaryUsd: toUsdComparable(job),

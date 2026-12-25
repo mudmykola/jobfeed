@@ -28,6 +28,7 @@ export const jobs = sqliteTable(
     skipReason: text('skip_reason').$type<SkipReason>(),
     skippedAt: integer('skipped_at', { mode: 'timestamp_ms' }),
     appliedAt: integer('applied_at', { mode: 'timestamp_ms' }),
+    firstResponseAt: integer('first_response_at', { mode: 'timestamp_ms' }),
     stageUpdatedAt: integer('stage_updated_at', { mode: 'timestamp_ms' }),
     publishedAt: integer('published_at', { mode: 'timestamp_ms' }).notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()

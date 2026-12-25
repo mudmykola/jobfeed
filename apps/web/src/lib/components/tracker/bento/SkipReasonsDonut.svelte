@@ -2,17 +2,37 @@
   import type { SkipReasonStat } from '@jobfeed/shared';
 
   interface Props {
-    reasons: SkipReasonStat[];
-    totalSkipped: number;
+    preApplyReasons: SkipReasonStat[];
+    totalPreApply: number;
+    postApplyReasons: SkipReasonStat[];
+    totalPostApply: number;
   }
 
-  let { reasons, totalSkipped }: Props = $props();
+  let {
+    preApplyReasons,
+    totalPreApply,
+    postApplyReasons,
+    totalPostApply
+  }: Props = $props();
+
+  let modeOverride = $state<'pre' | 'post' | null>(null);
+  const mode = $derived<'pre' | 'post'>(
+    modeOverride ?? (totalPreApply === 0 && totalPostApply > 0 ? 'post' : 'pre')
+  );
+
+  const activeReasons = $derived(mode === 'post' ? postApplyReasons : preApplyReasons);
+  const activeTotal = $derived(mode === 'post' ? totalPostApply : totalPreApply);
 
   const REASON_COLORS: Record<string, string> = {
     stack: '#f43f5e',
     salary: '#f59e0b',
     format: '#a855f7',
     company: '#38bdf8',
+    ghosting: '#f97316',
+    toxic: '#ef4444',
+    bad_terms: '#eab308',
+    rejected_hr: '#8b5cf6',
+    closed: '#64748b',
     unspecified: '#71717a'
   };
 
@@ -20,10 +40,10 @@
   const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
   const segments = $derived.by(() => {
-    if (totalSkipped <= 0) return [];
+    if (activeTotal <= 0) return [];
     let offset = 0;
-    return reasons.map((item) => {
-      const length = (item.count / totalSkipped) * CIRCUMFERENCE;
+    return activeReasons.map((item) => {
+      const length = (item.count / activeTotal) * CIRCUMFERENCE;
       const seg = {
         ...item,
         color: REASON_COLORS[item.reason] ?? '#71717a',
@@ -37,16 +57,42 @@
 </script>
 
 <div class="skip-donut flex h-full flex-col justify-between gap-2">
-  <div class="flex items-center justify-between">
-    <h3 class="text-xs font-semibold text-primary">Причини скіпу</h3>
-    <span class="font-mono tabular-nums text-[11px] text-text-muted">{totalSkipped} шт.</span>
+  <div class="flex flex-wrap items-center justify-between gap-1.5">
+    <h3 class="text-xs font-semibold text-primary">Причини відсіву</h3>
+
+    <div
+      role="group"
+      aria-label="Тип причин скіпу"
+      class="inline-flex items-center rounded-control border border-border-subtle bg-canvas p-0.5 text-[10px]"
+    >
+      <button
+        type="button"
+        aria-pressed={mode === 'pre'}
+        onclick={() => (modeOverride = 'pre')}
+        class="{mode === 'pre' ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
+      >
+        До ({totalPreApply})
+      </button>
+      <button
+        type="button"
+        aria-pressed={mode === 'post'}
+        onclick={() => (modeOverride = 'post')}
+        class="{mode === 'post' ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
+      >
+        Після ({totalPostApply})
+      </button>
+    </div>
   </div>
 
-  {#if totalSkipped === 0}
+  {#if activeTotal === 0}
     <div class="flex flex-1 flex-col items-center justify-center rounded-control border border-dashed border-border-subtle/70 p-3 text-center">
-      <p class="text-xs text-secondary">Скіпів ще немає</p>
+      <p class="text-xs text-secondary">
+        {mode === 'post' ? 'Закритих після відгуку ще немає' : 'Скіпів до відгуку ще немає'}
+      </p>
       <p class="mt-0.5 text-[11px] text-text-muted">
-        Натисніть «Скіп» у стрічці та оберіть причину в тості
+        {mode === 'post'
+          ? 'При скіпі або відмові відгукнутої вакансії оберіть причину (Ігнор, Токсичність…)'
+          : 'Натисніть «Скіп» у стрічці та оберіть причину в тості'}
       </p>
     </div>
   {:else}
@@ -55,7 +101,7 @@
         viewBox="0 0 96 96"
         class="h-24 w-24 shrink-0"
         role="img"
-        aria-label="Розподіл причин скіпу вакансій"
+        aria-label="Розподіл причин скіпу та відмов"
       >
         <circle
           cx="48"
@@ -89,7 +135,7 @@
           font-weight="600"
           font-family="var(--font-mono)"
         >
-          {totalSkipped}
+          {activeTotal}
         </text>
         <text
           x="48"
@@ -98,7 +144,7 @@
           fill="var(--text-muted)"
           font-size="8.5"
         >
-          скіпів
+          {mode === 'post' ? 'відгуків' : 'скіпів'}
         </text>
       </svg>
 

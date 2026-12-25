@@ -1,6 +1,9 @@
 import { SOURCE_SLUGS } from '../../constants/sources.ts';
 import {
+  POST_APPLY_SKIP_REASONS,
+  PRE_APPLY_SKIP_REASONS,
   SKIP_REASON_LABELS,
+  SKIP_REASON_SHORT_LABELS,
   SKIP_REASONS,
   type AnalyticsPeriod,
   type DailyActivityPoint,
@@ -17,6 +20,7 @@ import {
 } from '../../types/job.ts';
 import type { CandidateProfile } from '../../types/profile.ts';
 import type { SourceSlug } from '../../types/source.ts';
+import { GHOSTING_WAIT_DAYS } from '../freshness/appliedElapsed.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const SUBMITTED_STATUSES = new Set<JobStatus>(['applied', 'interview', 'offer', 'rejected']);
@@ -28,6 +32,7 @@ const REVIEWED_STATUSES = new Set<JobStatus>([
   'offer',
   'rejected'
 ]);
+const POST_APPLY_REASON_SET = new Set<string>(POST_APPLY_SKIP_REASONS);
 
 const GENERIC_TAGS = new Set([
   'remote',
@@ -52,11 +57,27 @@ function computeMedian(values: number[]): number | null {
   return Math.round((sorted[mid - 1]! + sorted[mid]!) / 2);
 }
 
+function computeMedianDecimal(values: number[]): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  const raw =
+    sorted.length % 2 === 1
+      ? sorted[mid]!
+      : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  return Math.round(raw * 10) / 10;
+}
+
 function getEffectiveTimestampMs(point: MarketJobPoint): number {
   if (point.status === 'hidden') {
     return point.skippedAtMs ?? point.stageUpdatedAtMs ?? point.createdAtMs;
   }
-  if (point.status === 'applied' || point.status === 'interview' || point.status === 'offer' || point.status === 'rejected') {
+  if (
+    point.status === 'applied' ||
+    point.status === 'interview' ||
+    point.status === 'offer' ||
+    point.status === 'rejected'
+  ) {
     return point.stageUpdatedAtMs ?? point.appliedAtMs ?? point.createdAtMs;
   }
   if (point.status === 'saved') {
@@ -120,9 +141,41 @@ function classifyRoleBucket(point: MarketJobPoint): RoleBucketDef {
   return ROLE_BUCKETS[ROLE_BUCKETS.length - 1]!;
 }
 
+function buildReasonStats(
+  map: Map<SkipReason | 'unspecified', number>,
+  allowedReasons: readonly SkipReason[],
+  total: number
+): SkipReasonStat[] {
+  const pct = (num: number, den: number) => (den > 0 ? Math.round((num / den) * 100) : 0);
+  return [
+    ...allowedReasons
+      .map((reason) => ({
+        reason,
+        label: SKIP_REASON_SHORT_LABELS[reason],
+        count: map.get(reason) ?? 0,
+        share: pct(map.get(reason) ?? 0, total)
+      }))
+      .filter((r) => r.count > 0),
+    ...(map.get('unspecified')
+      ? [
+          {
+            reason: 'unspecified' as const,
+            label: 'Без причини',
+            count: map.get('unspecified') ?? 0,
+            share: pct(map.get('unspecified') ?? 0, total)
+          }
+        ]
+      : [])
+  ].sort((a, b) => {
+    if (a.reason === 'unspecified') return 1;
+    if (b.reason === 'unspecified') return -1;
+    return b.count - a.count;
+  });
+}
+
 /**
- * Визначає повторювані патерни скіпів (теги або компанії),
- * щоб запропонувати користувачу додати шум у мінус-слова профілю.
+ * Визначає повторювані патерни скіпів (теги або компанії) та токсичні компанії,
+ * щоб запропонувати користувачу додати шум в ігнор-лист профілю.
  */
 export function computeSkipNudges(
   points: readonly MarketJobPoint[],
@@ -134,13 +187,13 @@ export function computeSkipNudges(
   const cutoff30d = nowMs - 30 * DAY_MS;
 
   const stackTagCounts = new Map<string, { display: string; stackCount: number; totalCount: number }>();
-  const companyCounts = new Map<string, { display: string; count: number }>();
+  const companyCounts = new Map<string, { display: string; count: number; hasToxic: boolean }>();
 
   for (const p of points) {
-    if (p.status !== 'hidden') continue;
+    if (p.status !== 'hidden' && p.status !== 'rejected') continue;
     const ts = p.skippedAtMs ?? p.stageUpdatedAtMs ?? p.createdAtMs;
 
-    if (ts >= cutoff14d) {
+    if (p.status === 'hidden' && ts >= cutoff14d) {
       const seenInJob = new Set<string>();
       for (const rawSkill of p.skills) {
         const clean = rawSkill.trim();
@@ -160,8 +213,9 @@ export function computeSkipNudges(
       const cleanCo = p.company.trim();
       const key = cleanCo.toLowerCase();
       if (!excludedSet.has(key)) {
-        const entry = companyCounts.get(key) ?? { display: cleanCo, count: 0 };
+        const entry = companyCounts.get(key) ?? { display: cleanCo, count: 0, hasToxic: false };
         entry.count += 1;
+        if (p.skipReason === 'toxic') entry.hasToxic = true;
         companyCounts.set(key, entry);
       }
     }
@@ -181,12 +235,12 @@ export function computeSkipNudges(
   }
 
   for (const entry of companyCounts.values()) {
-    if (entry.count >= 3) {
+    if (entry.hasToxic || entry.count >= 3) {
       nudges.push({
         kind: 'company',
         value: entry.display,
         count: entry.count,
-        reasonLabel: 'повторні скіпи компанії'
+        reasonLabel: entry.hasToxic ? SKIP_REASON_LABELS.toxic : 'повторні скіпи компанії'
       });
     }
   }
@@ -218,7 +272,7 @@ export function computeTrackerBentoInsights(
         })
       : allPoints;
 
-  let totalDiscovered = filtered.length;
+  const totalDiscovered = filtered.length;
   let totalReviewed = 0;
   let totalSkipped = 0;
   let totalSaved = 0;
@@ -226,14 +280,23 @@ export function computeTrackerBentoInsights(
   let totalInterviews = 0;
   let totalOffers = 0;
   let totalRejected = 0;
+  let totalPreApplySkipped = 0;
+  let totalPostApplyClosed = 0;
+  let totalEverApplied = 0;
+  let ghostingCount = 0;
 
-  const reasonMap = new Map<SkipReason | 'unspecified', number>();
+  const allReasonMap = new Map<SkipReason | 'unspecified', number>();
+  const preReasonMap = new Map<SkipReason | 'unspecified', number>();
+  const postReasonMap = new Map<SkipReason | 'unspecified', number>();
   const skippedTagMap = new Map<string, { display: string; count: number }>();
   const skippedCompanyMap = new Map<string, { display: string; count: number }>();
 
   const appliedSalaries: number[] = [];
   const savedSalaries: number[] = [];
   const skippedSalaries: number[] = [];
+  const responseDaysList: number[] = [];
+  const activeWaitDaysList: number[] = [];
+  const ghostCandidateIds: number[] = [];
 
   const sourceAcc = new Map<
     SourceSlug,
@@ -244,9 +307,12 @@ export function computeTrackerBentoInsights(
       skippedCount: number;
       saved: number;
       applied: number;
+      everApplied: number;
+      ghosted: number;
       interviews: number;
       offers: number;
       salaries: number[];
+      responseDays: number[];
     }
   >();
 
@@ -258,9 +324,12 @@ export function computeTrackerBentoInsights(
       skippedCount: 0,
       saved: 0,
       applied: 0,
+      everApplied: 0,
+      ghosted: 0,
       interviews: 0,
       offers: 0,
-      salaries: []
+      salaries: [],
+      responseDays: []
     });
   }
 
@@ -306,6 +375,10 @@ export function computeTrackerBentoInsights(
     const isSubmitted = SUBMITTED_STATUSES.has(p.status);
     const isRelevant = p.status === 'saved' || isSubmitted;
     const isInterview = p.status === 'interview' || p.status === 'offer';
+    const hadApplied =
+      Boolean(p.appliedAtMs) ||
+      isSubmitted ||
+      (p.skipReason ? POST_APPLY_REASON_SET.has(p.skipReason) : false);
 
     if (isReviewed) totalReviewed += 1;
     if (p.status === 'hidden') totalSkipped += 1;
@@ -314,6 +387,30 @@ export function computeTrackerBentoInsights(
     if (isInterview) totalInterviews += 1;
     if (p.status === 'offer') totalOffers += 1;
     if (p.status === 'rejected') totalRejected += 1;
+    if (hadApplied) totalEverApplied += 1;
+
+    // Response speed & active wait tracking
+    const appliedTs = p.appliedAtMs ?? (isSubmitted ? (p.stageUpdatedAtMs ?? p.createdAtMs) : null);
+    let isGhosted = p.skipReason === 'ghosting';
+
+    if (p.status === 'applied' && appliedTs) {
+      const waitDays = Math.max(0, (nowMs - appliedTs) / DAY_MS);
+      activeWaitDaysList.push(waitDays);
+      if (waitDays >= GHOSTING_WAIT_DAYS) {
+        isGhosted = true;
+        ghostCandidateIds.push(p.id);
+      }
+    }
+
+    if (isGhosted) {
+      ghostingCount += 1;
+    }
+
+    let responseDays: number | null = null;
+    if (appliedTs && p.firstResponseAtMs && p.firstResponseAtMs >= appliedTs) {
+      responseDays = (p.firstResponseAtMs - appliedTs) / DAY_MS;
+      responseDaysList.push(responseDays);
+    }
 
     // Salary comparison
     if (p.salaryUsd !== null && p.salaryUsd > 0) {
@@ -330,9 +427,12 @@ export function computeTrackerBentoInsights(
       skippedCount: 0,
       saved: 0,
       applied: 0,
+      everApplied: 0,
+      ghosted: 0,
       interviews: 0,
       offers: 0,
-      salaries: []
+      salaries: [],
+      responseDays: []
     };
     src.total += 1;
     if (isReviewed) src.reviewed += 1;
@@ -340,10 +440,15 @@ export function computeTrackerBentoInsights(
     if (p.status === 'hidden') src.skippedCount += 1;
     if (p.status === 'saved') src.saved += 1;
     if (isSubmitted) src.applied += 1;
+    if (hadApplied) src.everApplied += 1;
+    if (isGhosted) src.ghosted += 1;
     if (isInterview) src.interviews += 1;
     if (p.status === 'offer') src.offers += 1;
     if (p.salaryUsd !== null && p.salaryUsd > 0 && p.status !== 'hidden') {
       src.salaries.push(p.salaryUsd);
+    }
+    if (responseDays !== null) {
+      src.responseDays.push(responseDays);
     }
     sourceAcc.set(p.source, src);
 
@@ -358,10 +463,20 @@ export function computeTrackerBentoInsights(
       roleEntry.salaries.push(p.salaryUsd);
     }
 
-    // Skip details
+    // Skip & Post-apply outcome reasons
+    const isClosedPostApply =
+      hadApplied && (p.status === 'hidden' || p.status === 'rejected');
+    const isPreApplySkip = !hadApplied && p.status === 'hidden';
+
     if (p.status === 'hidden') {
       const rKey: SkipReason | 'unspecified' = p.skipReason ?? 'unspecified';
-      reasonMap.set(rKey, (reasonMap.get(rKey) ?? 0) + 1);
+      allReasonMap.set(rKey, (allReasonMap.get(rKey) ?? 0) + 1);
+    }
+
+    if (isPreApplySkip) {
+      totalPreApplySkipped += 1;
+      const rKey: SkipReason | 'unspecified' = p.skipReason ?? 'unspecified';
+      preReasonMap.set(rKey, (preReasonMap.get(rKey) ?? 0) + 1);
 
       const seenTag = new Set<string>();
       for (const rawSkill of p.skills) {
@@ -373,7 +488,15 @@ export function computeTrackerBentoInsights(
         cur.count += 1;
         skippedTagMap.set(key, cur);
       }
+    }
 
+    if (isClosedPostApply) {
+      totalPostApplyClosed += 1;
+      const rKey: SkipReason | 'unspecified' = p.skipReason ?? 'unspecified';
+      postReasonMap.set(rKey, (postReasonMap.get(rKey) ?? 0) + 1);
+    }
+
+    if (p.status === 'hidden' || p.skipReason === 'toxic') {
       if (p.company.trim()) {
         const cleanCo = p.company.trim();
         const key = cleanCo.toLowerCase();
@@ -444,28 +567,9 @@ export function computeTrackerBentoInsights(
     }
   ];
 
-  const skipReasons: SkipReasonStat[] = [
-    ...SKIP_REASONS.map((reason) => ({
-      reason,
-      label: SKIP_REASON_LABELS[reason],
-      count: reasonMap.get(reason) ?? 0,
-      share: pct(reasonMap.get(reason) ?? 0, totalSkipped)
-    })).filter((r) => r.count > 0),
-    ...(reasonMap.get('unspecified')
-      ? [
-          {
-            reason: 'unspecified' as const,
-            label: 'Без причини',
-            count: reasonMap.get('unspecified') ?? 0,
-            share: pct(reasonMap.get('unspecified') ?? 0, totalSkipped)
-          }
-        ]
-      : [])
-  ].sort((a, b) => {
-    if (a.reason === 'unspecified') return 1;
-    if (b.reason === 'unspecified') return -1;
-    return b.count - a.count;
-  });
+  const skipReasons = buildReasonStats(allReasonMap, SKIP_REASONS, totalSkipped);
+  const preApplyReasons = buildReasonStats(preReasonMap, PRE_APPLY_SKIP_REASONS, totalPreApplySkipped);
+  const postApplyReasons = buildReasonStats(postReasonMap, POST_APPLY_SKIP_REASONS, totalPostApplyClosed);
 
   const topExplicitReason = skipReasons.find((r) => r.reason !== 'unspecified') ?? skipReasons[0];
 
@@ -483,6 +587,8 @@ export function computeTrackerBentoInsights(
       applied: s.applied,
       interviews: s.interviews,
       offers: s.offers,
+      ghostingRate: pct(s.ghosted, s.everApplied),
+      medianResponseDays: computeMedianDecimal(s.responseDays),
       medianSalaryUsd: computeMedian(s.salaries)
     }))
     .sort((a, b) => b.total - a.total);
@@ -520,11 +626,14 @@ export function computeTrackerBentoInsights(
     .slice(0, 5)
     .map((e) => ({ company: e.display, count: e.count }));
 
-  const nudges = computeSkipNudges(
-    allPoints,
-    options.profile?.stopWords ?? [],
-    nowMs
-  );
+  const nudges = computeSkipNudges(allPoints, options.profile?.stopWords ?? [], nowMs);
+
+  const avgActiveWaitDays =
+    activeWaitDaysList.length > 0
+      ? Math.round(
+          (activeWaitDaysList.reduce((acc, v) => acc + v, 0) / activeWaitDaysList.length) * 10
+        ) / 10
+      : null;
 
   return {
     period: options.period,
@@ -541,8 +650,19 @@ export function computeTrackerBentoInsights(
     interviewRate: pct(totalInterviews, totalApplied),
     topSkipReasonLabel: topExplicitReason?.label ?? null,
     topSkipReasonShare: topExplicitReason?.share ?? 0,
+    ghostingCount,
+    ghostingRate: pct(ghostingCount, totalEverApplied),
+    medianResponseDays: computeMedianDecimal(responseDaysList),
+    responseSamples: responseDaysList.length,
+    avgActiveWaitDays,
+    activeWaitingCount: activeWaitDaysList.length,
+    ghostCandidateIds,
     funnel,
     skipReasons,
+    preApplyReasons,
+    postApplyReasons,
+    totalPreApplySkipped,
+    totalPostApplyClosed,
     sourceQuality,
     dailyActivity: Array.from(activityMap.values()),
     roleConversion,

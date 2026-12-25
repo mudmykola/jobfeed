@@ -128,8 +128,30 @@
     </div>
   </div>
 
-  <!-- Right column (5 cols): Salary Comparison + Top Skipped Tags & Companies -->
+  <!-- Right column (5 cols): Response Speed + Salary Comparison + Top Skipped Tags & Companies -->
   <div class="flex flex-col gap-3 lg:col-span-5 lg:min-h-0">
+    <div class="grid grid-cols-3 gap-2">
+      <div class="rounded-card border border-border-subtle bg-surface px-3 py-2">
+        <div class="text-[10px] text-text-muted">Відповідь (мед.)</div>
+        <div class="mt-0.5 font-mono tabular-nums text-sm font-semibold text-emerald-400">
+          {insights.medianResponseDays !== null ? `${insights.medianResponseDays} дн.` : '—'}
+        </div>
+      </div>
+      <div class="rounded-card border border-border-subtle bg-surface px-3 py-2">
+        <div class="text-[10px] text-text-muted">Очікують зараз</div>
+        <div class="mt-0.5 font-mono tabular-nums text-sm font-semibold text-amber-400">
+          {insights.avgActiveWaitDays !== null ? `~${insights.avgActiveWaitDays} дн.` : '—'}
+        </div>
+      </div>
+      <div class="rounded-card border border-border-subtle bg-surface px-3 py-2">
+        <div class="text-[10px] text-text-muted">Ігнор-рейт</div>
+        <div class="mt-0.5 font-mono tabular-nums text-sm font-semibold text-orange-400">
+          {insights.ghostingRate}%
+          <span class="text-[10px] font-normal text-text-muted">({insights.ghostingCount})</span>
+        </div>
+      </div>
+    </div>
+
     <div class="rounded-card border border-border-subtle bg-surface p-3.5">
       <div class="mb-2.5 flex items-center justify-between">
         <h3 class="text-xs font-semibold text-primary">ЗП: Подані vs Скіпнуті</h3>

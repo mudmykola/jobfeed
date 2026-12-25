@@ -1,13 +1,22 @@
 <script lang="ts">
-  import { SKIP_REASON_LABELS, SKIP_REASONS, type SkipReason } from '@jobfeed/shared';
-  import { Ban, Check, Undo2, X } from 'lucide-svelte';
+  import {
+    POST_APPLY_SKIP_REASONS,
+    PRE_APPLY_SKIP_REASONS,
+    SKIP_REASON_SHORT_LABELS,
+    type JobStatus,
+    type SkipReason
+  } from '@jobfeed/shared';
+  import { Ban, Check, EyeOff, Undo2, X } from 'lucide-svelte';
 
   export interface SkipToastState {
     jobId: number;
     title: string;
     company: string;
-    previousStatus: 'new' | 'saved' | 'applied' | 'interview' | 'offer' | 'rejected' | 'hidden';
+    previousStatus: JobStatus;
+    context: 'pre-apply' | 'post-apply';
+    actionVerb?: string;
     selectedReason: SkipReason | null;
+    companyMuted?: boolean;
     token: number;
   }
 
@@ -16,6 +25,7 @@
     paused?: boolean;
     onUndo: (jobId: number) => void;
     onSelectReason: (jobId: number, reason: SkipReason) => void;
+    onMuteCompany?: (company: string) => void;
     onDismiss: () => void;
     onPauseChange: (paused: boolean) => void;
   }
@@ -25,14 +35,19 @@
     paused = false,
     onUndo,
     onSelectReason,
+    onMuteCompany,
     onDismiss,
     onPauseChange
   }: Props = $props();
+
+  const availableReasons = $derived<readonly SkipReason[]>(
+    toast?.context === 'post-apply' ? POST_APPLY_SKIP_REASONS : PRE_APPLY_SKIP_REASONS
+  );
 </script>
 
 {#if toast}
   <div
-    class="skip-toast fixed bottom-5 left-1/2 z-40 w-[min(94vw,540px)] -translate-x-1/2 overflow-hidden rounded-card border border-border-strong bg-surface/95 shadow-2xl backdrop-blur-md"
+    class="skip-toast fixed bottom-5 left-1/2 z-40 w-[min(95vw,590px)] -translate-x-1/2 overflow-hidden rounded-card border border-border-strong bg-surface/95 shadow-2xl backdrop-blur-md"
     role="status"
     aria-live="polite"
     onmouseenter={() => onPauseChange(true)}
@@ -45,7 +60,7 @@
             <Ban class="h-3 w-3" />
           </span>
           <span class="truncate text-secondary">
-            Скіпнуто
+            {toast.actionVerb ?? 'Скіпнуто'}
             <strong class="font-medium text-primary">«{toast.title}»</strong>
             <span class="text-text-muted">· {toast.company}</span>
           </span>
@@ -76,21 +91,45 @@
       </div>
 
       <div class="skip-toast__reasons flex flex-wrap items-center gap-1.5 border-t border-border-subtle/70 pt-2">
-        <span class="text-[11px] text-text-muted">Причина:</span>
-        {#each SKIP_REASONS as reason (reason)}
+        <span class="text-[11px] text-text-muted">
+          {toast.context === 'post-apply' ? 'Що пішло не так:' : 'Причина:'}
+        </span>
+        {#each availableReasons as reason (reason)}
           <button
             type="button"
             onclick={() => onSelectReason(toast.jobId, reason)}
             aria-pressed={toast.selectedReason === reason}
-            class="skip-toast__reason-chip {toast.selectedReason === reason ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300' : 'border-border-subtle bg-canvas/70 text-secondary hover:border-border-strong hover:text-primary'} inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer"
+            class="skip-toast__reason-chip {toast.selectedReason === reason ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300' : reason === 'toxic' ? 'border-rose-500/30 bg-rose-500/8 text-rose-300 hover:border-rose-400 hover:bg-rose-500/15' : 'border-border-subtle bg-canvas/70 text-secondary hover:border-border-strong hover:text-primary'} inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium transition-colors cursor-pointer"
           >
             {#if toast.selectedReason === reason}
               <Check class="h-3 w-3" />
             {/if}
-            <span>{SKIP_REASON_LABELS[reason]}</span>
+            <span>{SKIP_REASON_SHORT_LABELS[reason]}</span>
           </button>
         {/each}
       </div>
+
+      {#if toast.selectedReason === 'toxic' && onMuteCompany && toast.company}
+        <div class="flex items-center justify-between gap-2 rounded-control border border-rose-500/35 bg-rose-500/10 px-2.5 py-1.5 text-[11px]">
+          <span class="text-rose-200">
+            {#if toast.companyMuted}
+              Компанію <strong>{toast.company}</strong> додано в ігнор-лист стрічки
+            {:else}
+              Більше не показувати вакансії <strong>{toast.company}</strong>?
+            {/if}
+          </span>
+          {#if !toast.companyMuted}
+            <button
+              type="button"
+              onclick={() => onMuteCompany(toast.company)}
+              class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-rose-400/50 bg-rose-500/20 px-2 text-[10.5px] font-medium text-rose-100 hover:bg-rose-500/30 cursor-pointer"
+            >
+              <EyeOff class="h-3 w-3" />
+              <span>Не показувати</span>
+            </button>
+          {/if}
+        </div>
+      {/if}
     </div>
 
     {#key toast.token}

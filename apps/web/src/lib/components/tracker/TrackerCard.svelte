@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    computeAppliedElapsed,
     JOB_STATUS_LABELS,
     TRACKER_STATUSES,
     type JobRecord,
@@ -7,7 +8,7 @@
     type TrackerStatus
   } from '@jobfeed/shared';
   import {
-    AlertCircle,
+    Ban,
     Building2,
     Clock,
     ExternalLink,
@@ -15,9 +16,11 @@
     MessageSquare,
     StickyNote
   } from 'lucide-svelte';
+  import { useLiveClock } from '$lib/stores/liveClock.svelte';
   import { formatRelativeDate } from '$lib/utils/format/formatDate';
   import { formatSalary } from '$lib/utils/format/formatSalary';
   import { shouldOpenCardFromClick } from '$lib/utils/dom/shouldOpenCard';
+  import AppliedElapsedBadge from '$lib/components/jobs/card/AppliedElapsedBadge.svelte';
   import Badge from '$lib/components/ui/badge/Badge.svelte';
   import SourceBadge from '$lib/components/ui/badge/SourceBadge.svelte';
 
@@ -27,6 +30,7 @@
     isStale?: boolean;
     onSelect: (job: JobRecord) => void;
     onMove: (jobId: number, status: JobStatus) => void;
+    onQuickGhostClose?: (job: JobRecord) => void;
     onDragStart: (jobId: number) => void;
   }
 
@@ -36,16 +40,13 @@
     isStale = false,
     onSelect,
     onMove,
+    onQuickGhostClose,
     onDragStart
   }: Props = $props();
 
+  const clock = useLiveClock();
   const salaryLabel = $derived(formatSalary(job.salaryMin, job.salaryMax, job.currency));
-
-  const daysInStage = $derived.by(() => {
-    const ref = job.stageUpdatedAt ?? job.appliedAt ?? job.createdAt;
-    const ms = Math.max(0, Date.now() - new Date(ref).getTime());
-    return Math.floor(ms / (24 * 60 * 60 * 1000));
-  });
+  const elapsedInfo = $derived(computeAppliedElapsed(job, clock.nowMs));
 
   const contactHref = $derived.by(() => {
     const raw = job.contact?.trim();
@@ -73,7 +74,7 @@
   draggable="true"
   ondragstart={() => onDragStart(job.id)}
   onclick={handleCardClick}
-  class="tracker-card {isStale ? 'tracker-card--stale border-amber-500/50' : 'border-border-subtle'} rounded-card border bg-surface p-3 space-y-2.5 transition-colors hover:border-border-strong hover:bg-surface-hover cursor-pointer active:cursor-grabbing"
+  class="tracker-card {elapsedInfo?.isGhostCandidate ? 'tracker-card--ghost border-rose-500/50' : isStale ? 'tracker-card--stale border-amber-500/50' : 'border-border-subtle'} rounded-card border bg-surface p-3 space-y-2.5 transition-colors hover:border-border-strong hover:bg-surface-hover cursor-pointer active:cursor-grabbing"
 >
   <div class="tracker-card__top flex items-start justify-between gap-2">
     <div class="tracker-card__badges flex flex-wrap items-center gap-1.5">
@@ -86,11 +87,18 @@
           {job.relevance.score}%
         </Badge>
       {/if}
-      {#if isStale}
-        <Badge tone="warning" mono>
-          <AlertCircle class="h-3 w-3" />
-          {daysInStage}д без відп.
-        </Badge>
+      <AppliedElapsedBadge {job} compact />
+      {#if elapsedInfo?.isGhostCandidate && onQuickGhostClose}
+        <button
+          type="button"
+          disabled={busy}
+          onclick={() => onQuickGhostClose(job)}
+          title="Закрити у Відмови з причиною «Ігнор / довго без відповіді»"
+          class="inline-flex h-5 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-1.5 text-[10px] font-medium text-rose-300 transition-colors hover:bg-rose-500/25 cursor-pointer"
+        >
+          <Ban class="h-2.5 w-2.5" />
+          <span>Ігнор</span>
+        </button>
       {/if}
     </div>
     <GripVertical class="tracker-card__drag-handle h-3.5 w-3.5 shrink-0 text-text-muted" />

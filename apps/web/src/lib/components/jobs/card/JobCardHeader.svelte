@@ -5,6 +5,7 @@
   import { formatSalary } from '$lib/utils/format/formatSalary';
   import Badge from '$lib/components/ui/badge/Badge.svelte';
   import SourceBadge from '$lib/components/ui/badge/SourceBadge.svelte';
+  import AppliedElapsedBadge from './AppliedElapsedBadge.svelte';
 
   interface Props {
     job: JobRecord;
@@ -73,6 +74,7 @@
           {matchScore}%
         </Badge>
       {/if}
+      <AppliedElapsedBadge {job} compact />
       {#if job.notes}
         <span
           class="job-card-header__note-flag inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300"
