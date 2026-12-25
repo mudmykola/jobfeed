@@ -76,7 +76,7 @@
 
 ## Стек технологій
 
-- **Frontend / BFF:** SvelteKit, Svelte 5 Runes, Tailwind CSS v4, **Chart.js v4** (tree-shaken), **Simple Icons**, Lucide Icons, **Geologica + Fira Code**, zero-dep **i18n (`UK / EN` + `Intl.PluralRules`)**, TypeScript (`strict: true`)
+- **Frontend / BFF:** SvelteKit, Svelte 5 Runes, Tailwind CSS v4, **Chart.js v4** (tree-shaken), **Simple Icons**, Lucide Icons, **Onest + JetBrains Mono**, zero-dep **i18n (`UK / EN` + `Intl.PluralRules`)**, TypeScript (`strict: true`)
 - **База даних:** Cloudflare D1 (SQLite), Drizzle ORM + **10 SQL-міграцій (`0000..0009`)** із цільовими та частковими індексами
 - **Фонова інфраструктура:** Cloudflare Workers, Cloudflare Queues, Cloudflare KV (TTL 45д + дедуплікація Slack-алертів), Cron Triggers (`*/15 * * * *`, `0 * * * *` та `0 3 * * *`)
 - **Парсинг:** `linkedom`, `rss2json` API (DOU RSS), JSearch API (LinkedIn), нативний `fetch`
