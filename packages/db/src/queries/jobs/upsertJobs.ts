@@ -1,12 +1,18 @@
-import type { NormalizedJob } from '@jobfeed/shared';
+import {
+  computePrecomputedRedFlagMeta,
+  detectWorkFormat,
+  extractJobSkills,
+  type NormalizedJob
+} from '@jobfeed/shared';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { jobs } from '../../schema/jobs.ts';
 
 /**
  * Cloudflare D1 обмежує кількість bound-параметрів на один SQL-запит (100).
- * Кожен запис jobs має ~15 полів, тому чанк 6 рядків безпечно вкладається у ліміт.
+ * Кожен запис jobs має 19 полів (включно з пре-обчисленими метаданими),
+ * тому чанк 5 рядків (95 параметрів) безпечно вкладається у ліміт.
  */
-const DEFAULT_CHUNK_SIZE = 6;
+const DEFAULT_CHUNK_SIZE = 5;
 
 export interface UpsertJobsResult {
   attempted: number;
@@ -42,7 +48,10 @@ export async function upsertJobs(
       url: item.url,
       status: 'new' as const,
       publishedAt: item.publishedAt,
-      createdAt: now
+      createdAt: now,
+      extractedSkills: extractJobSkills(item),
+      workFormat: detectWorkFormat(item.location, item.descriptionSnippet),
+      redFlagMeta: computePrecomputedRedFlagMeta(item)
     }));
 
     const result = await db

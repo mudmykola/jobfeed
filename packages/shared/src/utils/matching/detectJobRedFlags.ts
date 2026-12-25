@@ -1,4 +1,4 @@
-import type { JobRedFlag, NormalizedJob } from '../../types/job.ts';
+import type { JobRedFlag, NormalizedJob, PrecomputedRedFlagMeta } from '../../types/job.ts';
 import {
   DEFAULT_PROFILE_SHIELDS,
   LEGACY_PROFILE_SHIELDS,
@@ -12,7 +12,9 @@ import {
 export type RedFlagInspectableJob = Pick<
   NormalizedJob,
   'title' | 'company' | 'tags' | 'descriptionSnippet' | 'fullDescription' | 'experienceYears'
->;
+> & {
+  redFlagMeta?: PrecomputedRedFlagMeta | null;
+};
 
 export function hasAnyShieldEnabled(shields: ProfileShields | null | undefined): boolean {
   if (!shields) return false;
@@ -187,23 +189,74 @@ function isLanguageRequiredInLowerText(
   return false;
 }
 
+const FOREIGN_LANGUAGE_BY_CODE = new Map<KnownLanguageCode, ForeignLanguageRule>(
+  FOREIGN_LANGUAGE_RULES.map((rule) => [rule.code, rule])
+);
+
+const ENGLISH_LABEL_BY_RANK: Record<2 | 3 | 4, 'B1' | 'B2' | 'C1+'> = {
+  2: 'B1',
+  3: 'B2',
+  4: 'C1+'
+};
+
 /**
- * Повертає ВСІ виявлені red-flags для вакансії (незалежно від режиму щитів) —
- * використовується для аналітики по джерелах і як основа для фільтрації.
+ * Профіле-незалежне пре-обчислення всіх red-flag сигналів ОДИН раз при збереженні вакансії.
+ * Зберігається в D1 (`jobs.red_flag_meta`), щоб `jobfeed-web` не сканував тексти на HTTP-запитах.
  */
-export function detectAllJobRedFlags(
-  job: RedFlagInspectableJob,
-  profile: CandidateProfile | null | undefined = null
-): JobRedFlag[] {
+export function computePrecomputedRedFlagMeta(
+  job: Pick<
+    NormalizedJob,
+    'title' | 'company' | 'tags' | 'descriptionSnippet' | 'fullDescription' | 'experienceYears'
+  >
+): PrecomputedRedFlagMeta {
   const titleLower = (job.title ?? '').toLowerCase();
   const companyLower = (job.company ?? '').toLowerCase();
   const tagsText = Array.isArray(job.tags) ? job.tags.join(' ') : '';
   const descSlice = job.fullDescription ? job.fullDescription.slice(0, MAX_REDFLAG_DESC_CHARS) : '';
   const fullLower = `${titleLower} ${companyLower} ${tagsText} ${job.descriptionSnippet ?? ''} ${descSlice}`.toLowerCase();
 
+  let domainFlag: 'gambling' | 'scam' | null = null;
+  if (GAMBLING_COMPANY_RE.test(companyLower) || GAMBLING_RE.test(fullLower)) {
+    domainFlag = 'gambling';
+  } else if (SCAM_RE.test(fullLower)) {
+    domainFlag = 'scam';
+  }
+
+  let seniorityFlag: 'lead' | 'junior' | null = null;
+  if (LEAD_TITLE_RE.test(titleLower)) {
+    seniorityFlag = 'lead';
+  } else if (JUNIOR_TITLE_RE.test(titleLower) && !MID_SENIOR_GUARD_RE.test(titleLower)) {
+    seniorityFlag = 'junior';
+  }
+
+  const hasForeignMention = FOREIGN_FAST_RE.test(fullLower);
+  const requiredEn = classifyEnglishFromLower(fullLower, hasForeignMention);
+
+  const foreignLanguages: KnownLanguageCode[] = [];
+  if (hasForeignMention) {
+    for (let i = 0; i < FOREIGN_LANGUAGE_RULES.length; i += 1) {
+      const rule = FOREIGN_LANGUAGE_RULES[i]!;
+      if (isLanguageRequiredInLowerText(rule, titleLower, fullLower)) {
+        foreignLanguages.push(rule.code);
+      }
+    }
+  }
+
+  return {
+    domainFlag,
+    seniorityFlag,
+    requiredEnglishRank: requiredEn?.rank ?? null,
+    foreignLanguages
+  };
+}
+
+function buildFlagsFromMeta(
+  meta: PrecomputedRedFlagMeta,
+  profile: CandidateProfile | null | undefined
+): JobRedFlag[] {
   const flags: JobRedFlag[] = [];
 
-  if (GAMBLING_COMPANY_RE.test(companyLower) || GAMBLING_RE.test(fullLower)) {
+  if (meta.domainFlag === 'gambling') {
     flags.push({
       kind: 'gambling',
       shield: 'gamblingScam',
@@ -211,7 +264,7 @@ export function detectAllJobRedFlags(
       detail: 'Знайдено маркери гемблінгу, казино або беттінгу в описі чи назві компанії',
       severity: 'danger'
     });
-  } else if (SCAM_RE.test(fullLower)) {
+  } else if (meta.domainFlag === 'scam') {
     flags.push({
       kind: 'scam',
       shield: 'gamblingScam',
@@ -221,7 +274,7 @@ export function detectAllJobRedFlags(
     });
   }
 
-  if (LEAD_TITLE_RE.test(titleLower)) {
+  if (meta.seniorityFlag === 'lead') {
     flags.push({
       kind: 'lead',
       shield: 'excludeLead',
@@ -229,7 +282,7 @@ export function detectAllJobRedFlags(
       detail: 'Позиція рівня Lead / Head / Staff / Principal / Architect',
       severity: 'warning'
     });
-  } else if (JUNIOR_TITLE_RE.test(titleLower) && !MID_SENIOR_GUARD_RE.test(titleLower)) {
+  } else if (meta.seniorityFlag === 'junior') {
     flags.push({
       kind: 'junior',
       shield: 'excludeJunior',
@@ -239,29 +292,28 @@ export function detectAllJobRedFlags(
     });
   }
 
-  const hasForeignMention = FOREIGN_FAST_RE.test(fullLower);
-
   const userEng = profile?.englishLevel ?? 'any';
-  if (userEng !== 'any') {
-    const requiredEn = classifyEnglishFromLower(fullLower, hasForeignMention);
+  if (userEng !== 'any' && meta.requiredEnglishRank !== null) {
     const userRank = ENGLISH_RANK[userEng];
-    if (requiredEn && requiredEn.rank > userRank) {
+    if (meta.requiredEnglishRank > userRank) {
+      const label = ENGLISH_LABEL_BY_RANK[meta.requiredEnglishRank];
       flags.push({
         kind: 'language_en',
         shield: 'languageMismatch',
-        label: `EN ${requiredEn.label}`,
-        detail: `Потрібна англійська ${requiredEn.label} (у профілі: ${userEng.toUpperCase()})`,
+        label: `EN ${label}`,
+        detail: `Потрібна англійська ${label} (у профілі: ${userEng.toUpperCase()})`,
         severity: 'warning'
       });
     }
   }
 
-  if (hasForeignMention) {
-    const known = new Set<KnownLanguageCode>(profile?.knownLanguages ?? []);
-    for (let i = 0; i < FOREIGN_LANGUAGE_RULES.length; i += 1) {
-      const rule = FOREIGN_LANGUAGE_RULES[i]!;
-      if (known.has(rule.code)) continue;
-      if (isLanguageRequiredInLowerText(rule, titleLower, fullLower)) {
+  if (meta.foreignLanguages.length > 0) {
+    const known = profile?.knownLanguages;
+    for (let i = 0; i < meta.foreignLanguages.length; i += 1) {
+      const code = meta.foreignLanguages[i]!;
+      if (known && known.includes(code)) continue;
+      const rule = FOREIGN_LANGUAGE_BY_CODE.get(code);
+      if (rule) {
         flags.push({
           kind: 'language_other',
           shield: 'languageMismatch',
@@ -275,6 +327,18 @@ export function detectAllJobRedFlags(
   }
 
   return flags;
+}
+
+/**
+ * Повертає ВСІ виявлені red-flags для вакансії (незалежно від режиму щитів) —
+ * використовує O(1) кеш `job.redFlagMeta`, якщо він вже порахований при парсингу.
+ */
+export function detectAllJobRedFlags(
+  job: RedFlagInspectableJob,
+  profile: CandidateProfile | null | undefined = null
+): JobRedFlag[] {
+  const meta = job.redFlagMeta ?? computePrecomputedRedFlagMeta(job);
+  return buildFlagsFromMeta(meta, profile);
 }
 
 /**

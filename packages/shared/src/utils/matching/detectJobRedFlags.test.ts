@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CandidateProfile } from '../../types/profile.ts';
 import {
+  computePrecomputedRedFlagMeta,
   detectActiveJobRedFlags,
   detectAllJobRedFlags,
   getBlockingShield,
@@ -169,5 +170,42 @@ describe('detectJobRedFlags', () => {
     expect(flags.some((f) => f.kind === 'junior')).toBe(true);
     // excludeJunior is 'warn', not 'hide'
     expect(getBlockingShield(flags, resolveProfileShields(baseProfile))).toBeNull();
+  });
+
+  it('uses O(1) precomputed redFlagMeta without scanning fullDescription', () => {
+    const rawJob = {
+      title: 'Frontend Lead (Shopify)',
+      company: 'DACH Studio',
+      tags: ['Shopify'],
+      descriptionSnippet: 'Fluent German (C1) required, building online casino checkout.',
+      fullDescription: null,
+      experienceYears: 5
+    };
+    const meta = computePrecomputedRedFlagMeta(rawJob);
+    expect(meta).toEqual({
+      domainFlag: 'gambling',
+      seniorityFlag: 'lead',
+      requiredEnglishRank: null,
+      foreignLanguages: ['de']
+    });
+
+    // Even with blank text fields, detectAllJobRedFlags resolves from redFlagMeta directly
+    const strippedJob = {
+      title: '',
+      company: '',
+      tags: [],
+      descriptionSnippet: '',
+      fullDescription: null,
+      experienceYears: null,
+      redFlagMeta: meta
+    };
+    const flagsForNonGerman = detectAllJobRedFlags(strippedJob, baseProfile);
+    expect(flagsForNonGerman.map((f) => f.kind)).toEqual(['gambling', 'lead', 'language_other']);
+
+    const flagsForGermanSpeaker = detectAllJobRedFlags(strippedJob, {
+      ...baseProfile,
+      knownLanguages: ['de']
+    });
+    expect(flagsForGermanSpeaker.map((f) => f.kind)).toEqual(['gambling', 'lead']);
   });
 });

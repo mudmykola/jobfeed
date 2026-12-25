@@ -38,13 +38,24 @@ export function detectWorkFormat(
   text?: string | null
 ): AnalyticsWorkFormat {
   const combined = `${location ?? ''} ${text ?? ''}`.toLowerCase();
-  const hasHybrid = /(гібрид|hybrid)/iu.test(combined);
-  const hasRemote = /(віддален|remote|дистанц|worldwide|з будь-якої точки)/iu.test(combined);
-  const hasOffice = /(офіс|office|on-?site|onsite)/iu.test(combined);
-
-  if (hasHybrid) return 'hybrid';
-  if (hasRemote) return 'remote';
-  if (hasOffice) return 'office';
+  if (combined.includes('гібрид') || combined.includes('hybrid')) return 'hybrid';
+  if (
+    combined.includes('віддален') ||
+    combined.includes('remote') ||
+    combined.includes('дистанц') ||
+    combined.includes('worldwide') ||
+    combined.includes('з будь-якої точки')
+  ) {
+    return 'remote';
+  }
+  if (
+    combined.includes('офіс') ||
+    combined.includes('office') ||
+    combined.includes('on-site') ||
+    combined.includes('onsite')
+  ) {
+    return 'office';
+  }
   return 'unknown';
 }
 

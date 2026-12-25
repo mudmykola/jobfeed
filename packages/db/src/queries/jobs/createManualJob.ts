@@ -1,4 +1,7 @@
 import {
+  computePrecomputedRedFlagMeta,
+  detectWorkFormat,
+  extractJobSkills,
   parseSalaryRange,
   type Currency,
   type JobRecord,
@@ -62,20 +65,32 @@ export async function createManualJob(
   const appliedAt =
     status === 'applied' || status === 'interview' || status === 'offer' ? now : null;
 
+  const cleanTags = (input.tags ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 8);
+  const cleanSnippet = cleanNotes ?? `${input.title.trim()} — ${input.company.trim()}`;
+  const metaInput = {
+    title: input.title.trim(),
+    company: input.company.trim(),
+    location: cleanLocation,
+    experienceYears: null,
+    tags: cleanTags,
+    descriptionSnippet: cleanSnippet,
+    fullDescription: cleanNotes
+  };
+
   const inserted = await db
     .insert(jobs)
     .values({
       source: 'manual',
       externalId,
-      title: input.title.trim(),
-      company: input.company.trim(),
+      title: metaInput.title,
+      company: metaInput.company,
       salaryMin: parsedSalary?.min ?? null,
       salaryMax: parsedSalary?.max ?? null,
       currency: (parsedSalary?.currency ?? null) as Currency | null,
       location: cleanLocation,
       experienceYears: null,
-      tags: (input.tags ?? []).map((t) => t.trim()).filter(Boolean).slice(0, 8),
-      descriptionSnippet: cleanNotes ?? `${input.title.trim()} — ${input.company.trim()}`,
+      tags: cleanTags,
+      descriptionSnippet: cleanSnippet,
       fullDescription: cleanNotes,
       url: cleanUrl,
       status: 'new',
@@ -84,7 +99,10 @@ export async function createManualJob(
       appliedAt: null,
       stageUpdatedAt: null,
       publishedAt: now,
-      createdAt: now
+      createdAt: now,
+      extractedSkills: extractJobSkills(metaInput),
+      workFormat: detectWorkFormat(cleanLocation, cleanSnippet),
+      redFlagMeta: computePrecomputedRedFlagMeta(metaInput)
     })
     .returning();
 
