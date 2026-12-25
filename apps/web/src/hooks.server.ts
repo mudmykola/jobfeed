@@ -146,6 +146,28 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
 
   const response = await resolve(event);
+  const { pathname, searchParams } = event.url;
+
+  // Базові security + SEO заголовки (Referrer-Policy також захищає ?syncKey від витоку у зовнішні лінки)
+  if (!response.headers.has('x-content-type-options')) {
+    response.headers.set('x-content-type-options', 'nosniff');
+  }
+  if (!response.headers.has('referrer-policy')) {
+    response.headers.set('referrer-policy', 'strict-origin-when-cross-origin');
+  }
+  if (!response.headers.has('x-frame-options')) {
+    response.headers.set('x-frame-options', 'DENY');
+  }
+
+  const isNoindexRoute =
+    pathname.startsWith('/api/') ||
+    pathname.startsWith('/tracker') ||
+    pathname.startsWith('/sources') ||
+    searchParams.has('syncKey');
+  if (isNoindexRoute && !response.headers.has('x-robots-tag')) {
+    response.headers.set('x-robots-tag', 'noindex, nofollow');
+  }
+
   if (
     response.headers.get('content-type')?.includes('text/html') &&
     !response.headers.has('cache-control')

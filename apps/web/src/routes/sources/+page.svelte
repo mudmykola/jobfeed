@@ -4,6 +4,7 @@
   import { SOURCE_SLUGS, type SourceRecord, type SourceSlug } from '@jobfeed/shared';
   import { ArrowLeft, History, Plus, SlidersHorizontal } from 'lucide-svelte';
   import ScrapeRunsLog from '$lib/components/sources/ScrapeRunsLog.svelte';
+  import SeoHead from '$lib/components/seo/SeoHead.svelte';
   import SourceCard from '$lib/components/sources/SourceCard.svelte';
   import SourceFormModal from '$lib/components/sources/SourceFormModal.svelte';
   import SourcesHealthStrip from '$lib/components/sources/SourcesHealthStrip.svelte';
@@ -162,6 +163,13 @@
     }
   }
 </script>
+
+<SeoHead
+  origin={data.siteOrigin}
+  title="Керування джерелами парсингу — JobFeed"
+  description="Налаштування адаптерів Djinni, DOU, Happy Monday та LinkedIn, інтервалів синхронізації та діагностика журналу запусків JobFeed."
+  noindex
+/>
 
 <div class="sources-page space-y-4">
   <div class="sources-page__header flex flex-wrap items-center justify-between gap-3">

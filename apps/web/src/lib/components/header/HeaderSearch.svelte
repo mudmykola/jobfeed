@@ -284,6 +284,7 @@
       bind:this={inputEl}
       id="global-job-search"
       type="text"
+      role="combobox"
       inputmode="search"
       autocomplete="off"
       spellcheck="false"
@@ -292,6 +293,7 @@
       onfocus={() => (popoverOpen = true)}
       placeholder="Пошук вакансій, компаній, стеку…"
       aria-label="Глобальний пошук вакансій"
+      aria-autocomplete="list"
       aria-expanded={popoverOpen}
       aria-controls="global-search-popover"
       class="app-header__search-input h-8 w-full rounded-control border pl-8 pr-14 text-xs text-primary placeholder:text-text-muted transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 {hasQuery

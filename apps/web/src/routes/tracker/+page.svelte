@@ -26,6 +26,7 @@
     type SkipToastState
   } from '$lib/components/jobs/list/SkipFeedbackToast.svelte';
   import ManualJobModal from '$lib/components/tracker/ManualJobModal.svelte';
+  import SeoHead from '$lib/components/seo/SeoHead.svelte';
   import TrackerBoard from '$lib/components/tracker/TrackerBoard.svelte';
   import BentoKpiRow from '$lib/components/tracker/bento/BentoKpiRow.svelte';
   import TrackerFunnelTab from '$lib/components/tracker/bento/TrackerFunnelTab.svelte';
@@ -566,9 +567,12 @@
 
 <svelte:window onkeydown={handleTrackerKeydown} />
 
-<svelte:head>
-  <title>Дашборд — JobFeed</title>
-</svelte:head>
+<SeoHead
+  origin={data.siteOrigin}
+  title="Дашборд та аналітика відгуків — JobFeed"
+  description="Персональний Bento-дашборд JobFeed: воронка відгуків, ефективність шортлиста, медіана зарплат, сигнал/шум джерел та Канбан-дошка."
+  noindex
+/>
 
 <div class="tracker-page flex flex-col gap-3 lg:h-[calc(100vh-92px)] lg:overflow-hidden">
   <!-- Compact Single-Row Command Header -->
@@ -657,7 +661,7 @@
   />
 
   <!-- Main Single-Viewport Content Area -->
-  <main class="tracker-page__main flex min-h-0 flex-1 flex-col">
+  <div class="tracker-page__main flex min-h-0 flex-1 flex-col">
     {#if activeTab === 'overview'}
       <TrackerOverviewTab
         insights={bentoInsights}
@@ -755,7 +759,7 @@
         {/if}
       </div>
     {/if}
-  </main>
+  </div>
 </div>
 
 <JobDetailsDrawer

@@ -36,6 +36,9 @@
   - **Зовнішній Watchdog (`*/15 * * * *`):** `jobfeed-scraper-worker` кожні 15 хв перевіряє `/`, `/tracker`, `/sources` і SSR-шлях із профільним cookie + щитами (ловить навіть Cloudflare `Error 1102`, коли сам веб-воркер не може викликати `catch`).
   - **Внутрішні алерти:** SvelteKit `handleError` (500-ки через non-blocking `waitUntil`), падіння парсерів / `HTTP 429` cooldown, **тиха поломка селекторів** (3 запуски поспіль із `0` вакансій) та помилки Cron / нічного GC.
   - **KV анти-спам + Recovery:** дедуплікація інцидентів через `JOBFEED_DEDUP_KV` та автоматичне повідомлення **🟢 Resolved** після відновлення, плюс `POST /maintenance/test-alert` і `POST /maintenance/watchdog`.
+- **Технічне SEO, Open Graph та безпечні заголовки:**
+  - Домен-агностичні метадані (`SeoHead`, `canonical`, `Open Graph`, `Twitter Card`, брендовий `og-image.jpg 1200×630`, `manifest.webmanifest`, JSON-LD `WebSite` + `WebApplication` із `SearchAction`) — автоматично адаптуються під `WEB_APP_URL` або поточний домен.
+  - Динамічні `/robots.txt` та `/sitemap.xml`, `X-Robots-Tag: noindex, nofollow` на приватних і параметризованих маршрутах (`/api/*`, `/tracker`, `/sources`, `?syncKey=*`), `Referrer-Policy: strict-origin-when-cross-origin`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`.
 - **Конструктор джерел (`/sources`):**
   - Керування активними платформами, пошуковими URL (із серверним allowlist HTTPS-доменів), інтервалами синхронізації та моніторингом здоровʼя джерел.
 
@@ -75,7 +78,7 @@
 - **База даних:** Cloudflare D1 (SQLite), Drizzle ORM + **10 SQL-міграцій (`0000..0009`)** із цільовими та частковими індексами
 - **Фонова інфраструктура:** Cloudflare Workers, Cloudflare Queues, Cloudflare KV (TTL 45д + дедуплікація Slack-алертів), Cron Triggers (`*/15 * * * *`, `0 * * * *` та `0 3 * * *`)
 - **Парсинг:** `linkedom`, `rss2json` API (DOU RSS), JSearch API (LinkedIn), нативний `fetch`
-- **Монорепозиторій і тестування:** `pnpm workspaces`, Vitest (**`32` файли / `102` тести**, включно з D1-інтеграцією та GC-тестами на реальному `node:sqlite`, Slack/Watchdog тестами та регресійним тестом 10ms CPU-бюджету Workers), `svelte-check`
+- **Монорепозиторій і тестування:** `pnpm workspaces`, Vitest (**`33` файли / `105` тестів**, включно з D1-інтеграцією та GC-тестами на реальному `node:sqlite`, Slack/Watchdog/SEO тестами та регресійним тестом 10ms CPU-бюджету Workers), `svelte-check`
 
 ---
 
