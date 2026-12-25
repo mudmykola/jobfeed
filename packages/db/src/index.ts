@@ -10,3 +10,4 @@ export * from './queries/sources/getRecentScrapeRuns.ts';
 export * from './queries/sources/getSourcesOverview.ts';
 export * from './queries/sources/toggleSource.ts';
 export * from './queries/workspaces/workspaceQueries.ts';
+export * from './queries/maintenance/runDatabaseGc.ts';

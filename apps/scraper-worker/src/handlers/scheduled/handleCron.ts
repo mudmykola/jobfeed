@@ -1,15 +1,11 @@
 import {
   createDb,
   getActiveSources,
-  pruneOldScrapeRuns,
-  pruneOrphanedOldJobs,
   type SourceRow
 } from '@jobfeed/db';
 import type { ScrapeQueueMessage } from '@jobfeed/shared';
 
 const PAGES_PER_SOURCE = 1;
-const ORPHAN_JOB_MAX_AGE_DAYS = 45;
-const RUN_LOGS_RETENTION_DAYS = 7;
 const CRON_JITTER_TOLERANCE_MINUTES = 5;
 
 export interface CronDispatchResult {
@@ -64,11 +60,10 @@ export async function handleCron(
   triggeredBy: 'cron' | 'manual' = 'cron'
 ): Promise<CronDispatchResult> {
   const db = createDb(d1);
-  const [activeSources, archivedCount, prunedRunsCount] = await Promise.all([
-    getActiveSources(db),
-    triggeredBy === 'cron' ? pruneOrphanedOldJobs(db, ORPHAN_JOB_MAX_AGE_DAYS) : Promise.resolve(0),
-    triggeredBy === 'cron' ? pruneOldScrapeRuns(db, RUN_LOGS_RETENTION_DAYS) : Promise.resolve(0)
-  ]);
+  // GC винесено в окремий нічний cron (0 3 * * *), щоб щогодинний парсинг не конкурував за SQLite write locks
+  const activeSources = await getActiveSources(db);
+  const archivedCount = 0;
+  const prunedRunsCount = 0;
 
   const messages: MessageSendRequest<ScrapeQueueMessage>[] = [];
   const enqueuedAt = Date.now();

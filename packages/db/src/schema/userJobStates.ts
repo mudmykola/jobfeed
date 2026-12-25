@@ -22,6 +22,7 @@ export const userJobStates = sqliteTable(
     appliedAt: integer('applied_at', { mode: 'timestamp_ms' }),
     firstResponseAt: integer('first_response_at', { mode: 'timestamp_ms' }),
     stageUpdatedAt: integer('stage_updated_at', { mode: 'timestamp_ms' }),
+    archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()
   },
   (table) => [

@@ -2,6 +2,10 @@ import type { BrowserWorker } from '@cloudflare/puppeteer';
 import type { ScrapeQueueMessage } from '@jobfeed/shared';
 import { handleIngest } from './handlers/ingest/handleIngest.ts';
 import { runDirectScrape } from './handlers/local/runDirectScrape.ts';
+import {
+  handleMaintenanceGc,
+  MAINTENANCE_GC_CRON
+} from './handlers/maintenance/handleMaintenanceGc.ts';
 import { handleQueueBatch } from './handlers/queue/handleQueueBatch.ts';
 import { handleCron } from './handlers/scheduled/handleCron.ts';
 import { requireBearerToken } from './services/auth/verifyBearerToken.ts';
@@ -46,14 +50,36 @@ export default {
       return handleIngest(request, env);
     }
 
+    if (request.method === 'POST' && url.pathname === '/maintenance/gc') {
+      const authError = requireBearerToken(request, env.INGEST_TOKEN);
+      if (authError) return authError;
+      // Safe-by-default: dryRun=true, доки явно не передано ?dryRun=false
+      const dryRun = url.searchParams.get('dryRun') !== 'false';
+      const report = await handleMaintenanceGc(env.DB, {
+        dryRun,
+        triggeredBy: 'manual'
+      });
+      return Response.json({ ok: true, ...report });
+    }
+
     return Response.json({ error: 'Not Found' }, { status: 404 });
   },
 
   async scheduled(
-    _controller: ScheduledController,
+    controller: ScheduledController,
     env: ScraperWorkerEnv,
     ctx: ExecutionContext
   ): Promise<void> {
+    if (controller.cron === MAINTENANCE_GC_CRON) {
+      ctx.waitUntil(
+        handleMaintenanceGc(env.DB, {
+          dryRun: false,
+          triggeredBy: 'cron'
+        })
+      );
+      return;
+    }
+
     ctx.waitUntil(handleCron(env.DB, env.SCRAPE_QUEUE, 'cron'));
   },
 
