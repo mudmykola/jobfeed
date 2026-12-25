@@ -149,4 +149,38 @@ describe('LinkedInParser', () => {
       expect.arrayContaining(['Shopify', 'Liquid', 'Vue', 'Nuxt', 'TypeScript', 'Remote'])
     );
   });
+
+  it('produces identical deterministic externalId for non-LinkedIn JSearch jobs even when job_id rotates', () => {
+    const parser = new LinkedInParser();
+    const buildPayload = (rotatingJobId: string, applyLink: string) =>
+      JSON.stringify({
+        status: 'OK',
+        data: {
+          jobs: [
+            {
+              job_id: rotatingJobId,
+              job_title: 'Remote Shopify Plus Developer — AI-Driven & High-Impact',
+              employer_name: 'BlueStout.com - Ecommerce Experts',
+              job_apply_link: applyLink,
+              job_is_remote: true,
+              job_description: 'Shopify Plus Liquid and JavaScript storefront engineering.'
+            }
+          ]
+        }
+      });
+
+    const first = parser.parse(
+      buildPayload('opaque-token-run-1', 'https://www.jobleads.com/us/job/bluestout?utm=run1'),
+      'https://www.linkedin.com/jobs/search/?keywords=Shopify&f_WT=2'
+    );
+    const second = parser.parse(
+      buildPayload('completely-different-token-run-2', 'https://www.glassdoor.com/job/bluestout?utm=run2'),
+      'https://www.linkedin.com/jobs/search/?keywords=Shopify&f_WT=2'
+    );
+
+    expect(first).toHaveLength(1);
+    expect(second).toHaveLength(1);
+    expect(first[0]?.externalId).toMatch(/^jsearch-[0-9a-f]{16}$/);
+    expect(first[0]?.externalId).toBe(second[0]?.externalId);
+  });
 });
