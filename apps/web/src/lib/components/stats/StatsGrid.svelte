@@ -5,6 +5,7 @@
     type SourceSlug
   } from '@jobfeed/shared';
   import { Activity, BookmarkCheck, Briefcase, Layers } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
   import { formatRelativeDate } from '$lib/utils/format/formatDate';
   import SourcesMiniChart from './SourcesMiniChart.svelte';
   import StatCard from './StatCard.svelte';
@@ -35,6 +36,8 @@
     onClearSources,
     onToggleLast24h
   }: Props = $props();
+
+  const i18n = useI18n();
 
   const visibleSources = $derived(
     SOURCE_SLUGS.filter(
@@ -85,7 +88,7 @@
 
   const totalCardHint = $derived(
     hasActiveFilters && filteredTotal !== undefined && filteredTotal !== stats.total
-      ? `показано ${filteredTotal}`
+      ? i18n.fmt(i18n.m.stats.shownHint, { count: filteredTotal })
       : undefined
   );
 
@@ -101,11 +104,11 @@
 
 <section
   class="stats-grid grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3"
-  aria-label="Статистика агрегатора"
+  aria-label={i18n.m.stats.sectionAria}
 >
   <!-- Card 1: Total Vacancies + 7d Sparkline + 24h Quick Filter + Market Salary Median -->
   <StatCard
-    label="Вакансії"
+    label={i18n.m.stats.vacancies}
     value={stats.total}
     hint={totalCardHint}
     accentColor="#3b82f6"
@@ -123,19 +126,22 @@
         type="button"
         onclick={() => onToggleLast24h?.()}
         aria-pressed={isLast24hActive}
-        title={isLast24hActive ? 'Показати всі вакансії' : 'Фільтрувати вакансії за останні 24 години'}
+        title={isLast24hActive ? i18n.m.stats.last24hTitleActive : i18n.m.stats.last24hTitleIdle}
         class="stats-grid__pill stats-grid__pill--fresh inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono tabular-nums text-[11px] font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 {isLast24hActive
           ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300 shadow-[0_0_12px_-4px_rgba(16,185,129,0.75)]'
           : 'border-emerald-500/25 bg-emerald-500/8 text-emerald-400 hover:border-emerald-500/50 hover:bg-emerald-500/15'}"
       >
         <span>+{stats.addedLast24h}</span>
-        <span class="font-sans text-[10px] opacity-85">за 24г</span>
+        <span class="font-sans text-[10px] opacity-85">{i18n.m.stats.last24h}</span>
       </button>
 
       {#if stats.medianSalaryUsd !== null}
         <span
           class="stats-grid__salary-median inline-flex items-center gap-1 rounded-md border border-border-subtle bg-canvas/70 px-1.5 py-0.5 font-mono tabular-nums text-[11px] text-secondary"
-          title={`Медіана зарплат по ${stats.salarySampleCount} вакансіях (USD)`}
+          title={i18n.fmt(i18n.m.stats.medianTooltip, {
+            count: stats.salarySampleCount,
+            unit: i18n.plural(stats.salarySampleCount, i18n.m.common.plurals.jobsGen)
+          })}
         >
           <span class="text-[10px] text-text-muted">med</span>
           <span class="font-medium text-salary-text">{formatCompactUsd(stats.medianSalaryUsd)}</span>
@@ -154,7 +160,7 @@
         <span class="stat-card__icon inline-flex shrink-0 items-center justify-center">
           <Layers class="h-3.5 w-3.5" aria-hidden="true" />
         </span>
-        <span class="truncate">По джерелах</span>
+        <span class="truncate">{i18n.m.stats.bySources}</span>
       </span>
 
       {#if selectedSources.length > 0 && onClearSources}
@@ -163,11 +169,11 @@
           onclick={onClearSources}
           class="stats-grid__sources-reset shrink-0 text-[11px] font-medium text-accent transition-colors hover:text-accent-hover cursor-pointer"
         >
-          Усі ({selectedSources.length})
+          {i18n.fmt(i18n.m.stats.allSelected, { count: selectedSources.length })}
         </button>
       {:else}
         <span class="stats-grid__sources-count shrink-0 font-mono tabular-nums text-[11px] text-text-muted">
-          {activeSourcesCount}/{sourcesCount} акт.
+          {i18n.fmt(i18n.m.stats.activeCount, { active: activeSourcesCount, total: sourcesCount })}
         </span>
       {/if}
     </div>
@@ -183,7 +189,7 @@
 
   <!-- Card 3: Tracker Funnel (Links to /tracker) -->
   <StatCard
-    label="У трекері"
+    label={i18n.m.stats.inTracker}
     value={stats.savedCount}
     href="/tracker"
     accentColor="#8b5cf6"
@@ -195,15 +201,15 @@
     {#snippet footer()}
       <div class="stats-grid__funnel flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-text-muted">
         <span class="stats-grid__funnel-item inline-flex items-center gap-1">
-          <span>Збер.</span>
+          <span>{i18n.m.stats.savedShort}</span>
           <span class="font-mono tabular-nums font-medium text-secondary">{stats.trackerBreakdown.saved}</span>
         </span>
         <span class="stats-grid__funnel-item inline-flex items-center gap-1">
-          <span>Відгук</span>
+          <span>{i18n.m.stats.appliedShort}</span>
           <span class="font-mono tabular-nums font-medium text-secondary">{stats.trackerBreakdown.applied}</span>
         </span>
         <span class="stats-grid__funnel-item inline-flex items-center gap-1">
-          <span>Інтервʼю</span>
+          <span>{i18n.m.stats.interviewShort}</span>
           <span
             class="font-mono tabular-nums font-medium {stats.trackerBreakdown.interview > 0
               ? 'text-sky-400'
@@ -214,7 +220,7 @@
         </span>
         {#if stats.trackerBreakdown.offer > 0}
           <span class="stats-grid__funnel-item inline-flex items-center gap-1 text-emerald-400">
-            <span>Офер</span>
+            <span>{i18n.m.stats.offerShort}</span>
             <span class="font-mono tabular-nums font-semibold">{stats.trackerBreakdown.offer}</span>
           </span>
         {/if}
@@ -245,10 +251,12 @@
 
     {#snippet footer()}
       <span class="stats-grid__sync-time truncate font-mono tabular-nums text-[11px] text-text-muted">
-        {stats.lastRunAt ? `синхр. ${formatRelativeDate(stats.lastRunAt)}` : 'очікує запуску'}
+        {stats.lastRunAt
+          ? `${i18n.m.stats.syncedPrefix} ${formatRelativeDate(stats.lastRunAt, i18n.locale)}`
+          : i18n.m.stats.waitingFirstRun}
       </span>
       <span class="stats-grid__cron-tag hidden font-mono text-[10px] text-text-muted sm:inline">
-        Cron · 1г
+        {i18n.m.stats.cronTag}
       </span>
     {/snippet}
   </StatCard>

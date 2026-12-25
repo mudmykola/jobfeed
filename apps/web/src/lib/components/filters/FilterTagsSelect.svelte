@@ -3,6 +3,7 @@
   import { ChevronDown, ChevronUp, Plus, Sparkles, X } from 'lucide-svelte';
   import TechIcon from '$lib/components/ui/tech/TechIcon.svelte';
   import { resolveTechIcon } from '$lib/components/ui/tech/techIconRegistry';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     selected: string[];
@@ -22,6 +23,7 @@
     onChangeMode
   }: Props = $props();
 
+  const i18n = useI18n();
   const uid = $props.id();
   const INITIAL_VISIBLE = 10;
 
@@ -148,7 +150,7 @@
 <fieldset class="filter-tags filters-sidebar__group filters-sidebar__group--tags space-y-2">
   <div class="filter-tags__header flex items-center justify-between gap-2">
     <legend class="filter-tags__legend flex items-center gap-1.5 text-xs font-medium text-secondary">
-      <span>Стек / Теги</span>
+      <span>{i18n.m.filters.tagsTitle}</span>
       {#if selected.length > 0}
         <span class="filter-tags__selected-badge rounded bg-accent-soft px-1.5 py-0.2 font-mono tabular-nums text-[10px] font-semibold text-accent">
           {selected.length}
@@ -160,25 +162,25 @@
       <div
         class="filter-tags__mode-switch inline-flex items-center rounded-md border border-border-subtle bg-canvas p-0.5 text-[10px] font-medium"
         role="group"
-        aria-label="Логіка поєднання тегів"
+        aria-label={i18n.m.filters.tagsLogicAria}
       >
         <button
           type="button"
           onclick={() => onChangeMode('any')}
           aria-pressed={tagMode === 'any'}
-          title="Показати вакансії з будь-яким із обраних тегів (OR)"
+          title={i18n.m.filters.tagsOrTitle}
           class="filter-tags__mode-btn {tagMode === 'any' ? 'filter-tags__mode-btn--active bg-surface text-primary shadow-xs' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
         >
-          АБО
+          {i18n.m.filters.tagsOr}
         </button>
         <button
           type="button"
           onclick={() => onChangeMode('all')}
           aria-pressed={tagMode === 'all'}
-          title="Показати вакансії, де є всі обрані теги одночасно (AND)"
+          title={i18n.m.filters.tagsAndTitle}
           class="filter-tags__mode-btn {tagMode === 'all' ? 'filter-tags__mode-btn--active bg-surface text-primary shadow-xs' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
         >
-          І
+          {i18n.m.filters.tagsAnd}
         </button>
       </div>
 
@@ -188,7 +190,7 @@
           onclick={clearTags}
           class="filter-tags__clear-btn text-[11px] font-medium text-text-muted transition-colors hover:text-primary cursor-pointer"
         >
-          Скинути
+          {i18n.m.filters.reset}
         </button>
       {/if}
     </div>
@@ -201,7 +203,7 @@
         style="--tag-color: {getTagAccent(tag)}"
         aria-pressed={isSelected(tag)}
         onclick={() => toggleTag(tag)}
-        title={isCoreSkill(tag) ? `${tag} · твій основний стек` : tag}
+        title={isCoreSkill(tag) ? i18n.fmt(i18n.m.filters.tagsCoreTitle, { tag }) : tag}
         class="filter-tags__chip {isSelected(tag) ? 'filter-tags__chip--active' : isCoreSkill(tag) ? 'ring-1 ring-emerald-500/25' : ''} inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-medium transition-all duration-150 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       >
         {#if resolveTechIcon(tag)}
@@ -230,10 +232,10 @@
     >
       {#if expanded}
         <ChevronUp class="h-3 w-3" />
-        <span>Згорнути</span>
+        <span>{i18n.m.filters.tagsCollapse}</span>
       {:else}
         <ChevronDown class="h-3 w-3" />
-        <span>Ще (+{hiddenCount})</span>
+        <span>{i18n.fmt(i18n.m.filters.tagsMore, { count: hiddenCount })}</span>
       {/if}
     </button>
   {/if}
@@ -243,8 +245,8 @@
       type="text"
       list="{uid}-tag-suggestions"
       bind:value={customTag}
-      placeholder="+ Додати свій тег…"
-      aria-label="Додати свій тег для фільтрації"
+      placeholder={i18n.m.filters.tagsAddPlaceholder}
+      aria-label={i18n.m.filters.tagsAddAria}
       onkeydown={(e) => {
         if (e.key === 'Enter') {
           e.preventDefault();
@@ -262,7 +264,7 @@
       type="button"
       onclick={addCustomTag}
       disabled={!customTag.trim()}
-      aria-label="Додати тег"
+      aria-label={i18n.m.filters.tagsAddBtnAria}
       class="filter-tags__custom-add inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-control border border-border-subtle bg-canvas text-secondary transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-primary disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
     >
       <Plus class="h-3.5 w-3.5" />

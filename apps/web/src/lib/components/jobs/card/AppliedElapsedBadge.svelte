@@ -1,6 +1,7 @@
 <script lang="ts">
   import { computeAppliedElapsed, type AppliedSlaTier, type JobRecord } from '@jobfeed/shared';
   import { AlertTriangle, CheckCircle2, Clock, Flame } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
   import { useLiveClock } from '$lib/stores/liveClock.svelte';
   import { formatShortTime } from '$lib/utils/format/formatDate';
 
@@ -11,6 +12,7 @@
 
   let { job, compact = false }: Props = $props();
 
+  const i18n = useI18n();
   const clock = useLiveClock();
 
   const elapsed = $derived(computeAppliedElapsed(job, clock.nowMs));
@@ -25,17 +27,22 @@
 
   const tooltip = $derived.by(() => {
     if (!elapsed) return '';
-    const appliedStr = formatShortTime(elapsed.appliedAtMs);
+    const appliedStr = formatShortTime(elapsed.appliedAtMs, i18n.locale);
     if (elapsed.tier === 'ghosting') {
-      return `Відгукнувся ${appliedStr} — тиша вже ${elapsed.days} дн. (ймовірний ігнор)`;
+      return i18n.fmt(i18n.m.card.appliedGhostingTip, { time: appliedStr, days: elapsed.days });
     }
     if (elapsed.tier === 'followup') {
-      return `Відгукнувся ${appliedStr} — ${elapsed.days} дн. без відповіді (варто нагадати про себе)`;
+      return i18n.fmt(i18n.m.card.appliedFollowupTip, { time: appliedStr, days: elapsed.days });
     }
     if (elapsed.tier === 'responded') {
-      return `Відгукнувся ${appliedStr}${elapsed.responseDays !== null ? ` · відповідь за ${elapsed.responseDays} дн.` : ''}`;
+      return elapsed.responseDays !== null
+        ? i18n.fmt(i18n.m.card.appliedRespondedDaysTip, {
+            time: appliedStr,
+            days: elapsed.responseDays
+          })
+        : i18n.fmt(i18n.m.card.appliedRespondedTip, { time: appliedStr });
     }
-    return `Відгукнувся ${appliedStr}`;
+    return i18n.fmt(i18n.m.card.appliedDefaultTip, { time: appliedStr });
   });
 </script>
 

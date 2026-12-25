@@ -1,6 +1,7 @@
 <script lang="ts">
   import { SOURCE_CONFIGS, type JobRecord, type JobStatus } from '@jobfeed/shared';
   import { ExternalLink, FileSearch, Maximize2 } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
   import JobDetailsContent from './JobDetailsContent.svelte';
 
   interface Props {
@@ -21,6 +22,8 @@
     onSaveDetails,
     onExpandDrawer
   }: Props = $props();
+
+  const i18n = useI18n();
 
   let bodyEl = $state<HTMLDivElement | null>(null);
   let lastJobId = $state<number | null>(null);
@@ -43,7 +46,7 @@
 </script>
 
 <aside
-  aria-label="Деталі обраної вакансії"
+  aria-label={i18n.m.details.panelAria}
   class="job-details-panel hidden shrink-0 flex-col overflow-hidden rounded-card border border-border-subtle bg-surface xl:sticky xl:top-[68px] xl:flex xl:max-h-[calc(100vh-84px)] xl:w-[430px] xl:self-start 2xl:w-[480px]"
 >
   {#if job}
@@ -61,8 +64,8 @@
         <button
           type="button"
           onclick={() => onExpandDrawer(job)}
-          title="Розгорнути в окремій панелі (Enter)"
-          aria-label="Розгорнути деталі вакансії"
+          title={i18n.m.details.expandTitle}
+          aria-label={i18n.m.details.expandAria}
           class="job-details-panel__expand inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-control text-secondary transition-colors hover:bg-surface-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 cursor-pointer"
         >
           <Maximize2 class="h-3.5 w-3.5" />
@@ -89,14 +92,14 @@
             rel="noreferrer"
             class="job-details-panel__external inline-flex h-8 items-center gap-1.5 rounded-control bg-accent px-3 text-xs font-medium text-white transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
-            <span>Відкрити на {SOURCE_CONFIGS[link.source].name}</span>
+            <span>{i18n.fmt(i18n.m.details.openOn, { source: SOURCE_CONFIGS[link.source].name })}</span>
             <ExternalLink class="h-3.5 w-3.5" />
           </a>
         {/each}
       </div>
 
       <span class="job-details-panel__hint hidden font-mono text-[10px] text-text-muted 2xl:inline">
-        J / K — навігація
+        {i18n.m.details.navHint}
       </span>
     </footer>
   {:else}
@@ -105,10 +108,13 @@
         <FileSearch class="h-4 w-4" />
       </div>
       <p class="job-details-panel__empty-title text-xs font-medium text-primary">
-        Оберіть вакансію зі стрічки
+        {i18n.m.details.emptyTitle}
       </p>
       <p class="job-details-panel__empty-desc max-w-[240px] text-[11px] leading-relaxed text-secondary">
-        Клікніть по картці або натисніть <kbd class="rounded border border-border-strong bg-canvas px-1 py-0.5 font-mono text-[10px] text-primary">J</kbd> / <kbd class="rounded border border-border-strong bg-canvas px-1 py-0.5 font-mono text-[10px] text-primary">K</kbd>, щоб миттєво переглянути опис і нотатки.
+        {i18n.m.details.emptyDescPrefix}
+        <kbd class="rounded border border-border-strong bg-canvas px-1 py-0.5 font-mono text-[10px] text-primary">J</kbd>
+        /
+        <kbd class="rounded border border-border-strong bg-canvas px-1 py-0.5 font-mono text-[10px] text-primary">K</kbd>{i18n.m.details.emptyDescSuffix}
       </p>
     </div>
   {/if}

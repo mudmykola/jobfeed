@@ -3,6 +3,7 @@
   import { AlertTriangle, Crown, EyeOff, Globe, GraduationCap, ShieldAlert } from 'lucide-svelte';
   import Badge from '$lib/components/ui/badge/Badge.svelte';
   import TechIcon from '$lib/components/ui/tech/TechIcon.svelte';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     tags: string[];
@@ -22,6 +23,8 @@
     onTagClick
   }: Props = $props();
 
+  const i18n = useI18n();
+
   const hasEnglishRedFlag = $derived(redFlags.some((f) => f.kind === 'language_en'));
 
   const dedupedWarnings = $derived(
@@ -34,7 +37,9 @@
 <div class="job-card-tags flex flex-wrap items-center gap-1.5">
   {#if experienceYears !== null}
     <Badge tone="accent" mono class="job-card-tags__experience">
-      {experienceYears === 0 ? 'Без досвіду' : `${experienceYears}+ р. досвіду`}
+      {experienceYears === 0
+        ? i18n.m.card.noExperience
+        : i18n.fmt(i18n.m.card.expYearsPlus, { years: experienceYears })}
     </Badge>
   {/if}
 
@@ -80,11 +85,11 @@
 
   {#if shieldHiddenBy}
     <span
-      title="Ця вакансія автоматично приховується вашим щитом і показана в режимі перегляду"
+      title={i18n.m.card.shieldHiddenTitle}
       class="job-card-tags__shield-hidden inline-flex items-center gap-1 rounded-md border border-dashed border-rose-500/40 bg-rose-500/8 px-1.5 py-0.5 text-[10px] font-medium text-rose-300/90"
     >
       <EyeOff class="h-2.5 w-2.5 shrink-0" />
-      <span>Приховано щитом</span>
+      <span>{i18n.m.card.shieldHiddenBadge}</span>
     </span>
   {/if}
 

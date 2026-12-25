@@ -3,7 +3,6 @@
     getSourceConfig,
     hasAnyActiveFilter,
     isPresetActive,
-    JOB_STATUS_LABELS,
     STACK_PRESETS,
     type PresetFilterSnapshot,
     type SourceSlug,
@@ -51,11 +50,9 @@
 
   const i18n = useI18n();
 
-  const FORMAT_LABELS: Record<string, string> = {
-    remote: 'Remote',
-    hybrid: 'Гібрид',
-    office: 'Офіс'
-  };
+  function formatPresetLabel(preset: StackPreset): string {
+    return i18n.m.presets.labels[preset.id] ?? preset.label;
+  }
 
   const primaryPresets = $derived(
     STACK_PRESETS.filter((p) => p.kind === 'reset' || p.kind === 'stack')
@@ -109,7 +106,7 @@
     if (filterState.workFormat !== 'all') {
       chips.push({
         key: `fmt-${filterState.workFormat}`,
-        label: FORMAT_LABELS[filterState.workFormat] ?? filterState.workFormat,
+        label: i18n.m.workFormats[filterState.workFormat] ?? filterState.workFormat,
         tone: 'emerald',
         action: { kind: 'workFormat' }
       });
@@ -118,7 +115,9 @@
     if (filterState.salaryMin > 0) {
       chips.push({
         key: 'salary',
-        label: `від $${filterState.salaryMin.toLocaleString('uk-UA')}`,
+        label: i18n.fmt(i18n.m.presets.chipFromSalary, {
+          amount: filterState.salaryMin.toLocaleString(i18n.locale === 'en' ? 'en-US' : 'uk-UA')
+        }),
         tone: 'emerald',
         action: { kind: 'salaryMin' }
       });
@@ -127,7 +126,7 @@
     if (filterState.experienceMax !== null) {
       chips.push({
         key: 'exp',
-        label: `до ${filterState.experienceMax} р.`,
+        label: i18n.fmt(i18n.m.presets.chipUpToExp, { years: filterState.experienceMax }),
         action: { kind: 'experienceMax' }
       });
     }
@@ -135,7 +134,7 @@
     if (filterState.status !== 'all') {
       chips.push({
         key: `status-${filterState.status}`,
-        label: JOB_STATUS_LABELS[filterState.status],
+        label: i18n.m.statuses[filterState.status],
         action: { kind: 'status' }
       });
     }
@@ -143,7 +142,7 @@
     if (filterState.minScore !== null && filterState.minScore > 0) {
       chips.push({
         key: 'score',
-        label: `матч ≥${filterState.minScore}%`,
+        label: i18n.fmt(i18n.m.presets.chipMatchScore, { score: filterState.minScore }),
         tone: 'sky',
         action: { kind: 'minScore' }
       });
@@ -152,7 +151,7 @@
     if (filterState.since !== null && filterState.since > 0) {
       chips.push({
         key: 'since',
-        label: isLast24hActive ? 'За 24 год' : 'Тільки нові',
+        label: isLast24hActive ? i18n.m.presets.chipLast24h : i18n.m.presets.chipOnlyNew,
         tone: 'emerald',
         action: { kind: 'since' }
       });
@@ -180,7 +179,7 @@
   <div
     class="jobs-list__presets flex flex-wrap items-center gap-1.5"
     role="group"
-    aria-label="Швидкі пресети та модифікатори"
+    aria-label={i18n.m.presets.groupAria}
   >
     {#each primaryPresets as preset (preset.id)}
       <button
@@ -199,7 +198,7 @@
         {:else if preset.tags && preset.tags.length > 0}
           <TechIcon tag={preset.tags[0]} size="xs" />
         {/if}
-        <span>{preset.label}</span>
+        <span>{formatPresetLabel(preset)}</span>
       </button>
     {/each}
 
@@ -227,7 +226,7 @@
         {:else}
           <Sparkles class="h-3 w-3 opacity-80" aria-hidden="true" />
         {/if}
-        <span>{preset.label}</span>
+        <span>{formatPresetLabel(preset)}</span>
       </button>
     {/each}
 
@@ -266,15 +265,15 @@
   {#if anyActive && activeChips.length > 0}
     <div
       class="jobs-list__active-chips flex flex-wrap items-center gap-1.5"
-      aria-label="Активні фільтри"
+      aria-label={i18n.m.presets.activeAria}
     >
-      <span class="text-[11px] font-medium text-text-muted">Активні:</span>
+      <span class="text-[11px] font-medium text-text-muted">{i18n.m.presets.activeLabel}</span>
 
       {#each activeChips as chip (chip.key)}
         <button
           type="button"
           onclick={() => onRemoveChip(chip.action)}
-          title={`Прибрати фільтр: ${chip.label}`}
+          title={i18n.fmt(i18n.m.presets.removeFilterTitle, { label: chip.label })}
           class="jobs-list__active-chip inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 {getChipToneClass(
             chip.tone
           )}"
@@ -293,7 +292,7 @@
 
       {#if filterState.tags.length > 1 && filterState.tagMode === 'all'}
         <span class="rounded border border-border-subtle bg-canvas px-1.5 py-0.5 font-mono text-[10px] text-text-muted">
-          режим: І
+          {i18n.m.presets.modeAnd}
         </span>
       {/if}
 

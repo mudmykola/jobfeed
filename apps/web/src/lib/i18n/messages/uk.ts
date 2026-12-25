@@ -1,6 +1,8 @@
 import type { PluralForms } from '../types.ts';
+import { feedProfileUk } from './feedProfileUk.ts';
 
 export const ukMessages = {
+  ...feedProfileUk,
   common: {
     done: 'Готово',
     cancel: 'Скасувати',
@@ -13,6 +15,7 @@ export const ukMessages = {
     plurals: {
       jobsNom: { one: 'вакансія', few: 'вакансії', many: 'вакансій' } satisfies PluralForms,
       jobsAcc: { one: 'вакансію', few: 'вакансії', many: 'вакансій' } satisfies PluralForms,
+      jobsGen: { one: 'вакансії', few: 'вакансіях', many: 'вакансіях' } satisfies PluralForms,
       newAdj: { one: 'нова', few: 'нові', many: 'нових' } satisfies PluralForms,
       tasks: { one: 'завдання', few: 'завдання', many: 'завдань' } satisfies PluralForms
     }

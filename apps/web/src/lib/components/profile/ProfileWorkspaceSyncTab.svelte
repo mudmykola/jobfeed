@@ -14,6 +14,7 @@
   } from 'lucide-svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
   import Input from '$lib/components/ui/input/Input.svelte';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     workspace: WorkspaceSummary | null;
@@ -21,6 +22,7 @@
   }
 
   let { workspace, onWorkspaceChanged }: Props = $props();
+  const i18n = useI18n();
 
   let revealKey = $state(false);
   let copiedKind = $state<'key' | 'link' | null>(null);
@@ -43,7 +45,7 @@
         if (copiedKind === kind) copiedKind = null;
       }, 2000);
     } catch {
-      feedback = { tone: 'error', message: 'Не вдалося скопіювати в буфер обміну' };
+      feedback = { tone: 'error', message: i18n.m.profile.sync.errCopy };
     }
   }
 
@@ -64,13 +66,13 @@
     try {
       const res = await fetch('/api/workspace', { method: 'POST' });
       if (!res.ok) {
-        feedback = { tone: 'error', message: 'Не вдалося створити хмарний простір' };
+        feedback = { tone: 'error', message: i18n.m.profile.sync.errCreate };
         return;
       }
       await invalidateAll();
       feedback = {
         tone: 'success',
-        message: 'Хмарний простір створено. Збережіть ключ нижче, щоб відкривати дані з інших пристроїв.'
+        message: i18n.m.profile.sync.okCreate
       };
       onWorkspaceChanged?.();
     } finally {
@@ -93,7 +95,7 @@
         const err = (await res.json().catch(() => null)) as { message?: string } | null;
         feedback = {
           tone: 'error',
-          message: err?.message ?? 'Простір із таким ключем не знайдено'
+          message: err?.message ?? i18n.m.profile.sync.errAttachNotFound
         };
         return;
       }
@@ -101,7 +103,7 @@
       await invalidateAll();
       feedback = {
         tone: 'success',
-        message: 'Пристрій підключено! Усі ваші вакансії, профіль та аналітика завантажені.'
+        message: i18n.m.profile.sync.okAttach
       };
       onWorkspaceChanged?.();
     } finally {
@@ -118,7 +120,7 @@
       await invalidateAll();
       feedback = {
         tone: 'success',
-        message: 'Цей браузер від’єднано. Ваші дані збережені в хмарі під вашим ключем.'
+        message: i18n.m.profile.sync.okDisconnect
       };
       onWorkspaceChanged?.();
     } finally {
@@ -144,15 +146,15 @@
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2 text-xs font-semibold text-emerald-300">
           <Cloud class="h-4 w-4 shrink-0" />
-          <span>Синхронізовано з хмарою D1</span>
+          <span>{i18n.m.profile.sync.statusTitle}</span>
         </div>
         <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200">
-          Без пароля
+          {i18n.m.profile.sync.noPasswordBadge}
         </span>
       </div>
 
       <p class="text-[11px] leading-relaxed text-secondary">
-        Ваш профіль, щити, трекер, скіпи, нотатки та аналітика ізольовані у власному просторі.
+        {i18n.m.profile.sync.statusDesc}
       </p>
 
       <div class="grid grid-cols-3 gap-2 pt-0.5">
@@ -160,19 +162,19 @@
           <div class="font-mono text-sm font-semibold tabular-nums text-primary">
             {workspace.trackerCount}
           </div>
-          <div class="text-[10px] text-text-muted">У трекері</div>
+          <div class="text-[10px] text-text-muted">{i18n.m.profile.sync.inTracker}</div>
         </div>
         <div class="rounded-control border border-border-subtle/70 bg-canvas/80 px-2.5 py-1.5 text-center">
           <div class="font-mono text-sm font-semibold tabular-nums text-primary">
             {workspace.skippedCount}
           </div>
-          <div class="text-[10px] text-text-muted">Скіпів</div>
+          <div class="text-[10px] text-text-muted">{i18n.m.profile.sync.skips}</div>
         </div>
         <div class="rounded-control border border-border-subtle/70 bg-canvas/80 px-2.5 py-1.5 text-center">
           <div class="font-mono text-sm font-semibold tabular-nums text-primary">
             {workspace.notesCount}
           </div>
-          <div class="text-[10px] text-text-muted">Нотаток</div>
+          <div class="text-[10px] text-text-muted">{i18n.m.profile.sync.notes}</div>
         </div>
       </div>
     </div>
@@ -181,7 +183,7 @@
       <div class="flex items-center justify-between gap-2">
         <span class="flex items-center gap-1.5 text-xs font-medium text-primary">
           <KeyRound class="h-3.5 w-3.5 text-accent" />
-          <span>Ключ вашого простору</span>
+          <span>{i18n.m.profile.sync.keyTitle}</span>
         </span>
         <button
           type="button"
@@ -190,10 +192,10 @@
         >
           {#if revealKey}
             <EyeOff class="h-3 w-3" />
-            <span>Сховати</span>
+            <span>{i18n.m.profile.sync.hide}</span>
           {:else}
             <Eye class="h-3 w-3" />
-            <span>Показати</span>
+            <span>{i18n.m.profile.sync.show}</span>
           {/if}
         </button>
       </div>
@@ -205,10 +207,10 @@
         <Button variant="secondary" size="sm" onclick={handleCopyKey}>
           {#if copiedKind === 'key'}
             <Check class="h-3.5 w-3.5 text-emerald-400" />
-            <span>Скопійовано</span>
+            <span>{i18n.m.profile.sync.copied}</span>
           {:else}
             <Copy class="h-3.5 w-3.5" />
-            <span>Ключ</span>
+            <span>{i18n.m.profile.sync.copyKey}</span>
           {/if}
         </Button>
       </div>
@@ -221,14 +223,14 @@
         >
           {#if copiedKind === 'link'}
             <Check class="h-3.5 w-3.5 text-emerald-400" />
-            <span class="text-emerald-300">Magic-посилання скопійовано!</span>
+            <span class="text-emerald-300">{i18n.m.profile.sync.magicLinkCopied}</span>
           {:else}
             <Smartphone class="h-3.5 w-3.5" />
-            <span>Скопіювати Magic-посилання для іншого пристрою</span>
+            <span>{i18n.m.profile.sync.magicLinkBtn}</span>
           {/if}
         </button>
         <p class="mt-1.5 text-[10.5px] leading-snug text-text-muted">
-          Відкрийте це посилання на телефоні чи іншому браузері — пристрій автоматично підхопить усі дані й прибере ключ із адреси.
+          {i18n.m.profile.sync.magicLinkHint}
         </p>
       </div>
     </div>
@@ -236,10 +238,10 @@
     <div class="workspace-sync__empty space-y-3 rounded-card border border-border-subtle bg-canvas/70 p-3.5">
       <div class="flex items-center gap-2 text-xs font-semibold text-primary">
         <Cloud class="h-4 w-4 text-accent" />
-        <span>Персональний простір без реєстрації</span>
+        <span>{i18n.m.profile.sync.emptyTitle}</span>
       </div>
       <p class="text-[11.5px] leading-relaxed text-secondary">
-        Простір створюється автоматично після першого скіпу, збереження вакансії чи налаштування профілю. Або створіть його зараз, щоб отримати ключ синхронізації.
+        {i18n.m.profile.sync.emptyDesc}
       </p>
       <Button
         variant="primary"
@@ -248,7 +250,7 @@
         onclick={handleCreateWorkspace}
       >
         <KeyRound class="h-3.5 w-3.5" />
-        <span>{busyAction === 'create' ? 'Створення…' : 'Створити хмарний простір'}</span>
+        <span>{busyAction === 'create' ? i18n.m.profile.sync.creating : i18n.m.profile.sync.createBtn}</span>
       </Button>
     </div>
   {/if}
@@ -256,7 +258,7 @@
   <div class="workspace-sync__attach space-y-2 border-t border-border-subtle pt-4">
     <label for="workspace-sync-key-input" class="flex items-center gap-1.5 text-xs font-medium text-primary">
       <Link2 class="h-3.5 w-3.5 text-secondary" />
-      <span>{workspace ? 'Перемкнутися на інший простір за ключем' : 'У мене вже є ключ простору'}</span>
+      <span>{workspace ? i18n.m.profile.sync.attachTitleSwitch : i18n.m.profile.sync.attachTitleExisting}</span>
     </label>
     <div class="flex items-center gap-2">
       <Input
@@ -271,7 +273,7 @@
         disabled={!linkKeyInput.trim() || busyAction !== null}
         onclick={handleAttachWorkspace}
       >
-        {busyAction === 'attach' ? 'Пошук…' : 'Підключити'}
+        {busyAction === 'attach' ? i18n.m.profile.sync.searching : i18n.m.profile.sync.connectBtn}
       </Button>
     </div>
   </div>
@@ -285,7 +287,7 @@
         class="inline-flex items-center gap-1.5 text-[11px] text-text-muted transition-colors hover:text-rose-300 cursor-pointer disabled:opacity-50"
       >
         <LogOut class="h-3 w-3" />
-        <span>Від’єднати цей браузер (дані залишаться в хмарі під ключем)</span>
+        <span>{i18n.m.profile.sync.disconnectBtn}</span>
       </button>
     </div>
   {/if}
