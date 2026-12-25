@@ -3,6 +3,7 @@
   import { SOURCE_CONFIGS, type SourceSlug } from '@jobfeed/shared';
   import type { Chart, ChartConfiguration } from 'chart.js';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
+  import { useI18n } from '$lib/i18n';
 
   interface ChartCanvasProps {
     config: ChartConfiguration;
@@ -26,6 +27,8 @@
     selectedSources = [],
     onSelectSource
   }: Props = $props();
+
+  const i18n = useI18n();
 
   const SOURCE_HEX: Record<SourceSlug, { solid: string; dim: string }> = {
     djinni: { solid: '#0ea5e9', dim: 'rgba(14, 165, 233, 0.22)' },
@@ -183,7 +186,7 @@
     {:else if ChartCanvasComp}
       <ChartCanvasComp
         config={chartConfig}
-        ariaLabel="Розподіл вакансій по джерелах"
+        ariaLabel={i18n.m.stats.sourcesChartAria}
         onChartReady={(chart) => (chartRef = chart)}
       />
       <div class="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -216,8 +219,8 @@
         onmouseenter={() => handlePillHover(row.slug)}
         onmouseleave={() => handlePillHover(null)}
         aria-pressed={row.active}
-        aria-label={`Фільтрувати за ${row.name}: ${row.count}`}
-        title={`${row.name}: ${row.count} вак. — натисни для фільтрації`}
+        aria-label={i18n.fmt(i18n.m.stats.sourceFilterAria, { name: row.name, count: row.count })}
+        title={i18n.fmt(i18n.m.stats.sourceFilterTitle, { name: row.name, count: row.count })}
         style="--src-color: {row.colorVar}"
         class="stats-grid__source-pill stats-grid__source-pill--{row.slug} inline-flex min-w-0 items-center justify-between gap-1 rounded-md border px-1.5 py-0.5 text-[11px] transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 {row.active
           ? 'stats-grid__source-pill--active font-medium'

@@ -1,13 +1,12 @@
 <script lang="ts">
   import {
     computeSavedAging,
-    SAVE_INTENT_LABELS,
-    SAVE_INTENT_SHORT_LABELS,
     type JobRecord,
     type SavedAgingTier,
     type SaveIntent
   } from '@jobfeed/shared';
   import { AlertTriangle, Bookmark, Clock, FileText, Flame, Moon, Search } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
   import { useLiveClock } from '$lib/stores/liveClock.svelte';
   import { formatShortTime } from '$lib/utils/format/formatDate';
 
@@ -18,6 +17,7 @@
 
   let { job, compact = false }: Props = $props();
 
+  const i18n = useI18n();
   const clock = useLiveClock();
   const aging = $derived(computeSavedAging(job, clock.nowMs));
 
@@ -36,21 +36,39 @@
 
   const agingTooltip = $derived.by(() => {
     if (!aging) return '';
-    const savedStr = formatShortTime(aging.savedAtMs);
+    const savedStr = formatShortTime(aging.savedAtMs, i18n.locale);
     if (aging.tier === 'expiring') {
-      return `У шортлисті з ${savedStr} (${aging.days} дн.) — можливо набір вже закрили, подайтесь або приберіть`;
+      return i18n.fmt(i18n.m.card.savedExpiringTip, { time: savedStr, days: aging.days });
     }
     if (aging.tier === 'aging') {
-      return `У шортлисті з ${savedStr} (${aging.days} дн.) — варто відгукнутись найближчим часом`;
+      return i18n.fmt(i18n.m.card.savedAgingTip, { time: savedStr, days: aging.days });
     }
-    return `Збережено ${savedStr}`;
+    return i18n.fmt(i18n.m.card.savedFreshTip, { time: savedStr });
+  });
+
+  const agingBadgeLabel = $derived.by(() => {
+    if (!aging) return '';
+    if (aging.tier === 'expiring') {
+      return i18n.fmt(i18n.m.card.savedExpiringBadge, { days: aging.days });
+    }
+    if (aging.tier === 'aging') {
+      return i18n.fmt(i18n.m.card.savedAgingBadge, { days: aging.days });
+    }
+    if (job.saveIntent) {
+      return aging.days === 0
+        ? i18n.m.card.savedShortToday
+        : i18n.fmt(i18n.m.card.savedShortDays, { days: aging.days });
+    }
+    return aging.days === 0
+      ? i18n.m.card.savedFreshToday
+      : i18n.fmt(i18n.m.card.savedFreshDays, { days: aging.days });
   });
 </script>
 
 {#if job.status === 'saved'}
   {#if job.saveIntent}
     <span
-      title={`Намір: ${SAVE_INTENT_LABELS[job.saveIntent]}`}
+      title={i18n.fmt(i18n.m.card.savedIntentTip, { label: i18n.m.shortlist.intents[job.saveIntent] })}
       class="saved-intent-badge saved-intent-badge--{job.saveIntent} {intentStyles[job.saveIntent]} inline-flex items-center gap-1 rounded-md border font-medium {compact ? 'px-1.5 py-0.5 text-[10px]' : 'px-1.5 py-0.5 text-[10.5px]'}"
     >
       {#if job.saveIntent === 'top'}
@@ -62,7 +80,7 @@
       {:else}
         <Moon class="h-2.5 w-2.5 shrink-0" />
       {/if}
-      <span>{SAVE_INTENT_SHORT_LABELS[job.saveIntent]}</span>
+      <span>{i18n.m.card.savedIntentShort[job.saveIntent]}</span>
     </span>
   {/if}
 
@@ -80,7 +98,7 @@
       {:else}
         <Clock class="h-2.5 w-2.5 shrink-0" />
       {/if}
-      <span>{aging.tier === 'fresh' && job.saveIntent ? aging.shortLabel : aging.label}</span>
+      <span>{agingBadgeLabel}</span>
     </span>
   {/if}
 {/if}

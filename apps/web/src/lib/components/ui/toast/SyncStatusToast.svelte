@@ -3,6 +3,7 @@
   import { AlertTriangle, CheckCircle2, X } from 'lucide-svelte';
   import BrandLoader from '$lib/components/ui/loader/BrandLoader.svelte';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
+  import { useI18n } from '$lib/i18n';
 
   export interface SyncRunBadge {
     source: SourceSlug;
@@ -26,6 +27,7 @@
   }
 
   let { toast, onDismiss }: Props = $props();
+  const i18n = useI18n();
 
   let paused = $state(false);
   let remainingMs = $state(5500);
@@ -69,7 +71,7 @@
     <div class="sync-toast__content flex items-start gap-3 p-3.5">
       <div class="sync-toast__icon mt-0.5 shrink-0">
         {#if toast.phase === 'loading'}
-          <BrandLoader variant="radar" size="md" label="Синхронізація джерел…" />
+          <BrandLoader variant="radar" size="md" label={i18n.m.ui.syncingSources} />
         {:else if toast.phase === 'success'}
           <CheckCircle2 class="h-4 w-4 text-emerald-400" />
         {:else}
@@ -95,7 +97,7 @@
                 <SourceLogo source={run.source} size="xs" />
                 <span class="font-sans text-primary">{getSourceConfig(run.source).name}:</span>
                 {#if run.status === 'error'}
-                  <span>помилка</span>
+                  <span>{i18n.m.ui.errorWord}</span>
                 {:else}
                   <span>{run.jobsFound}</span>
                   {#if run.jobsCreated > 0}
@@ -111,7 +113,7 @@
       <button
         type="button"
         onclick={onDismiss}
-        aria-label="Закрити сповіщення"
+        aria-label={i18n.m.ui.closeNotification}
         class="sync-toast__close inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
       >
         <X class="h-3.5 w-3.5" />

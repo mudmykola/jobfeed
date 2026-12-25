@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { FreshnessLevel, JobRecord } from '@jobfeed/shared';
   import { Building2, Check, Clock, MapPin, StickyNote } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
   import { formatClockOrDate, formatRelativeDate } from '$lib/utils/format/formatDate';
   import { formatSalary } from '$lib/utils/format/formatSalary';
   import Badge from '$lib/components/ui/badge/Badge.svelte';
@@ -16,6 +17,8 @@
   }
 
   let { job, freshness = 'none', onSelect, onMarkRead }: Props = $props();
+
+  const i18n = useI18n();
 
   const salaryLabel = $derived(formatSalary(job.salaryMin, job.salaryMax, job.currency));
   const matchScore = $derived(job.relevance?.score ?? null);
@@ -33,12 +36,14 @@
   );
 
   const isFresh = $derived(freshness !== 'none');
-  const freshLabel = $derived(freshness === 'just-in' ? 'Щойно' : 'Нова');
+  const freshLabel = $derived(
+    freshness === 'just-in' ? i18n.m.card.justIn : i18n.m.card.newBadge
+  );
   const freshTooltip = $derived.by(() => {
-    const discoveredRel = formatRelativeDate(job.createdAt);
-    const discoveredClock = formatClockOrDate(job.createdAt);
+    const discoveredRel = formatRelativeDate(job.createdAt, i18n.locale);
+    const discoveredClock = formatClockOrDate(job.createdAt, i18n.locale);
     const timePart = discoveredClock ? `${discoveredRel} (${discoveredClock})` : discoveredRel;
-    return `Знайдено ${timePart} · клікніть, щоб позначити прочитаною`;
+    return i18n.fmt(i18n.m.card.freshTooltip, { time: timePart });
   });
 
   function handleMarkReadClick(event: MouseEvent) {
@@ -55,7 +60,7 @@
           type="button"
           onclick={handleMarkReadClick}
           title={freshTooltip}
-          aria-label="Позначити вакансію «{job.title}» прочитаною"
+          aria-label={i18n.fmt(i18n.m.card.markReadAria, { title: job.title })}
           class="job-card-header__fresh-badge {freshness === 'just-in' ? 'job-card-header__fresh-badge--just-in' : ''} inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold tracking-wide cursor-pointer"
         >
           <span
@@ -83,7 +88,7 @@
           title={job.notes}
         >
           <StickyNote class="h-2.5 w-2.5" />
-          Нотатка
+          {i18n.m.card.noteBadge}
         </span>
       {/if}
       <span class="job-card-header__company inline-flex items-center gap-1 text-xs text-secondary">
@@ -113,7 +118,7 @@
     {/if}
     <span class="job-card-header__date inline-flex items-center gap-1 font-mono tabular-nums text-[11px] text-text-muted">
       <Clock class="job-card-header__date-icon h-3 w-3" />
-      {formatRelativeDate(job.publishedAt)}
+      {formatRelativeDate(job.publishedAt, i18n.locale)}
     </span>
   </div>
 </div>

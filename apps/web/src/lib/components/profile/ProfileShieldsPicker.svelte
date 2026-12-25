@@ -7,6 +7,7 @@
     type ShieldMode
   } from '@jobfeed/shared';
   import { Crown, Globe, GraduationCap, ShieldAlert } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     shields: ProfileShields;
@@ -14,39 +15,20 @@
   }
 
   let { shields = $bindable(), knownLanguages = $bindable() }: Props = $props();
+  const i18n = useI18n();
 
-  const SHIELD_ITEMS: ReadonlyArray<{
-    key: ShieldKey;
-    title: string;
-    hint: string;
-  }> = [
-    {
-      key: 'gamblingScam',
-      title: 'Гемблінг / Скам / Сірі ніші',
-      hint: 'Казино, беттінг, бінарні опціони, арбітраж, крипто-офіси в описі та компанії'
-    },
-    {
-      key: 'excludeLead',
-      title: 'Lead / Head / Staff / Architect',
-      hint: 'Керівні й лід-ролі в заголовку (Team Lead, Tech Lead, Head of, Principal)'
-    },
-    {
-      key: 'excludeJunior',
-      title: 'Junior / Intern / Trainee',
-      hint: 'Позиції початкового рівня в заголовку'
-    },
-    {
-      key: 'languageMismatch',
-      title: 'Мовні вимоги (EN вище рівня + DE/PL…)',
-      hint: 'Вища англійська ніж у профілі або вимога іншої іноземної мови'
-    }
+  const SHIELD_KEYS: readonly ShieldKey[] = [
+    'gamblingScam',
+    'excludeLead',
+    'excludeJunior',
+    'languageMismatch'
   ];
 
-  const MODES: ReadonlyArray<{ value: ShieldMode; label: string }> = [
-    { value: 'off', label: 'Вимк' },
-    { value: 'warn', label: 'Бейдж' },
-    { value: 'hide', label: 'Ховати' }
-  ];
+  const MODES = $derived<ReadonlyArray<{ value: ShieldMode; label: string }>>([
+    { value: 'off', label: i18n.m.profile.shields.modeOff },
+    { value: 'warn', label: i18n.m.profile.shields.modeWarn },
+    { value: 'hide', label: i18n.m.profile.shields.modeHide }
+  ]);
 
   function setShieldMode(key: ShieldKey, mode: ShieldMode) {
     shields = { ...shields, [key]: mode };
@@ -65,43 +47,47 @@
   <div class="space-y-0.5">
     <div class="flex items-center gap-1.5 text-xs font-medium text-primary">
       <ShieldAlert class="h-3.5 w-3.5 text-rose-400" />
-      <span>Щити стрічки (авто-фільтр шуму)</span>
+      <span>{i18n.m.profile.shields.title}</span>
     </div>
     <p class="text-[11px] text-text-muted">
-      Оберіть для кожної категорії: вимкнено, підсвічувати бейджем чи автоматично приховувати зі стрічки.
+      {i18n.m.profile.shields.hint}
     </p>
   </div>
 
   <div class="space-y-2">
-    {#each SHIELD_ITEMS as item (item.key)}
+    {#each SHIELD_KEYS as key (key)}
       <div class="profile-shields__row flex flex-col gap-2 rounded-control border border-border-subtle bg-canvas/70 px-2.5 py-2 sm:flex-row sm:items-center sm:justify-between">
         <div class="min-w-0 flex-1 space-y-0.5">
           <div class="flex items-center gap-1.5 text-xs font-medium text-primary">
-            {#if item.key === 'gamblingScam'}
+            {#if key === 'gamblingScam'}
               <ShieldAlert class="h-3.5 w-3.5 shrink-0 text-rose-400" />
-            {:else if item.key === 'excludeLead'}
+            {:else if key === 'excludeLead'}
               <Crown class="h-3.5 w-3.5 shrink-0 text-amber-400" />
-            {:else if item.key === 'excludeJunior'}
+            {:else if key === 'excludeJunior'}
               <GraduationCap class="h-3.5 w-3.5 shrink-0 text-sky-400" />
             {:else}
               <Globe class="h-3.5 w-3.5 shrink-0 text-cyan-400" />
             {/if}
-            <span class="truncate">{item.title}</span>
+            <span class="truncate">{i18n.m.profile.shields.items[key].title}</span>
           </div>
-          <p class="text-[10.5px] leading-snug text-text-muted">{item.hint}</p>
+          <p class="text-[10.5px] leading-snug text-text-muted">
+            {i18n.m.profile.shields.items[key].hint}
+          </p>
         </div>
 
         <div
           role="group"
-          aria-label="Режим щита {item.title}"
+          aria-label={i18n.fmt(i18n.m.profile.shields.modeAria, {
+            title: i18n.m.profile.shields.items[key].title
+          })}
           class="inline-flex shrink-0 items-center rounded-control border border-border-subtle bg-surface p-0.5 text-[10.5px]"
         >
           {#each MODES as modeOpt (modeOpt.value)}
             <button
               type="button"
-              aria-pressed={shields[item.key] === modeOpt.value}
-              onclick={() => setShieldMode(item.key, modeOpt.value)}
-              class="rounded px-2 py-1 font-medium transition-colors cursor-pointer {shields[item.key] === modeOpt.value
+              aria-pressed={shields[key] === modeOpt.value}
+              onclick={() => setShieldMode(key, modeOpt.value)}
+              class="rounded px-2 py-1 font-medium transition-colors cursor-pointer {shields[key] === modeOpt.value
                 ? modeOpt.value === 'hide'
                   ? 'bg-rose-500/20 text-rose-300'
                   : modeOpt.value === 'warn'
@@ -120,7 +106,7 @@
   {#if shields.languageMismatch !== 'off'}
     <div class="profile-shields__langs space-y-1.5 rounded-control border border-border-subtle/80 bg-canvas/50 px-2.5 py-2">
       <div class="text-[11px] font-medium text-secondary">
-        Інші мови, якими ви володієте (не позначати як блокер):
+        {i18n.m.profile.shields.knownLangsLabel}
       </div>
       <div class="flex flex-wrap gap-1.5">
         {#each KNOWN_LANGUAGE_OPTIONS as lang (lang.code)}

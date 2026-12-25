@@ -1,6 +1,8 @@
 import type { MessageDict } from './uk.ts';
+import { feedProfileEn } from './feedProfileEn.ts';
 
 export const enMessages: MessageDict = {
+  ...feedProfileEn,
   common: {
     done: 'Done',
     cancel: 'Undo',
@@ -13,6 +15,7 @@ export const enMessages: MessageDict = {
     plurals: {
       jobsNom: { one: 'job', many: 'jobs' },
       jobsAcc: { one: 'job', many: 'jobs' },
+      jobsGen: { one: 'job', many: 'jobs' },
       newAdj: { one: 'new', many: 'new' },
       tasks: { one: 'task', many: 'tasks' }
     }

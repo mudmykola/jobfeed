@@ -1,6 +1,7 @@
 <script lang="ts">
   import { X } from 'lucide-svelte';
   import type { Snippet } from 'svelte';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     open: boolean;
@@ -13,6 +14,7 @@
   }
 
   let { open, title, subtitle, size = 'md', onClose, children, footer }: Props = $props();
+  const i18n = useI18n();
 
   const sizeClass = $derived(size === 'lg' ? 'max-w-xl' : 'max-w-lg');
 
@@ -50,7 +52,7 @@
     <button
       type="button"
       tabindex="-1"
-      aria-label="Закрити панель"
+      aria-label={i18n.m.ui.closePanel}
       class="ui-drawer__backdrop fixed inset-0 bg-black/60 backdrop-blur-[2px] cursor-pointer"
       onclick={onClose}
     ></button>
@@ -78,7 +80,7 @@
         <button
           type="button"
           onclick={onClose}
-          aria-label="Закрити"
+          aria-label={i18n.m.common.close}
           class="ui-drawer__close inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-secondary hover:bg-surface-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 cursor-pointer"
         >
           <X class="ui-drawer__close-icon h-4 w-4" />

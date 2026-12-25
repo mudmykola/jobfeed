@@ -2,6 +2,7 @@
   import { SOURCE_CONFIGS, type JobRecord, type JobStatus } from '@jobfeed/shared';
   import { ExternalLink } from 'lucide-svelte';
   import Drawer from '$lib/components/ui/drawer/Drawer.svelte';
+  import { useI18n } from '$lib/i18n';
   import JobDetailsContent from './JobDetailsContent.svelte';
 
   interface Props {
@@ -16,6 +17,7 @@
   }
 
   let { job, busy = false, onClose, onStatusChange, onSaveDetails }: Props = $props();
+  const i18n = useI18n();
 
   const sourceLinks = $derived(
     job
@@ -53,7 +55,7 @@
             class="job-details__external inline-flex h-8 items-center gap-1.5 rounded-control bg-accent px-3 text-xs font-medium text-white transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
           >
             <span class="job-details__external-label">
-              Відкрити на {SOURCE_CONFIGS[link.source].name}
+              {i18n.fmt(i18n.m.details.openOn, { source: SOURCE_CONFIGS[link.source].name })}
             </span>
             <ExternalLink class="job-details__external-icon h-3.5 w-3.5" />
           </a>

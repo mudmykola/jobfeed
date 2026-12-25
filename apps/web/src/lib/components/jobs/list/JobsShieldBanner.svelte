@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ShieldFilterSummary } from '@jobfeed/shared';
   import { Eye, EyeOff, ShieldAlert } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     summary: ShieldFilterSummary;
@@ -9,20 +10,21 @@
   }
 
   let { summary, showShielded, onToggleShowShielded }: Props = $props();
+  const i18n = useI18n();
 
   const breakdownParts = $derived.by(() => {
     const parts: string[] = [];
     if (summary.byShield.gamblingScam > 0) {
-      parts.push(`${summary.byShield.gamblingScam} гемблінг/скам`);
+      parts.push(`${summary.byShield.gamblingScam} ${i18n.m.shieldsBanner.gambling}`);
     }
     if (summary.byShield.excludeLead > 0) {
-      parts.push(`${summary.byShield.excludeLead} Lead/Head`);
+      parts.push(`${summary.byShield.excludeLead} ${i18n.m.shieldsBanner.lead}`);
     }
     if (summary.byShield.excludeJunior > 0) {
-      parts.push(`${summary.byShield.excludeJunior} Junior`);
+      parts.push(`${summary.byShield.excludeJunior} ${i18n.m.shieldsBanner.junior}`);
     }
     if (summary.byShield.languageMismatch > 0) {
-      parts.push(`${summary.byShield.languageMismatch} мова`);
+      parts.push(`${summary.byShield.languageMismatch} ${i18n.m.shieldsBanner.language}`);
     }
     return parts;
   });
@@ -41,12 +43,14 @@
       />
       {#if showShielded}
         <span>
-          Показано <strong class="font-mono tabular-nums text-primary">{summary.totalHidden}</strong>
-          вакансій, відфільтрованих щитами
+          {i18n.m.shieldsBanner.shownPrefix}
+          <strong class="font-mono tabular-nums text-primary">{summary.totalHidden}</strong>
+          {i18n.plural(summary.totalHidden, i18n.m.common.plurals.jobsAcc)},
+          {i18n.m.shieldsBanner.shownSuffix}
         </span>
       {:else}
         <span>
-          Щити приховали:
+          {i18n.m.shieldsBanner.hiddenPrefix}
           <strong class="font-mono tabular-nums text-primary">{summary.totalHidden}</strong>
         </span>
       {/if}
@@ -64,10 +68,10 @@
     >
       {#if showShielded}
         <EyeOff class="h-3 w-3" />
-        <span>Сховати назад</span>
+        <span>{i18n.m.shieldsBanner.hideBack}</span>
       {:else}
         <Eye class="h-3 w-3" />
-        <span>Показати</span>
+        <span>{i18n.m.shieldsBanner.show}</span>
       {/if}
     </button>
   </div>

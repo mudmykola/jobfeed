@@ -36,7 +36,7 @@
 
   const i18n = useI18n();
 
-  const sinceLabel = $derived(watermarkMs > 0 ? formatClockOrDate(watermarkMs) : '');
+  const sinceLabel = $derived(watermarkMs > 0 ? formatClockOrDate(watermarkMs, i18n.locale) : '');
   const showBanner = $derived(
     unseenSummary.total > 0 || onlyNewActive || undoSnapshot !== null
   );

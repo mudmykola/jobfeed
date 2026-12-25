@@ -1,10 +1,13 @@
 <script lang="ts">
+  import { useI18n } from '$lib/i18n';
+
   interface Props {
     value: number;
     onChange: (next: number) => void;
   }
 
   let { value = $bindable(0), onChange }: Props = $props();
+  const i18n = useI18n();
 
   function handleInput(event: Event) {
     const target = event.currentTarget as HTMLInputElement;
@@ -17,10 +20,12 @@
 <div class="filter-salary space-y-2">
   <div class="filter-salary__header flex items-center justify-between text-xs">
     <label for="salary-slider" class="filter-salary__label font-medium text-secondary">
-      Мін. зарплата
+      {i18n.m.filters.salaryLabel}
     </label>
     <span class="filter-salary__value font-mono tabular-nums font-medium text-primary">
-      {value > 0 ? `$${value.toLocaleString('uk-UA')}+` : 'Будь-яка'}
+      {value > 0
+        ? `$${value.toLocaleString(i18n.locale === 'en' ? 'en-US' : 'uk-UA')}+`
+        : i18n.m.filters.salaryAny}
     </span>
   </div>
 

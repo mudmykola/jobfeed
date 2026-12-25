@@ -1,6 +1,7 @@
 <script lang="ts">
   import { SOURCE_CONFIGS, SOURCE_SLUGS, type SourceSlug } from '@jobfeed/shared';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     selected: SourceSlug[];
@@ -9,6 +10,7 @@
   }
 
   let { selected, counts, onChange }: Props = $props();
+  const i18n = useI18n();
 
   function toggle(slug: SourceSlug) {
     if (selected.includes(slug)) {
@@ -40,7 +42,7 @@
 <fieldset class="filter-source space-y-2">
   <div class="filter-source__header flex items-center justify-between gap-2">
     <legend class="filter-source__legend flex items-center gap-1.5 text-xs font-medium text-secondary">
-      <span>Джерела</span>
+      <span>{i18n.m.filters.sourcesTitle}</span>
       {#if selected.length > 0}
         <span class="filter-source__selected-badge rounded bg-accent-soft px-1.5 py-0.2 font-mono tabular-nums text-[10px] font-semibold text-accent">
           {selected.length}/{SOURCE_SLUGS.length}
@@ -54,7 +56,7 @@
         onclick={clearAll}
         class="filter-source__clear-btn text-[11px] font-medium text-text-muted transition-colors hover:text-primary cursor-pointer"
       >
-        Усі
+        {i18n.m.filters.sourcesAll}
       </button>
     {/if}
   </div>
@@ -86,10 +88,10 @@
             <button
               type="button"
               onclick={(e) => selectOnly(e, slug)}
-              title="Показати лише {SOURCE_CONFIGS[slug].name}"
+              title={i18n.fmt(i18n.m.filters.sourceOnlyTitle, { name: SOURCE_CONFIGS[slug].name })}
               class="filter-source__only-btn hidden rounded px-1.5 py-0.5 text-[10px] font-medium text-text-muted transition-colors hover:bg-surface hover:text-primary group-hover:inline-flex group-focus-within:inline-flex cursor-pointer"
             >
-              тільки
+              {i18n.m.filters.sourceOnly}
             </button>
           {/if}
 

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ChevronLeft, ChevronRight } from 'lucide-svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
+  import { useI18n } from '$lib/i18n';
 
   interface Props {
     page: number;
@@ -12,6 +13,7 @@
   }
 
   let { page, pageSize, totalPages, total, onPageChange, onPageSizeChange }: Props = $props();
+  const i18n = useI18n();
 
   const rangeStart = $derived(total === 0 ? 0 : (page - 1) * pageSize + 1);
   const rangeEnd = $derived(Math.min(total, page * pageSize));
@@ -41,10 +43,12 @@
 {#if total > 12 || totalPages > 1}
   <nav
     class="jobs-pagination flex flex-wrap items-center justify-between gap-3 rounded-card border border-border-subtle bg-surface px-4 py-2.5"
-    aria-label="Пагінація вакансій"
+    aria-label={i18n.m.pagination.navAria}
   >
     <span class="jobs-pagination__info font-mono tabular-nums text-xs text-secondary">
-      Показано <strong class="jobs-pagination__range text-primary">{rangeStart}–{rangeEnd}</strong> з
+      {i18n.m.pagination.shownPrefix}
+      <strong class="jobs-pagination__range text-primary">{rangeStart}–{rangeEnd}</strong>
+      {i18n.m.pagination.of}
       <strong class="jobs-pagination__total text-primary">{total}</strong>
     </span>
 
@@ -54,7 +58,7 @@
           variant="secondary"
           size="icon"
           class="jobs-pagination__prev"
-          aria-label="Попередня сторінка"
+          aria-label={i18n.m.feed.prevPage}
           disabled={page <= 1}
           onclick={() => onPageChange(page - 1)}
         >
@@ -82,7 +86,7 @@
           variant="secondary"
           size="icon"
           class="jobs-pagination__next"
-          aria-label="Наступна сторінка"
+          aria-label={i18n.m.feed.nextPage}
           disabled={page >= totalPages}
           onclick={() => onPageChange(page + 1)}
         >
@@ -92,7 +96,9 @@
     {/if}
 
     <div class="jobs-pagination__size flex items-center gap-1.5 text-xs text-secondary">
-      <label for="jobs-page-size" class="jobs-pagination__size-label hidden sm:inline">На стор.:</label>
+      <label for="jobs-page-size" class="jobs-pagination__size-label hidden sm:inline">
+        {i18n.m.pagination.perPage}
+      </label>
       <select
         id="jobs-page-size"
         value={String(pageSize)}

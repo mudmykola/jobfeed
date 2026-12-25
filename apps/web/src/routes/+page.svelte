@@ -33,6 +33,7 @@
   } from '$lib/components/jobs/list/SkipFeedbackToast.svelte';
   import SeoHead from '$lib/components/seo/SeoHead.svelte';
   import StatsGrid from '$lib/components/stats/StatsGrid.svelte';
+  import { useI18n } from '$lib/i18n';
   import { buildHomeJsonLd } from '$lib/utils/seo/buildSeoMeta';
   import { createDelayedLoading } from '$lib/stores/delayedLoading.svelte';
   import { createJobsFilterState } from '$lib/stores/jobsFilter.svelte';
@@ -45,6 +46,7 @@
 
   let { data }: Props = $props();
 
+  const i18n = useI18n();
   const hasProfile = $derived(data.profile !== null);
   const defaultSort: JobSort = 'newest';
 
@@ -1243,11 +1245,11 @@
   <button
     type="button"
     onclick={scrollToFeedTop}
-    aria-label="Повернутися до початку стрічки"
+    aria-label={i18n.m.ui.scrollTopAria}
     class="dashboard-page__scroll-top fixed bottom-5 right-5 z-30 inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-surface/95 px-3.5 text-xs font-medium text-primary shadow-lg backdrop-blur-sm transition-all hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 2xl:right-8 cursor-pointer"
   >
     <ArrowUp class="h-3.5 w-3.5" />
-    <span>Вгору</span>
+    <span>{i18n.m.ui.scrollTop}</span>
   </button>
 {/if}
 
