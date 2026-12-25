@@ -12,6 +12,7 @@
   import { Bookmark, Globe2, Loader2, RotateCcw, Search, Sparkles, X } from 'lucide-svelte';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
   import TechIcon from '$lib/components/ui/tech/TechIcon.svelte';
+  import { useI18n } from '$lib/i18n';
 
   export type FilterChipRemoveAction =
     | { kind: 'q' }
@@ -47,6 +48,8 @@
     onRemoveChip,
     onResetAll
   }: Props = $props();
+
+  const i18n = useI18n();
 
   const FORMAT_LABELS: Record<string, string> = {
     remote: 'Remote',
@@ -237,7 +240,7 @@
         type="button"
         aria-pressed={filterState.status === 'saved'}
         onclick={onToggleShortlist}
-        title="Показати збережений шортлист (пріоритет: Топ → Протухають)"
+        title={i18n.m.shortlist.chipTitle}
         class="jobs-list__preset jobs-list__preset--shortlist inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60 {filterState.status === 'saved'
           ? 'jobs-list__preset--active border-sky-500/60 bg-sky-500/18 text-sky-200 shadow-[0_0_14px_-8px_rgba(56,189,248,0.85)]'
           : 'border-sky-500/30 bg-sky-500/8 text-sky-300 hover:border-sky-400/60 hover:bg-sky-500/14'}"
@@ -247,7 +250,7 @@
         {:else}
           <Bookmark class="h-3 w-3 opacity-90" aria-hidden="true" />
         {/if}
-        <span>Шортлист</span>
+        <span>{i18n.m.shortlist.chipLabel}</span>
         <span
           class="rounded px-1 font-mono tabular-nums text-[10px] {filterState.status === 'saved'
             ? 'bg-sky-400/25 text-sky-100'
@@ -300,7 +303,7 @@
         class="jobs-list__clear-all inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
       >
         <RotateCcw class="h-3 w-3" aria-hidden="true" />
-        <span>Скинути все</span>
+        <span>{i18n.m.common.resetAll}</span>
       </button>
     </div>
   {/if}

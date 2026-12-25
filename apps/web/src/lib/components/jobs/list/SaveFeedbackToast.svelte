@@ -1,10 +1,5 @@
 <script lang="ts">
-  import {
-    SAVE_INTENTS,
-    SAVE_INTENT_LABELS,
-    type JobStatus,
-    type SaveIntent
-  } from '@jobfeed/shared';
+  import { SAVE_INTENTS, type JobStatus, type SaveIntent } from '@jobfeed/shared';
   import {
     ArrowRight,
     BookmarkCheck,
@@ -16,6 +11,7 @@
     Undo2,
     X
   } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
 
   export interface SaveToastState {
     jobId: number;
@@ -49,6 +45,8 @@
     onDismiss,
     onPauseChange
   }: Props = $props();
+
+  const i18n = useI18n();
 
   const intentButtonTone: Record<SaveIntent, { idle: string; active: string }> = {
     top: {
@@ -85,7 +83,7 @@
             <BookmarkCheck class="h-3.5 w-3.5" />
           </span>
           <span class="truncate text-secondary">
-            У шортлисті
+            {i18n.m.shortlist.toastPrefix}
             <strong class="font-medium text-primary">«{toast.title}»</strong>
             <span class="text-text-muted">· {toast.company}</span>
           </span>
@@ -95,28 +93,28 @@
           <button
             type="button"
             onclick={onOpenShortlist}
-            title="Перейти до збереженого шортлиста"
+            title={i18n.m.shortlist.toastOpenTitle}
             class="save-toast__open inline-flex h-7 items-center gap-1 rounded-control border border-sky-500/40 bg-sky-500/15 px-2.5 text-[11px] font-medium text-sky-200 transition-colors hover:bg-sky-500/25 cursor-pointer"
           >
-            <span>Шортлист ({Math.max(1, savedCount)})</span>
+            <span>{i18n.fmt(i18n.m.shortlist.toastOpenBtn, { count: Math.max(1, savedCount) })}</span>
             <ArrowRight class="h-3 w-3" />
           </button>
 
           <button
             type="button"
             onclick={() => onUndo(toast.jobId)}
-            title="Прибрати зі шортлиста (⌘Z)"
+            title={i18n.m.shortlist.toastUndoTitle}
             class="save-toast__undo inline-flex h-7 items-center gap-1 rounded-control border border-border-subtle bg-canvas/80 px-2 text-[11px] font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary cursor-pointer"
           >
             <Undo2 class="h-3 w-3" />
-            <span>Скасувати</span>
+            <span>{i18n.m.common.cancel}</span>
           </button>
 
           <button
             type="button"
             onclick={onDismiss}
-            title="Закрити підказку (вакансія лишиться збереженою)"
-            aria-label="Закрити підказку"
+            title={i18n.m.shortlist.toastCloseTitle}
+            aria-label={i18n.m.shortlist.toastCloseAria}
             class="save-toast__close inline-flex h-7 w-7 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
           >
             <X class="h-3.5 w-3.5" />
@@ -125,7 +123,7 @@
       </div>
 
       <div class="save-toast__intents flex flex-wrap items-center gap-1.5 border-t border-border-subtle/70 pt-2">
-        <span class="text-[11px] text-text-muted">Намір:</span>
+        <span class="text-[11px] text-text-muted">{i18n.m.shortlist.intentLabel}</span>
         {#each SAVE_INTENTS as intent (intent)}
           <button
             type="button"
@@ -144,7 +142,7 @@
             {:else}
               <Moon class="h-3 w-3" />
             {/if}
-            <span>{SAVE_INTENT_LABELS[intent]}</span>
+            <span>{i18n.m.shortlist.intents[intent]}</span>
           </button>
         {/each}
       </div>

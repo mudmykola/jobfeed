@@ -16,6 +16,7 @@
   import { ArrowRight, Bookmark, ChevronLeft, ChevronRight, Flame, Keyboard, Trash2 } from 'lucide-svelte';
   import BrandLoader from '$lib/components/ui/loader/BrandLoader.svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
+  import { useI18n } from '$lib/i18n';
   import type { MarkAllSeenUndoSnapshot } from '$lib/stores/visitWatermark.svelte';
   import JobCard from '../card/JobCard.svelte';
   import JobsListSkeleton from '../skeleton/JobsListSkeleton.svelte';
@@ -133,6 +134,8 @@
     onOpenShortcuts
   }: Props = $props();
 
+  const i18n = useI18n();
+
   const itemFreshness = $derived<FreshnessLevel[]>(
     items.map((job) => (getJobFreshness ? getJobFreshness(job) : 'none'))
   );
@@ -178,14 +181,14 @@
 <div id="jobs-feed-top" class="jobs-list min-w-0 flex-1 space-y-3 scroll-mt-[76px]">
   <div class="jobs-list__header flex flex-wrap items-center justify-between gap-2 px-0.5">
     <div class="jobs-list__title-group flex items-center gap-2">
-      <h1 class="jobs-list__title text-sm font-semibold text-primary">Стрічка вакансій</h1>
+      <h1 class="jobs-list__title text-sm font-semibold text-primary">{i18n.m.feed.title}</h1>
       <span class="jobs-list__count font-mono tabular-nums text-xs text-text-muted">
         ({total})
       </span>
       {#if isFiltering}
         <span class="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 text-[10.5px] font-medium text-accent">
-          <BrandLoader variant="bars" size="xs" label="Оновлюємо стрічку…" />
-          <span>Оновлюємо…</span>
+          <BrandLoader variant="bars" size="xs" label={i18n.m.feed.updatingLabel} />
+          <span>{i18n.m.common.updating}</span>
         </span>
       {/if}
     </div>
@@ -194,13 +197,13 @@
       {#if totalPages > 1}
         <div
           class="jobs-list__mini-pager inline-flex items-center rounded-control border border-border-subtle bg-surface"
-          aria-label="Швидке перемикання сторінок"
+          aria-label={i18n.m.feed.quickPagerAria}
         >
           <button
             type="button"
             disabled={page <= 1}
             onclick={() => onPageChange(page - 1)}
-            aria-label="Попередня сторінка"
+            aria-label={i18n.m.feed.prevPage}
             class="jobs-list__mini-prev inline-flex h-8 w-7 items-center justify-center text-secondary hover:bg-surface-hover hover:text-primary disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
           >
             <ChevronLeft class="h-3.5 w-3.5" />
@@ -212,7 +215,7 @@
             type="button"
             disabled={page >= totalPages}
             onclick={() => onPageChange(page + 1)}
-            aria-label="Наступна сторінка"
+            aria-label={i18n.m.feed.nextPage}
             class="jobs-list__mini-next inline-flex h-8 w-7 items-center justify-center text-secondary hover:bg-surface-hover hover:text-primary disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
           >
             <ChevronRight class="h-3.5 w-3.5" />
@@ -223,7 +226,7 @@
       <button
         type="button"
         onclick={onOpenShortcuts}
-        title="Клавіатурні шорткати (?)"
+        title={i18n.m.feed.shortcutsTitle}
         class="jobs-list__shortcuts-btn hidden h-8 items-center gap-1 rounded-control border border-border-subtle bg-surface px-2 text-xs text-secondary transition-colors hover:bg-surface-hover hover:text-primary sm:inline-flex cursor-pointer"
       >
         <Keyboard class="h-3.5 w-3.5" />
@@ -232,7 +235,7 @@
 
       <div class="jobs-list__sort flex items-center gap-2">
         <label for="jobs-sort" class="jobs-list__sort-label hidden text-xs text-secondary sm:inline">
-          Сортування:
+          {i18n.m.feed.sortLabel}
         </label>
         <Select
           id="jobs-sort"
@@ -240,11 +243,11 @@
           onchange={(e) => onSortChange((e.currentTarget as HTMLSelectElement).value as JobSort)}
           class="jobs-list__sort-select h-8 w-auto min-w-[155px] text-xs"
         >
-          <option value="newest">Спочатку нові</option>
+          <option value="newest">{i18n.m.feed.sortNewest}</option>
           {#if hasProfile}
-            <option value="relevance">За профілем (%)</option>
+            <option value="relevance">{i18n.m.feed.sortRelevance}</option>
           {/if}
-          <option value="salary">За зарплатою</option>
+          <option value="salary">{i18n.m.feed.sortSalary}</option>
         </Select>
       </div>
     </div>
@@ -267,16 +270,17 @@
       <div class="flex flex-wrap items-center gap-2 text-secondary">
         <span class="inline-flex items-center gap-1.5 font-medium text-sky-200">
           <Bookmark class="h-3.5 w-3.5 text-sky-400" />
-          <span>Шортлист відгуків</span>
+          <span>{i18n.m.shortlist.barTitle}</span>
         </span>
         <span class="text-border-strong">·</span>
         <span class="text-[11px] text-text-muted">
-          Сортування: <strong class="text-secondary">Топ → Протухають → Свіжі</strong>
+          {i18n.m.shortlist.sortPrefix}
+          <strong class="text-secondary">{i18n.m.shortlist.sortOrder}</strong>
         </span>
         {#if shortlistSummary.topCount > 0}
           <span class="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/12 px-1.5 py-0.5 font-mono text-[10.5px] text-amber-300">
             <Flame class="h-2.5 w-2.5" />
-            <span>Топ: {shortlistSummary.topCount}</span>
+            <span>{i18n.fmt(i18n.m.shortlist.topBadge, { count: shortlistSummary.topCount })}</span>
           </span>
         {/if}
       </div>
@@ -290,14 +294,16 @@
             class="inline-flex h-7 items-center gap-1.5 rounded-control border border-rose-500/40 bg-rose-500/15 px-2.5 text-[11px] font-medium text-rose-200 transition-colors hover:bg-rose-500/25 disabled:opacity-50 cursor-pointer"
           >
             <Trash2 class="h-3 w-3" />
-            <span>Очистити протухлі &ge;7д ({shortlistSummary.expiringIds.length})</span>
+            <span>
+              {i18n.fmt(i18n.m.shortlist.cleanExpired, { count: shortlistSummary.expiringIds.length })}
+            </span>
           </button>
         {/if}
         <a
           href="/tracker?tab=board"
           class="inline-flex h-7 items-center gap-1 rounded-control border border-border-subtle bg-surface px-2.5 text-[11px] font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary"
         >
-          <span>Канбан</span>
+          <span>{i18n.m.shortlist.kanbanLink}</span>
           <ArrowRight class="h-3 w-3" />
         </a>
       </div>
@@ -349,7 +355,7 @@
           >
             <span class="h-px flex-1 bg-border-subtle"></span>
             <span class="jobs-list__divider-label text-[10.5px] font-medium uppercase tracking-wider text-text-muted">
-              Раніше переглянуті
+              {i18n.m.feed.dividerSeen}
             </span>
             <span class="h-px flex-1 bg-border-subtle"></span>
           </div>
@@ -362,7 +368,7 @@
           >
             <span class="h-px flex-1 bg-border-subtle"></span>
             <span class="jobs-list__divider-label text-[11px] font-medium uppercase tracking-wider text-text-muted">
-              Вже опрацьовані
+              {i18n.m.feed.dividerProcessed}
             </span>
             <span class="h-px flex-1 bg-border-subtle"></span>
           </div>

@@ -2,13 +2,13 @@
   import {
     POST_APPLY_SKIP_REASONS,
     PRE_APPLY_SKIP_REASONS,
-    SKIP_REASON_SHORT_LABELS,
     type JobStatus,
     type ProfileShields,
     type ShieldKey,
     type SkipReason
   } from '@jobfeed/shared';
   import { Ban, Check, EyeOff, ShieldAlert, Undo2, X } from 'lucide-svelte';
+  import { useI18n } from '$lib/i18n';
 
   export interface SkipToastState {
     jobId: number;
@@ -50,6 +50,8 @@
     onPauseChange
   }: Props = $props();
 
+  const i18n = useI18n();
+
   const availableReasons = $derived<readonly SkipReason[]>(
     toast?.context === 'post-apply' ? POST_APPLY_SKIP_REASONS : PRE_APPLY_SKIP_REASONS
   );
@@ -66,28 +68,24 @@
   const suggestedShield = $derived.by<{
     key: ShieldKey;
     label: string;
-    doneLabel: string;
   } | null>(() => {
     if (!toast || !onEnableShield) return null;
     if (toast.selectedReason === 'gambling_scam' && shields?.gamblingScam !== 'hide') {
       return {
         key: 'gamblingScam',
-        label: 'Авто-ховати гемблінг/скам',
-        doneLabel: 'Щит «Гемблінг / Скам» увімкнено (Авто-ховати)'
+        label: i18n.m.skipToast.shieldGamblingLabel
       };
     }
     if (toast.selectedReason === 'level' && shields?.excludeLead !== 'hide') {
       return {
         key: 'excludeLead',
-        label: 'Авто-ховати Lead / Head',
-        doneLabel: 'Щит «Lead / Head» увімкнено (Авто-ховати)'
+        label: i18n.m.skipToast.shieldLeadLabel
       };
     }
     if (toast.selectedReason === 'language' && shields?.languageMismatch !== 'hide') {
       return {
         key: 'languageMismatch',
-        label: 'Авто-ховати невідповідну мову',
-        doneLabel: 'Мовний щит увімкнено (Авто-ховати)'
+        label: i18n.m.skipToast.shieldLangLabel
       };
     }
     return null;
@@ -109,7 +107,7 @@
             <Ban class="h-3 w-3" />
           </span>
           <span class="truncate text-secondary">
-            {toast.actionVerb ?? 'Скіпнуто'}
+            {toast.actionVerb ?? i18n.m.skipToast.defaultVerb}
             <strong class="font-medium text-primary">«{toast.title}»</strong>
             <span class="text-text-muted">· {toast.company}</span>
           </span>
@@ -119,23 +117,23 @@
           <button
             type="button"
             onclick={() => onConfirm(toast.jobId)}
-            title="Підтвердити скіп зараз"
+            title={i18n.m.skipToast.confirmTitle}
             class="skip-toast__confirm inline-flex h-7 items-center gap-1 rounded-control border px-2 text-[11px] font-medium transition-colors cursor-pointer {toast.selectedReason
               ? 'border-emerald-500/45 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
               : 'border-border-subtle bg-canvas/80 text-secondary hover:border-border-strong hover:text-primary'}"
           >
             <Check class="h-3 w-3" />
-            <span>Готово</span>
+            <span>{i18n.m.common.done}</span>
           </button>
 
           <button
             type="button"
             onclick={() => onUndo(toast.jobId)}
-            title="Скасувати скіп і повернути вакансію (⌘Z / Esc)"
+            title={i18n.m.skipToast.undoTitle}
             class="skip-toast__undo inline-flex h-7 items-center gap-1 rounded-control border border-accent/45 bg-accent/15 px-2.5 text-[11px] font-medium text-accent transition-colors hover:bg-accent/25 cursor-pointer"
           >
             <Undo2 class="h-3 w-3" />
-            <span>Скасувати</span>
+            <span>{i18n.m.common.cancel}</span>
             <kbd class="hidden rounded bg-canvas/70 px-1 font-mono text-[9.5px] text-text-muted sm:inline">
               ⌘Z
             </kbd>
@@ -144,8 +142,8 @@
           <button
             type="button"
             onclick={() => onUndo(toast.jobId)}
-            title="Скасувати скіп (Esc)"
-            aria-label="Скасувати скіп"
+            title={i18n.m.skipToast.closeTitle}
+            aria-label={i18n.m.skipToast.closeAria}
             class="skip-toast__close inline-flex h-7 w-7 items-center justify-center rounded-control text-text-muted transition-colors hover:bg-rose-500/15 hover:text-rose-300 cursor-pointer"
           >
             <X class="h-3.5 w-3.5" />
@@ -155,7 +153,7 @@
 
       <div class="skip-toast__reasons flex flex-wrap items-center gap-1.5 border-t border-border-subtle/70 pt-2">
         <span class="text-[11px] text-text-muted">
-          {toast.context === 'post-apply' ? 'Що пішло не так:' : 'Причина:'}
+          {toast.context === 'post-apply' ? i18n.m.skipToast.reasonPost : i18n.m.skipToast.reasonPre}
         </span>
         {#each availableReasons as reason (reason)}
           <button
@@ -167,7 +165,7 @@
             {#if toast.selectedReason === reason}
               <Check class="h-3 w-3" />
             {/if}
-            <span>{SKIP_REASON_SHORT_LABELS[reason]}</span>
+            <span>{i18n.m.skipToast.reasons[reason]}</span>
           </button>
         {/each}
       </div>
@@ -176,13 +174,13 @@
         <div class="flex flex-wrap items-center justify-between gap-2 rounded-control border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px]">
           <span class="text-rose-200">
             {#if toast.shieldEnabled}
-              ✓ Щит активовано — подібні вакансії ховатимуться автоматично
+              {i18n.m.skipToast.shieldEnabledBanner}
             {:else if toast.companyMuted}
-              ✓ Компанію <strong>{toast.company}</strong> додано в ігнор-лист стрічки
+              {i18n.m.skipToast.companyMutedPrefix} <strong>{toast.company}</strong> {i18n.m.skipToast.companyMutedSuffix}
             {:else if showCompanyMutePrompt}
-              Заблокувати <strong>{toast.company}</strong> або увімкнути авто-щит?
+              {i18n.m.skipToast.promptMuteOrShieldPrefix} <strong>{toast.company}</strong> {i18n.m.skipToast.promptMuteOrShieldSuffix}
             {:else if suggestedShield}
-              Ховати такі вакансії автоматично у стрічці?
+              {i18n.m.skipToast.promptShieldOnly}
             {/if}
           </span>
 
@@ -194,7 +192,7 @@
                 class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-rose-400/50 bg-rose-500/20 px-2 text-[10.5px] font-medium text-rose-100 hover:bg-rose-500/30 cursor-pointer"
               >
                 <EyeOff class="h-3 w-3" />
-                <span>Не показувати «{toast.company}»</span>
+                <span>{i18n.fmt(i18n.m.skipToast.muteCompanyBtn, { company: toast.company })}</span>
               </button>
             {/if}
 
