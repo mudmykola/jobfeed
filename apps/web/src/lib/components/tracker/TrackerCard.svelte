@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     computeAppliedElapsed,
+    computeSavedAging,
     JOB_STATUS_LABELS,
     TRACKER_STATUSES,
     type JobRecord,
@@ -14,6 +15,7 @@
     ExternalLink,
     GripVertical,
     MessageSquare,
+    Send,
     StickyNote
   } from 'lucide-svelte';
   import { useLiveClock } from '$lib/stores/liveClock.svelte';
@@ -21,6 +23,7 @@
   import { formatSalary } from '$lib/utils/format/formatSalary';
   import { shouldOpenCardFromClick } from '$lib/utils/dom/shouldOpenCard';
   import AppliedElapsedBadge from '$lib/components/jobs/card/AppliedElapsedBadge.svelte';
+  import SavedIntentBadge from '$lib/components/jobs/card/SavedIntentBadge.svelte';
   import Badge from '$lib/components/ui/badge/Badge.svelte';
   import SourceBadge from '$lib/components/ui/badge/SourceBadge.svelte';
 
@@ -47,6 +50,7 @@
   const clock = useLiveClock();
   const salaryLabel = $derived(formatSalary(job.salaryMin, job.salaryMax, job.currency));
   const elapsedInfo = $derived(computeAppliedElapsed(job, clock.nowMs));
+  const savedAging = $derived(computeSavedAging(job, clock.nowMs));
 
   const contactHref = $derived.by(() => {
     const raw = job.contact?.trim();
@@ -74,7 +78,7 @@
   draggable="true"
   ondragstart={() => onDragStart(job.id)}
   onclick={handleCardClick}
-  class="tracker-card {elapsedInfo?.isGhostCandidate ? 'tracker-card--ghost border-rose-500/50' : isStale ? 'tracker-card--stale border-amber-500/50' : 'border-border-subtle'} rounded-card border bg-surface p-3 space-y-2.5 transition-colors hover:border-border-strong hover:bg-surface-hover cursor-pointer active:cursor-grabbing"
+  class="tracker-card {elapsedInfo?.isGhostCandidate || savedAging?.isExpiring ? 'tracker-card--ghost border-rose-500/50' : isStale || savedAging?.isAging ? 'tracker-card--stale border-amber-500/50' : job.status === 'saved' && job.saveIntent === 'top' ? 'border-amber-500/40' : 'border-border-subtle'} rounded-card border bg-surface p-3 space-y-2.5 transition-colors hover:border-border-strong hover:bg-surface-hover cursor-pointer active:cursor-grabbing"
 >
   <div class="tracker-card__top flex items-start justify-between gap-2">
     <div class="tracker-card__badges flex flex-wrap items-center gap-1.5">
@@ -88,6 +92,7 @@
         </Badge>
       {/if}
       <AppliedElapsedBadge {job} compact />
+      <SavedIntentBadge {job} compact />
       {#if elapsedInfo?.isGhostCandidate && onQuickGhostClose}
         <button
           type="button"
@@ -154,6 +159,20 @@
     </span>
 
     <div class="tracker-card__controls flex items-center gap-1.5">
+      {#if job.status === 'saved'}
+        <a
+          href={job.url}
+          target="_blank"
+          rel="noreferrer"
+          onclick={() => onMove(job.id, 'applied')}
+          title="Відкрити вакансію та одразу перенести у «Відгукнувся»"
+          class="inline-flex h-6 items-center gap-1 rounded-md border border-emerald-500/45 bg-emerald-500/15 px-1.5 text-[10.5px] font-medium text-emerald-300 transition-colors hover:border-emerald-400 hover:bg-emerald-500/25"
+        >
+          <Send class="h-2.5 w-2.5" />
+          <span>Відгук</span>
+        </a>
+      {/if}
+
       <select
         aria-label="Перемістити етап"
         value={job.status}

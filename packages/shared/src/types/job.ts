@@ -74,6 +74,36 @@ export const SKIP_REASON_SHORT_LABELS: Record<SkipReason, string> = {
   closed: 'Закрили позицію'
 };
 
+export type SaveIntent = 'top' | 'tailor_cv' | 'research' | 'later';
+
+export const SAVE_INTENTS: readonly SaveIntent[] = [
+  'top',
+  'tailor_cv',
+  'research',
+  'later'
+] as const;
+
+export const SAVE_INTENT_LABELS: Record<SaveIntent, string> = {
+  top: 'Топ-пріоритет',
+  tailor_cv: 'Підлаштувати CV',
+  research: 'Перевірити компанію',
+  later: 'На вечір'
+};
+
+export const SAVE_INTENT_SHORT_LABELS: Record<SaveIntent, string> = {
+  top: 'Топ',
+  tailor_cv: 'Під CV',
+  research: 'Компанія',
+  later: 'На вечір'
+};
+
+export const SAVE_INTENT_PRIORITY: Record<SaveIntent, number> = {
+  top: 4,
+  tailor_cv: 3,
+  research: 2,
+  later: 1
+};
+
 export type JobRedFlagKind =
   | 'gambling'
   | 'scam'
@@ -159,6 +189,8 @@ export interface JobRecord extends NormalizedJob {
   contact: string | null;
   skipReason?: SkipReason | null;
   skippedAt?: Date | null;
+  savedAt?: Date | null;
+  saveIntent?: SaveIntent | null;
   appliedAt: Date | null;
   firstResponseAt?: Date | null;
   stageUpdatedAt: Date | null;
@@ -263,6 +295,8 @@ export interface MarketJobPoint {
   status: JobStatus;
   skipReason?: SkipReason | null;
   skippedAtMs?: number | null;
+  savedAtMs?: number | null;
+  saveIntent?: SaveIntent | null;
   appliedAtMs?: number | null;
   firstResponseAtMs?: number | null;
   stageUpdatedAtMs?: number | null;
@@ -345,6 +379,28 @@ export interface SkipNudge {
   reasonLabel: string;
 }
 
+export interface ShortlistIntentStat {
+  intent: SaveIntent | 'none';
+  label: string;
+  count: number;
+}
+
+export interface ShortlistInsights {
+  currentSavedCount: number;
+  everSavedCount: number;
+  savedToAppliedCount: number;
+  savedToSkippedCount: number;
+  savedToAppliedRate: number;
+  savedToSkippedRate: number;
+  medianTimeToApplyHours: number | null;
+  timeToApplySamples: number;
+  agingWarningCount: number;
+  expiringCount: number;
+  expiringJobIds: number[];
+  agingJobIds: number[];
+  byIntent: ShortlistIntentStat[];
+}
+
 export interface TrackerBentoInsights {
   period: AnalyticsPeriod;
   totalDiscovered: number;
@@ -380,6 +436,7 @@ export interface TrackerBentoInsights {
   topSkippedTags: Array<{ tag: string; count: number }>;
   topSkippedCompanies: Array<{ company: string; count: number }>;
   nudges: SkipNudge[];
+  shortlist: ShortlistInsights;
 }
 
 export interface StackMarketStat {

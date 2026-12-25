@@ -9,7 +9,7 @@
     type SourceSlug,
     type StackPreset
   } from '@jobfeed/shared';
-  import { Globe2, Loader2, RotateCcw, Search, Sparkles, X } from 'lucide-svelte';
+  import { Bookmark, Globe2, Loader2, RotateCcw, Search, Sparkles, X } from 'lucide-svelte';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
   import TechIcon from '$lib/components/ui/tech/TechIcon.svelte';
 
@@ -29,6 +29,8 @@
     hasProfile: boolean;
     pendingPresetId?: string | null;
     isLast24hActive?: boolean;
+    savedCount?: number;
+    onToggleShortlist?: () => void;
     onPresetSelect: (preset: StackPreset) => void;
     onRemoveChip: (action: FilterChipRemoveAction) => void;
     onResetAll: () => void;
@@ -39,6 +41,8 @@
     hasProfile,
     pendingPresetId = null,
     isLast24hActive = false,
+    savedCount = 0,
+    onToggleShortlist,
     onPresetSelect,
     onRemoveChip,
     onResetAll
@@ -223,6 +227,36 @@
         <span>{preset.label}</span>
       </button>
     {/each}
+
+    {#if onToggleShortlist && (savedCount > 0 || filterState.status === 'saved')}
+      <span
+        class="jobs-list__presets-divider mx-0.5 hidden h-4 w-px bg-border-subtle sm:inline-block"
+        aria-hidden="true"
+      ></span>
+      <button
+        type="button"
+        aria-pressed={filterState.status === 'saved'}
+        onclick={onToggleShortlist}
+        title="Показати збережений шортлист (пріоритет: Топ → Протухають)"
+        class="jobs-list__preset jobs-list__preset--shortlist inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60 {filterState.status === 'saved'
+          ? 'jobs-list__preset--active border-sky-500/60 bg-sky-500/18 text-sky-200 shadow-[0_0_14px_-8px_rgba(56,189,248,0.85)]'
+          : 'border-sky-500/30 bg-sky-500/8 text-sky-300 hover:border-sky-400/60 hover:bg-sky-500/14'}"
+      >
+        {#if pendingPresetId === 'shortlist'}
+          <Loader2 class="h-3 w-3 animate-spin" aria-hidden="true" />
+        {:else}
+          <Bookmark class="h-3 w-3 opacity-90" aria-hidden="true" />
+        {/if}
+        <span>Шортлист</span>
+        <span
+          class="rounded px-1 font-mono tabular-nums text-[10px] {filterState.status === 'saved'
+            ? 'bg-sky-400/25 text-sky-100'
+            : 'bg-sky-500/15 text-sky-300'}"
+        >
+          {savedCount}
+        </span>
+      </button>
+    {/if}
   </div>
 
   <!-- Row 2 (Варіант B): Active Filter Chips with 1-click removal -->

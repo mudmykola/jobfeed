@@ -1,4 +1,5 @@
 import {
+  batchUpdateJobStatus,
   createDb,
   createManualJob,
   getAllSources,
@@ -93,6 +94,16 @@ export async function changeJobStatus(
 ) {
   const db = createDb(d1);
   return updateJobStatus(db, jobId, statusOrPayload, workspaceId);
+}
+
+export async function batchChangeJobStatus(
+  d1: D1Database,
+  jobIds: readonly number[],
+  payload: Omit<UpdateJobPayload, 'relatedJobIds'>,
+  workspaceId: string
+): Promise<number> {
+  const db = createDb(d1);
+  return batchUpdateJobStatus(db, jobIds, payload, workspaceId);
 }
 
 export async function listSources(d1: D1Database) {

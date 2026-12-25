@@ -1,6 +1,7 @@
 <script lang="ts">
   import {
     ACTIVE_TRACKER_STATUSES,
+    compareShortlistPriority,
     type JobRecord,
     type JobStatus,
     type TrackerStatus
@@ -13,12 +14,23 @@
     jobs: JobRecord[];
     staleIds: Set<number>;
     busyJobId: number | null;
+    cleaningExpired?: boolean;
     onSelect: (job: JobRecord) => void;
     onMove: (jobId: number, status: JobStatus) => void;
     onQuickGhostClose?: (job: JobRecord) => void;
+    onCleanupExpiredSaved?: (jobIds: number[]) => void;
   }
 
-  let { jobs, staleIds, busyJobId, onSelect, onMove, onQuickGhostClose }: Props = $props();
+  let {
+    jobs,
+    staleIds,
+    busyJobId,
+    cleaningExpired = false,
+    onSelect,
+    onMove,
+    onQuickGhostClose,
+    onCleanupExpiredSaved
+  }: Props = $props();
 
   let draggingJobId = $state<number | null>(null);
   let dragOverStatus = $state<TrackerStatus | null>(null);
@@ -37,6 +49,7 @@
         map[job.status as TrackerStatus].push(job);
       }
     }
+    map.saved.sort((a, b) => compareShortlistPriority(a, b));
     return map;
   });
 
@@ -68,10 +81,12 @@
         items={grouped[status]}
         {staleIds}
         {busyJobId}
+        {cleaningExpired}
         isDropTarget={dragOverStatus === status}
         {onSelect}
         {onMove}
         {onQuickGhostClose}
+        {onCleanupExpiredSaved}
         onDragStart={(id) => (draggingJobId = id)}
         onDragOver={(st) => (dragOverStatus = st)}
         onDrop={handleDrop}

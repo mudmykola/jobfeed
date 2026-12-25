@@ -62,6 +62,7 @@ export async function createManualJob(
     }
   }
 
+  const savedAt = status === 'saved' ? now : null;
   const appliedAt =
     status === 'applied' || status === 'interview' || status === 'offer' ? now : null;
 
@@ -116,6 +117,8 @@ export async function createManualJob(
     contact: cleanContact,
     skipReason: null,
     skippedAt: null,
+    savedAt,
+    saveIntent: null,
     appliedAt,
     firstResponseAt: null,
     stageUpdatedAt: now,
@@ -130,6 +133,8 @@ export async function createManualJob(
     contact: cleanContact,
     skipReason: null,
     skippedAt: null,
+    savedAt,
+    saveIntent: null,
     appliedAt,
     firstResponseAt: null,
     stageUpdatedAt: now

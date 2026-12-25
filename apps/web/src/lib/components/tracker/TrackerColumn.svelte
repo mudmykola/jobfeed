@@ -1,5 +1,12 @@
 <script lang="ts">
-  import { JOB_STATUS_LABELS, type JobRecord, type JobStatus, type TrackerStatus } from '@jobfeed/shared';
+  import {
+    computeSavedAging,
+    JOB_STATUS_LABELS,
+    type JobRecord,
+    type JobStatus,
+    type TrackerStatus
+  } from '@jobfeed/shared';
+  import { Trash2 } from 'lucide-svelte';
   import TrackerCard from './TrackerCard.svelte';
 
   interface Props {
@@ -7,10 +14,12 @@
     items: JobRecord[];
     staleIds: Set<number>;
     busyJobId: number | null;
+    cleaningExpired?: boolean;
     isDropTarget: boolean;
     onSelect: (job: JobRecord) => void;
     onMove: (jobId: number, status: JobStatus) => void;
     onQuickGhostClose?: (job: JobRecord) => void;
+    onCleanupExpiredSaved?: (jobIds: number[]) => void;
     onDragStart: (jobId: number) => void;
     onDragOver: (status: TrackerStatus) => void;
     onDrop: (status: TrackerStatus) => void;
@@ -21,14 +30,23 @@
     items,
     staleIds,
     busyJobId,
+    cleaningExpired = false,
     isDropTarget,
     onSelect,
     onMove,
     onQuickGhostClose,
+    onCleanupExpiredSaved,
     onDragStart,
     onDragOver,
     onDrop
   }: Props = $props();
+
+  const expiringSavedIds = $derived.by(() => {
+    if (status !== 'saved') return [] as number[];
+    return items
+      .filter((item) => computeSavedAging(item)?.isExpiring)
+      .map((item) => item.id);
+  });
 
   const accentBar: Record<TrackerStatus, string> = {
     saved: 'bg-sky-400',
@@ -58,9 +76,23 @@
         {JOB_STATUS_LABELS[status]}
       </h2>
     </div>
-    <span class="tracker-column__count rounded-md bg-muted px-1.5 py-0.5 font-mono tabular-nums text-[11px] text-secondary">
-      {items.length}
-    </span>
+    <div class="flex items-center gap-1.5">
+      {#if status === 'saved' && expiringSavedIds.length > 0 && onCleanupExpiredSaved}
+        <button
+          type="button"
+          disabled={cleaningExpired}
+          onclick={() => onCleanupExpiredSaved(expiringSavedIds)}
+          title="Прибрати протухлі збережені (≥7 дн.) зі шортлиста"
+          class="inline-flex h-5 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-1.5 text-[10px] font-medium text-rose-300 transition-colors hover:bg-rose-500/25 disabled:opacity-50 cursor-pointer"
+        >
+          <Trash2 class="h-2.5 w-2.5" />
+          <span>&ge;7д ({expiringSavedIds.length})</span>
+        </button>
+      {/if}
+      <span class="tracker-column__count rounded-md bg-muted px-1.5 py-0.5 font-mono tabular-nums text-[11px] text-secondary">
+        {items.length}
+      </span>
+    </div>
   </header>
 
   <div class="tracker-column__list flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-0.5">

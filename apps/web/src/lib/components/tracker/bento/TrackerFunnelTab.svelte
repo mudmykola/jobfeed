@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { SkipNudge, TrackerBentoInsights } from '@jobfeed/shared';
-  import { Ban, EyeOff, TrendingUp } from 'lucide-svelte';
+  import { formatTimeToApplyHours, type SkipNudge, type TrackerBentoInsights } from '@jobfeed/shared';
+  import { Ban, Bookmark, EyeOff, TrendingUp } from 'lucide-svelte';
   import TechIcon from '$lib/components/ui/tech/TechIcon.svelte';
   import FunnelCascadeChart from './FunnelCascadeChart.svelte';
   import SalaryComparisonChart from './SalaryComparisonChart.svelte';
@@ -99,6 +99,52 @@
         <div class="mt-0.5 font-mono tabular-nums text-sm font-semibold text-orange-400">
           {insights.ghostingRate}%
           <span class="text-[10px] font-normal text-text-muted">({insights.ghostingCount})</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shortlist Conversion & Decision Speed Strip -->
+    <div class="rounded-card border border-sky-500/25 bg-surface px-3 py-2">
+      <div class="mb-1.5 flex items-center justify-between text-[10.5px]">
+        <span class="inline-flex items-center gap-1 font-semibold text-sky-300">
+          <Bookmark class="h-3 w-3" />
+          <span>Ефективність шортлиста</span>
+        </span>
+        <span class="font-mono tabular-nums text-text-muted">
+          у черзі: <strong class="text-primary">{insights.shortlist.currentSavedCount}</strong>
+          {#if insights.shortlist.expiringCount > 0}
+            · <span class="text-rose-400">протухають: {insights.shortlist.expiringCount}</span>
+          {/if}
+        </span>
+      </div>
+      <div class="grid grid-cols-3 gap-2 border-t border-border-subtle/60 pt-1.5">
+        <div>
+          <div class="text-[10px] text-text-muted">Шортлист → Відгук</div>
+          <div class="font-mono tabular-nums text-xs font-semibold text-sky-400">
+            {insights.shortlist.everSavedCount > 0 ? `${insights.shortlist.savedToAppliedRate}%` : '—'}
+            {#if insights.shortlist.everSavedCount > 0}
+              <span class="text-[10px] font-normal text-text-muted">
+                ({insights.shortlist.savedToAppliedCount}/{insights.shortlist.everSavedCount})
+              </span>
+            {/if}
+          </div>
+        </div>
+        <div>
+          <div class="text-[10px] text-text-muted">Час до відгуку</div>
+          <div class="font-mono tabular-nums text-xs font-semibold text-emerald-400">
+            {formatTimeToApplyHours(insights.shortlist.medianTimeToApplyHours)}
+          </div>
+        </div>
+        <div>
+          <div class="text-[10px] text-text-muted">Відсіяв після збер.</div>
+          <div class="font-mono tabular-nums text-xs font-semibold text-rose-400">
+            {insights.shortlist.everSavedCount > 0 ? `${insights.shortlist.savedToSkippedRate}%` : '—'}
+            {#if insights.shortlist.savedToSkippedCount > 0}
+              <span class="text-[10px] font-normal text-text-muted">
+                ({insights.shortlist.savedToSkippedCount})
+              </span>
+            {/if}
+          </div>
         </div>
       </div>
     </div>

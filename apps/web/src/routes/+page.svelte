@@ -10,6 +10,7 @@
     type JobSort,
     type JobStatus,
     type PresetFilterSnapshot,
+    type SaveIntent,
     type ShieldKey,
     type SkipNudge,
     type SkipReason,
@@ -24,6 +25,9 @@
   import JobDetailsSkeleton from '$lib/components/jobs/skeleton/JobDetailsSkeleton.svelte';
   import type { FilterChipRemoveAction } from '$lib/components/jobs/list/JobsPresetsBar.svelte';
   import ShortcutsHelpModal from '$lib/components/jobs/list/ShortcutsHelpModal.svelte';
+  import SaveFeedbackToast, {
+    type SaveToastState
+  } from '$lib/components/jobs/list/SaveFeedbackToast.svelte';
   import SkipFeedbackToast, {
     type SkipToastState
   } from '$lib/components/jobs/list/SkipFeedbackToast.svelte';
@@ -103,6 +107,13 @@
   let skipToastRemainingMs = 5000;
   let skipToastStartedAt = 0;
   let skipToastSeq = 0;
+  let saveToast = $state<SaveToastState | null>(null);
+  let saveToastPaused = $state(false);
+  let saveToastTimer: ReturnType<typeof setTimeout> | null = null;
+  let saveToastRemainingMs = 4500;
+  let saveToastStartedAt = 0;
+  let saveToastSeq = 0;
+  let cleaningExpired = $state(false);
   let dismissedNudgeKeys = $state<string[]>([]);
   let nudgeBusy = $state(false);
   let statusWriteQueue: Promise<void> = Promise.resolve();
@@ -186,6 +197,7 @@
     const handlePageHide = () => {
       visitWatermark.persistVisitEnd();
       clearSkipToastTimer();
+      clearSaveToastTimer();
     };
 
     document.addEventListener('visibilitychange', handleVisibility);
@@ -197,6 +209,10 @@
         clearTimeout(skipToastTimer);
         skipToastTimer = null;
       }
+      if (saveToastTimer !== null) {
+        clearTimeout(saveToastTimer);
+        saveToastTimer = null;
+      }
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('pagehide', handlePageHide);
     };
@@ -206,6 +222,9 @@
     clearSkipToastTimer();
     skipToast = null;
     skipToastPaused = false;
+    clearSaveToastTimer();
+    saveToast = null;
+    saveToastPaused = false;
   });
 
   $effect(() => {
@@ -443,6 +462,154 @@
     }
   }
 
+  function clearSaveToastTimer() {
+    if (saveToastTimer !== null) {
+      clearTimeout(saveToastTimer);
+      saveToastTimer = null;
+    }
+  }
+
+  function startSaveToastCountdown(durationMs: number) {
+    clearSaveToastTimer();
+    saveToastRemainingMs = durationMs;
+    saveToastStartedAt = Date.now();
+    saveToastTimer = setTimeout(() => {
+      saveToastTimer = null;
+      void finishSaveToast();
+    }, durationMs);
+  }
+
+  function handleSaveToastPauseChange(paused: boolean) {
+    saveToastPaused = paused;
+    if (!saveToast) return;
+    if (paused) {
+      const elapsed = Date.now() - saveToastStartedAt;
+      saveToastRemainingMs = Math.max(400, saveToastRemainingMs - elapsed);
+      clearSaveToastTimer();
+    } else {
+      startSaveToastCountdown(saveToastRemainingMs);
+    }
+  }
+
+  async function finishSaveToast(options: { skipInvalidate?: boolean } = {}) {
+    const pending = saveToast;
+    clearSaveToastTimer();
+    saveToast = null;
+    saveToastPaused = false;
+    if (!pending) return;
+
+    await statusWriteQueue;
+    if (!options.skipInvalidate) {
+      await invalidateAll();
+    }
+  }
+
+  function handleUndoSave(jobId: number) {
+    const pending = saveToast?.jobId === jobId ? saveToast : null;
+    clearSaveToastTimer();
+    saveToast = null;
+    saveToastPaused = false;
+    if (!pending) return;
+
+    const { previousStatus, relatedJobIds } = pending;
+    void enqueueStatusWrite(async () => {
+      try {
+        await fetch(`/api/jobs/${jobId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            status: previousStatus,
+            saveIntent: null,
+            ...(relatedJobIds?.length ? { relatedJobIds } : {})
+          })
+        });
+        await invalidateAll();
+      } catch {
+        // ignore rollback errors
+      }
+    });
+  }
+
+  function handleSelectSaveIntent(jobId: number, intent: SaveIntent) {
+    if (!saveToast || saveToast.jobId !== jobId) return;
+    const nextIntent: SaveIntent | null = saveToast.selectedIntent === intent ? null : intent;
+    const nextDuration = nextIntent === null ? 3800 : 2800;
+    const relatedJobIds = saveToast.relatedJobIds;
+
+    saveToast = {
+      ...saveToast,
+      selectedIntent: nextIntent,
+      durationMs: nextDuration,
+      token: ++saveToastSeq
+    };
+
+    if (saveToastPaused) {
+      saveToastRemainingMs = nextDuration;
+      clearSaveToastTimer();
+    } else {
+      startSaveToastCountdown(nextDuration);
+    }
+
+    void enqueueStatusWrite(async () => {
+      try {
+        await fetch(`/api/jobs/${jobId}/status`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          keepalive: true,
+          body: JSON.stringify({
+            status: 'saved',
+            saveIntent: nextIntent,
+            ...(relatedJobIds?.length ? { relatedJobIds } : {})
+          })
+        });
+      } catch {
+        // ignore transient errors
+      }
+    });
+  }
+
+  function handleToggleShortlist() {
+    clearSaveToastTimer();
+    saveToast = null;
+    saveToastPaused = false;
+    filterStore.state.status = filterStore.state.status === 'saved' ? 'all' : 'saved';
+    if (filterStore.state.status === 'saved') {
+      filterStore.state.since = null;
+      last24hSinceMs = null;
+    }
+    navigateWithFilters(true, false, 'shortlist');
+  }
+
+  function handleOpenShortlistFromToast() {
+    clearSaveToastTimer();
+    saveToast = null;
+    saveToastPaused = false;
+    filterStore.state.status = 'saved';
+    filterStore.state.since = null;
+    last24hSinceMs = null;
+    navigateWithFilters(true, true, 'shortlist');
+  }
+
+  async function handleCleanupExpiredSaved(jobIds: number[]) {
+    if (cleaningExpired || jobIds.length === 0) return;
+    cleaningExpired = true;
+    try {
+      await enqueueStatusWrite(async () => {
+        const res = await fetch('/api/jobs/batch-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jobIds, status: 'hidden' })
+        });
+        if (res.ok) {
+          await invalidateAll();
+        }
+      });
+    } finally {
+      cleaningExpired = false;
+    }
+  }
+
   function startSkipToastCountdown(durationMs: number) {
     clearSkipToastTimer();
     skipToastRemainingMs = durationMs;
@@ -664,6 +831,63 @@
   async function handleStatusChange(jobId: number, status: JobStatus) {
     visitWatermark.markRead(jobId);
 
+    // Миттєвий write-through Save: одразу зберігаємо у шортлист і показуємо SaveFeedbackToast
+    // з 1-клік намірами (Топ / Під CV / Компанія / На вечір) та Undo.
+    if (status === 'saved') {
+      const targetJob = visibleItems.find((item) => item.id === jobId) ?? drawerJob;
+      clearSkipToastTimer();
+      skipToast = null;
+      skipToastPaused = false;
+
+      const relatedJobIds = Array.from(
+        new Set(
+          (targetJob?.duplicateSources ?? [])
+            .map((link) => link.jobId)
+            .filter((id) => id !== jobId)
+        )
+      );
+
+      if (targetJob) {
+        clearSaveToastTimer();
+        saveToastPaused = false;
+        saveToast = {
+          jobId,
+          ...(relatedJobIds.length > 0 ? { relatedJobIds } : {}),
+          title: targetJob.title,
+          company: targetJob.company,
+          previousStatus: targetJob.status,
+          selectedIntent: targetJob.saveIntent ?? null,
+          durationMs: 4500,
+          token: ++saveToastSeq
+        };
+        startSaveToastCountdown(4500);
+      }
+
+      if (drawerJob?.id === jobId) {
+        drawerJob = { ...drawerJob, status: 'saved', savedAt: drawerJob.savedAt ?? new Date() };
+      }
+
+      void enqueueStatusWrite(async () => {
+        try {
+          const response = await fetch(`/api/jobs/${jobId}/status`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            keepalive: true,
+            body: JSON.stringify({
+              status: 'saved',
+              ...(relatedJobIds.length > 0 ? { relatedJobIds } : {})
+            })
+          });
+          if (response.ok) {
+            await invalidateAll();
+          }
+        } catch {
+          // ignore transient errors
+        }
+      });
+      return;
+    }
+
     // Миттєвий write-through Skip: одразу пишемо в D1 (включно з крос-джерельними дублікатами),
     // щоб релоад або навігація не повертали скіпнуту картку; Undo / × робить чистий відкат.
     if (status === 'hidden' && filterStore.state.status !== 'hidden') {
@@ -671,6 +895,9 @@
       if (!targetJob || exitingJobIdsSet.has(jobId)) return;
 
       clearSkipToastTimer();
+      clearSaveToastTimer();
+      saveToast = null;
+      saveToastPaused = false;
 
       if (drawerJob?.id === jobId) drawerJob = null;
       if (previewJobId === jobId) {
@@ -803,6 +1030,9 @@
       if (skipToast) {
         event.preventDefault();
         handleUndoSkip(skipToast.jobId);
+      } else if (saveToast) {
+        event.preventDefault();
+        void finishSaveToast();
       } else if (shortcutsOpen) {
         shortcutsOpen = false;
       } else if (drawerJob) {
@@ -817,6 +1047,11 @@
       if (skipToast && !isTyping) {
         event.preventDefault();
         handleUndoSkip(skipToast.jobId);
+        return;
+      }
+      if (saveToast && !isTyping) {
+        event.preventDefault();
+        handleUndoSave(saveToast.jobId);
         return;
       }
     }
@@ -934,6 +1169,8 @@
       filterState={filterSnapshot}
       {pendingPresetId}
       {isLast24hActive}
+      savedCount={data.stats.trackerBreakdown.saved}
+      {cleaningExpired}
       {focusedIndex}
       selectedJobId={previewJob?.id ?? null}
       {busyJobId}
@@ -959,6 +1196,8 @@
       onTagClick={handleTagClick}
       onSortChange={handleSortChange}
       onPresetSelect={handlePresetSelect}
+      onToggleShortlist={handleToggleShortlist}
+      onCleanupExpiredSaved={handleCleanupExpiredSaved}
       onRemoveFilterChip={handleRemoveFilterChip}
       onToggleOnlyNew={handleToggleOnlyNew}
       onMarkAllSeen={handleMarkAllSeen}
@@ -1019,4 +1258,15 @@
   onMuteCompany={handleMuteCompanyFromToast}
   onEnableShield={handleEnableShieldFromToast}
   onPauseChange={handleSkipToastPauseChange}
+/>
+
+<SaveFeedbackToast
+  toast={saveToast}
+  savedCount={data.stats.trackerBreakdown.saved}
+  paused={saveToastPaused}
+  onSelectIntent={handleSelectSaveIntent}
+  onUndo={handleUndoSave}
+  onOpenShortlist={handleOpenShortlistFromToast}
+  onDismiss={() => void finishSaveToast()}
+  onPauseChange={handleSaveToastPauseChange}
 />

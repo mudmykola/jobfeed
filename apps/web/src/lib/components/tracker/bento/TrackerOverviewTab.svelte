@@ -4,7 +4,7 @@
     SkipNudge,
     TrackerBentoInsights
   } from '@jobfeed/shared';
-  import { AlertTriangle, ArrowRight, Ban, EyeOff, FilterX, Flame } from 'lucide-svelte';
+  import { AlertTriangle, ArrowRight, Ban, Bookmark, EyeOff, FilterX, Flame, Trash2 } from 'lucide-svelte';
   import ActivityBarChart from './ActivityBarChart.svelte';
   import FunnelCascadeChart from './FunnelCascadeChart.svelte';
   import SkipReasonsDonut from './SkipReasonsDonut.svelte';
@@ -13,24 +13,34 @@
   interface Props {
     insights: TrackerBentoInsights;
     ghostJobs?: JobRecord[];
+    expiringSavedJobs?: JobRecord[];
     staleCount: number;
     nudgeBusy?: boolean;
+    cleaningExpired?: boolean;
     onOpenTab: (tab: 'funnel' | 'sources' | 'board') => void;
     onOpenStaleBoard: () => void;
     onQuickGhostClose?: (job: JobRecord) => void;
+    onCleanupExpiredSaved?: (jobIds: number[]) => void;
     onAcceptNudge: (nudge: SkipNudge) => void;
   }
 
   let {
     insights,
     ghostJobs = [],
+    expiringSavedJobs = [],
     staleCount,
     nudgeBusy = false,
+    cleaningExpired = false,
     onOpenTab,
     onOpenStaleBoard,
     onQuickGhostClose,
+    onCleanupExpiredSaved,
     onAcceptNudge
   }: Props = $props();
+
+  const shortlistAlertCount = $derived(
+    expiringSavedJobs.length > 0 || insights.shortlist.agingWarningCount > 0 ? 1 : 0
+  );
 </script>
 
 <div class="tracker-overview flex flex-col gap-3 lg:grid lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
@@ -100,7 +110,7 @@
       <div class="flex items-center justify-between">
         <h3 class="text-xs font-semibold text-primary">Потребують уваги</h3>
         <span class="font-mono tabular-nums text-[10.5px] text-text-muted">
-          {ghostJobs.length + (staleCount > 0 ? 1 : 0) + insights.nudges.length} сигналів
+          {ghostJobs.length + (staleCount > 0 ? 1 : 0) + shortlistAlertCount + insights.nudges.length} сигналів
         </span>
       </div>
 
@@ -145,6 +155,51 @@
           </button>
         {/if}
 
+        {#if expiringSavedJobs.length > 0}
+          <div class="flex items-center justify-between gap-2 rounded-control border border-rose-500/35 bg-rose-500/10 px-2.5 py-2 text-[11px]">
+            <button
+              type="button"
+              onclick={() => onOpenTab('board')}
+              class="min-w-0 flex-1 text-left cursor-pointer"
+            >
+              <div class="flex items-center gap-1.5 text-primary">
+                <Bookmark class="h-3 w-3 shrink-0 text-rose-400" />
+                <span class="truncate font-medium">
+                  <strong class="font-mono tabular-nums">{expiringSavedJobs.length}</strong> у шортлисті &ge;7 дн.
+                </span>
+              </div>
+              <p class="mt-0.5 truncate text-[10px] text-rose-300/90">
+                Протухають — подайтесь або приберіть
+              </p>
+            </button>
+            {#if onCleanupExpiredSaved}
+              <button
+                type="button"
+                disabled={cleaningExpired}
+                onclick={() => onCleanupExpiredSaved(expiringSavedJobs.map((j) => j.id))}
+                class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-rose-400/50 bg-rose-500/20 px-2 text-[10px] font-medium text-rose-100 transition-colors hover:bg-rose-500/30 disabled:opacity-50 cursor-pointer"
+              >
+                <Trash2 class="h-2.5 w-2.5" />
+                <span>Очистити</span>
+              </button>
+            {/if}
+          </div>
+        {:else if insights.shortlist.agingWarningCount > 0}
+          <button
+            type="button"
+            onclick={() => onOpenTab('board')}
+            class="flex w-full items-center justify-between gap-2 rounded-control border border-sky-500/35 bg-sky-500/10 px-2.5 py-2 text-left text-xs transition-colors hover:bg-sky-500/15 cursor-pointer"
+          >
+            <span class="flex items-center gap-2 text-primary">
+              <Bookmark class="h-3.5 w-3.5 shrink-0 text-sky-400" />
+              <span>
+                <strong class="font-mono tabular-nums">{insights.shortlist.agingWarningCount}</strong> у шортлисті чекають &ge;3 дн.
+              </span>
+            </span>
+            <ArrowRight class="h-3.5 w-3.5 shrink-0 text-sky-400" />
+          </button>
+        {/if}
+
         {#each insights.nudges as nudge (`${nudge.kind}:${nudge.value}`)}
           <div class="flex items-center justify-between gap-2 rounded-control border border-border-subtle bg-canvas/70 px-2.5 py-2 text-[11px]">
             <div class="min-w-0">
@@ -170,7 +225,7 @@
           </div>
         {/each}
 
-        {#if ghostJobs.length === 0 && staleCount === 0 && insights.nudges.length === 0}
+        {#if ghostJobs.length === 0 && staleCount === 0 && shortlistAlertCount === 0 && insights.nudges.length === 0}
           <div class="flex h-full min-h-[72px] flex-col items-center justify-center rounded-control border border-dashed border-border-subtle/70 p-3 text-center">
             <p class="text-xs text-secondary">Усе під контролем</p>
             <p class="mt-0.5 text-[11px] text-text-muted">
