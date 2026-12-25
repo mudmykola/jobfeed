@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { page } from '$app/state';
+  import { navigating, page } from '$app/state';
   import {
     resolveProfileShields,
     type CandidateProfile,
@@ -8,6 +8,7 @@
   } from '@jobfeed/shared';
   import { Cloud, Moon, Search, Shield, Sun, UserCheck, UserCog } from 'lucide-svelte';
   import ProfileDrawer from '$lib/components/profile/ProfileDrawer.svelte';
+  import RouteProgressBar from '$lib/components/ui/loader/RouteProgressBar.svelte';
   import SyncStatusToast, {
     type SyncToastState
   } from '$lib/components/ui/toast/SyncStatusToast.svelte';
@@ -153,6 +154,8 @@
     <div class="app-header__preloader pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-accent/15">
       <div class="app-header__preloader-bar h-full w-1/3 bg-gradient-to-r from-transparent via-accent to-sky-400"></div>
     </div>
+  {:else}
+    <RouteProgressBar active={Boolean(navigating.to)} />
   {/if}
 </header>
 

@@ -13,9 +13,11 @@
     type UnseenSummary
   } from '@jobfeed/shared';
   import { ChevronLeft, ChevronRight, Keyboard } from 'lucide-svelte';
+  import BrandLoader from '$lib/components/ui/loader/BrandLoader.svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
   import type { MarkAllSeenUndoSnapshot } from '$lib/stores/visitWatermark.svelte';
   import JobCard from '../card/JobCard.svelte';
+  import JobsListSkeleton from '../skeleton/JobsListSkeleton.svelte';
   import JobsEmptyState from './JobsEmptyState.svelte';
   import JobsFreshBanner from './JobsFreshBanner.svelte';
   import JobsPagination from './JobsPagination.svelte';
@@ -51,6 +53,8 @@
     onlyNewActive?: boolean;
     shieldSummary?: ShieldFilterSummary;
     showShielded?: boolean;
+    isFiltering?: boolean;
+    showSkeleton?: boolean;
     getJobFreshness?: (job: JobRecord) => FreshnessLevel;
     onSelect: (job: JobRecord) => void;
     onStatusChange: (jobId: number, status: JobStatus) => void;
@@ -97,6 +101,8 @@
     onlyNewActive = false,
     shieldSummary,
     showShielded = false,
+    isFiltering = false,
+    showSkeleton = false,
     getJobFreshness,
     onSelect,
     onStatusChange,
@@ -155,6 +161,12 @@
       <span class="jobs-list__count font-mono tabular-nums text-xs text-text-muted">
         ({total})
       </span>
+      {#if isFiltering}
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/10 px-2 py-0.5 text-[10.5px] font-medium text-accent">
+          <BrandLoader variant="bars" size="xs" label="Оновлюємо стрічку…" />
+          <span>Оновлюємо…</span>
+        </span>
+      {/if}
     </div>
 
     <div class="jobs-list__controls flex flex-wrap items-center gap-2">
@@ -256,10 +268,14 @@
     />
   {/if}
 
-  {#if items.length === 0}
+  {#if showSkeleton}
+    <JobsListSkeleton count={Math.min(6, pageSize)} />
+  {:else if items.length === 0}
     <JobsEmptyState {hasActiveFilters} onReset={onResetFilters} />
   {:else}
-    <div class="jobs-list__items space-y-2.5">
+    <div
+      class="jobs-list__items content-reveal space-y-2.5 transition-opacity duration-150 {isFiltering ? 'opacity-70 pointer-events-none' : 'opacity-100'}"
+    >
       {#each items as job, idx (job.id)}
         {#if firstSeenBoundaryIndex === idx}
           <div

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { getSourceConfig, type ScrapeRunStatus, type SourceSlug } from '@jobfeed/shared';
-  import { AlertTriangle, CheckCircle2, Loader2, X } from 'lucide-svelte';
+  import { AlertTriangle, CheckCircle2, X } from 'lucide-svelte';
+  import BrandLoader from '$lib/components/ui/loader/BrandLoader.svelte';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
 
   export interface SyncRunBadge {
@@ -68,7 +69,7 @@
     <div class="sync-toast__content flex items-start gap-3 p-3.5">
       <div class="sync-toast__icon mt-0.5 shrink-0">
         {#if toast.phase === 'loading'}
-          <Loader2 class="h-4 w-4 animate-spin text-accent" />
+          <BrandLoader variant="radar" size="md" label="Синхронізація джерел…" />
         {:else if toast.phase === 'success'}
           <CheckCircle2 class="h-4 w-4 text-emerald-400" />
         {:else}

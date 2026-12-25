@@ -1,6 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
+  import { navigating } from '$app/state';
   import {
     applyPresetToFilters,
     resolveProfileShields,
@@ -20,12 +21,14 @@
   import JobDetailsDrawer from '$lib/components/jobs/details/JobDetailsDrawer.svelte';
   import JobDetailsPanel from '$lib/components/jobs/details/JobDetailsPanel.svelte';
   import JobsList from '$lib/components/jobs/list/JobsList.svelte';
+  import JobDetailsSkeleton from '$lib/components/jobs/skeleton/JobDetailsSkeleton.svelte';
   import type { FilterChipRemoveAction } from '$lib/components/jobs/list/JobsPresetsBar.svelte';
   import ShortcutsHelpModal from '$lib/components/jobs/list/ShortcutsHelpModal.svelte';
   import SkipFeedbackToast, {
     type SkipToastState
   } from '$lib/components/jobs/list/SkipFeedbackToast.svelte';
   import StatsGrid from '$lib/components/stats/StatsGrid.svelte';
+  import { createDelayedLoading } from '$lib/stores/delayedLoading.svelte';
   import { createJobsFilterState } from '$lib/stores/jobsFilter.svelte';
   import { createVisitWatermark } from '$lib/stores/visitWatermark.svelte';
   import type { PageData } from './$types';
@@ -66,6 +69,20 @@
   let lastSyncedFilterKey = JSON.stringify(initialPayload);
   let inFlightNavCount = $state(0);
   let pendingPresetId = $state<string | null>(null);
+
+  const isFeedLoading = $derived(
+    inFlightNavCount > 0 ||
+      Boolean(
+        navigating.to &&
+          navigating.from &&
+          navigating.to.url.pathname === '/' &&
+          navigating.from.url.pathname === '/'
+      )
+  );
+  const feedSkeleton = createDelayedLoading(() => isFeedLoading, {
+    delayMs: 120,
+    minDisplayMs: 220
+  });
 
   let drawerJob = $state<JobRecord | null>(null);
   let previewJobId = $state<number | null>(null);
@@ -886,6 +903,8 @@
       {onlyNewActive}
       shieldSummary={data.jobs.shieldSummary}
       showShielded={filterStore.state.showShielded}
+      isFiltering={isFeedLoading}
+      showSkeleton={feedSkeleton.visible}
       getJobFreshness={(job) => visitWatermark.getFreshness(job)}
       onSelect={handleSelectJob}
       onStatusChange={handleStatusChange}
@@ -907,13 +926,17 @@
       onOpenShortcuts={() => (shortcutsOpen = true)}
     />
 
-    <JobDetailsPanel
-      job={previewJob}
-      busy={previewJob !== null && busyJobId === previewJob.id}
-      onStatusChange={handleStatusChange}
-      onSaveDetails={handleSaveDetails}
-      onExpandDrawer={(job) => (drawerJob = job)}
-    />
+    {#if feedSkeleton.visible}
+      <JobDetailsSkeleton />
+    {:else}
+      <JobDetailsPanel
+        job={previewJob}
+        busy={previewJob !== null && busyJobId === previewJob.id}
+        onStatusChange={handleStatusChange}
+        onSaveDetails={handleSaveDetails}
+        onExpandDrawer={(job) => (drawerJob = job)}
+      />
+    {/if}
   </div>
 </div>
 
