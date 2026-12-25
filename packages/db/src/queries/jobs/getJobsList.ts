@@ -8,11 +8,15 @@ import type {
   JobsFilterParams,
   JobsStats,
   JobStatus,
+  ShieldFilterSummary,
   SourceSlug
 } from '@jobfeed/shared';
 import {
+  detectActiveJobRedFlags,
   findMatchingStopWord,
+  getBlockingShield,
   isProfileConfigured,
+  resolveProfileShields,
   scoreJobRelevance,
   SOURCE_SLUGS,
   TRACKER_STATUSES
@@ -42,6 +46,7 @@ export interface JobsListResult {
   pageSize: number;
   totalPages: number;
   freshStamps: FreshJobStamp[];
+  shieldSummary: ShieldFilterSummary;
 }
 
 const DEFAULT_PAGE_SIZE = 12;
@@ -352,10 +357,28 @@ export async function getJobsList(
 
   const merged = mergeCrossSourceDuplicates(normalizedRows);
 
-  let enriched: JobRecord[] = merged.map((job) => ({
-    ...job,
-    relevance: scoreJobRelevance(job, profile)
-  }));
+  const shields = resolveProfileShields(profile);
+  const shieldSummary: ShieldFilterSummary = {
+    totalHidden: 0,
+    byShield: {
+      gamblingScam: 0,
+      excludeLead: 0,
+      excludeJunior: 0,
+      languageMismatch: 0
+    }
+  };
+
+  let enriched: JobRecord[] = merged.map((job) => {
+    const redFlags = detectActiveJobRedFlags(job, profile);
+    const shieldHiddenBy =
+      filters.status !== 'hidden' ? getBlockingShield(redFlags, shields) : null;
+    return {
+      ...job,
+      relevance: scoreJobRelevance(job, profile),
+      redFlags,
+      shieldHiddenBy
+    };
+  });
 
   // Реальне приховування вакансій із ігнор-листа профілю (title / company / tags),
   // якщо користувач явно не переглядає вкладку «Приховані»
@@ -363,6 +386,23 @@ export async function getJobsList(
     filters.status !== 'hidden' && profile?.stopWords?.length ? profile.stopWords : [];
   if (activeStopWords.length > 0) {
     enriched = enriched.filter((item) => findMatchingStopWord(item, activeStopWords) === null);
+  }
+
+  // Щити стрічки (гемблінг/скам, Lead/Junior, мовні вимоги)
+  if (filters.status !== 'hidden') {
+    const kept: JobRecord[] = [];
+    for (const item of enriched) {
+      if (item.shieldHiddenBy) {
+        shieldSummary.totalHidden += 1;
+        shieldSummary.byShield[item.shieldHiddenBy] += 1;
+        if (filters.showShielded) {
+          kept.push(item);
+        }
+      } else {
+        kept.push(item);
+      }
+    }
+    enriched = kept;
   }
 
   if (minScore !== null) {
@@ -403,7 +443,8 @@ export async function getJobsList(
     page: safePage,
     pageSize,
     totalPages,
-    freshStamps
+    freshStamps,
+    shieldSummary
   };
 }
 

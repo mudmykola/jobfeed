@@ -1,3 +1,4 @@
+import type { ShieldKey } from './profile.ts';
 import type { SourceSlug } from './source.ts';
 
 export type JobStatus =
@@ -9,7 +10,14 @@ export type JobStatus =
   | 'rejected'
   | 'hidden';
 
-export type PreApplySkipReason = 'stack' | 'salary' | 'format' | 'company';
+export type PreApplySkipReason =
+  | 'stack'
+  | 'salary'
+  | 'format'
+  | 'level'
+  | 'language'
+  | 'gambling_scam'
+  | 'company';
 export type PostApplySkipReason = 'ghosting' | 'toxic' | 'bad_terms' | 'rejected_hr' | 'closed';
 export type SkipReason = PreApplySkipReason | PostApplySkipReason;
 
@@ -17,6 +25,9 @@ export const PRE_APPLY_SKIP_REASONS: readonly PreApplySkipReason[] = [
   'stack',
   'salary',
   'format',
+  'level',
+  'language',
+  'gambling_scam',
   'company'
 ] as const;
 
@@ -37,6 +48,9 @@ export const SKIP_REASON_LABELS: Record<SkipReason, string> = {
   stack: 'Не мій стек',
   salary: 'Мала ЗП',
   format: 'Не той формат',
+  level: 'Не той рівень (Lead / Junior)',
+  language: 'Мова не підходить (EN/DE…)',
+  gambling_scam: 'Гемблінг / Скам / Сіра ніша',
   company: 'Компанія / дубль',
   ghosting: 'Ігнор / довго без відповіді',
   toxic: 'Токсична компанія',
@@ -49,6 +63,9 @@ export const SKIP_REASON_SHORT_LABELS: Record<SkipReason, string> = {
   stack: 'Не мій стек',
   salary: 'Мала ЗП',
   format: 'Не той формат',
+  level: 'Рівень / Лід',
+  language: 'Мова (EN/DE…)',
+  gambling_scam: 'Гемблінг / Скам',
   company: 'Компанія / дубль',
   ghosting: 'Ігнор / тиша',
   toxic: 'Токсична компанія',
@@ -56,6 +73,27 @@ export const SKIP_REASON_SHORT_LABELS: Record<SkipReason, string> = {
   rejected_hr: 'Відмова',
   closed: 'Закрили позицію'
 };
+
+export type JobRedFlagKind =
+  | 'gambling'
+  | 'scam'
+  | 'lead'
+  | 'junior'
+  | 'language_en'
+  | 'language_other';
+
+export interface JobRedFlag {
+  kind: JobRedFlagKind;
+  shield: ShieldKey;
+  label: string;
+  detail: string;
+  severity: 'danger' | 'warning';
+}
+
+export interface ShieldFilterSummary {
+  totalHidden: number;
+  byShield: Record<ShieldKey, number>;
+}
 
 export type TrackerStatus = 'saved' | 'applied' | 'interview' | 'offer' | 'rejected';
 
@@ -119,6 +157,8 @@ export interface JobRecord extends NormalizedJob {
   stageUpdatedAt: Date | null;
   createdAt: Date;
   relevance?: JobRelevance | null;
+  redFlags?: JobRedFlag[];
+  shieldHiddenBy?: ShieldKey | null;
   duplicateSources?: DuplicateSourceLink[];
 }
 
@@ -142,6 +182,7 @@ export interface JobsFilterParams {
   sort?: JobSort;
   minScore?: number | null;
   since?: number | null;
+  showShielded?: boolean;
   page?: number;
   pageSize?: number;
 }
@@ -221,6 +262,7 @@ export interface MarketJobPoint {
   experienceYears: number | null;
   relevanceScore: number | null;
   warnings: string[];
+  redFlagKinds?: JobRedFlagKind[];
   createdAtMs: number;
 }
 
@@ -253,6 +295,7 @@ export interface SourceQualityStat {
   offers: number;
   ghostingRate: number;
   medianResponseDays: number | null;
+  shieldedCount?: number;
   medianSalaryUsd: number | null;
 }
 

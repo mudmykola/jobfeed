@@ -1,5 +1,6 @@
 import type { JobRelevance, NormalizedJob, RelevanceTier } from '../../types/job.ts';
 import type { CandidateProfile } from '../../types/profile.ts';
+import { hasAnyShieldEnabled } from './detectJobRedFlags.ts';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -72,7 +73,9 @@ export function isProfileConfigured(profile: CandidateProfile | null | undefined
     profile.stopWords.length > 0 ||
     profile.preferredFormat !== 'all' ||
     profile.englishLevel !== 'any' ||
-    profile.experienceYears !== null
+    profile.experienceYears !== null ||
+    (profile.knownLanguages?.length ?? 0) > 0 ||
+    hasAnyShieldEnabled(profile.shields)
   );
 }
 

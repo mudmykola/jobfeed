@@ -48,6 +48,7 @@
             <th class="py-1.5 text-right font-medium">Усього</th>
             <th class="py-1.5 text-right font-medium">Сигнал</th>
             <th class="py-1.5 text-right font-medium">Шум</th>
+            <th class="py-1.5 text-right font-medium" title="Вакансії з red-flags (гемблінг/скам, Lead, мова)">Щити</th>
             <th class="py-1.5 text-right font-medium">Подано</th>
             <th class="py-1.5 text-right font-medium">Інтервʼю</th>
             <th class="py-1.5 text-right font-medium">Ігнор / Відп.</th>
@@ -77,6 +78,13 @@
               <td class="py-2 text-right font-mono tabular-nums text-rose-400">
                 {row.noiseRate}%
                 <span class="text-[10px] text-text-muted">({row.skippedCount})</span>
+              </td>
+              <td class="py-2 text-right font-mono tabular-nums">
+                {#if (row.shieldedCount ?? 0) > 0}
+                  <span class="text-amber-300">{row.shieldedCount}</span>
+                {:else}
+                  <span class="text-text-muted">0</span>
+                {/if}
               </td>
               <td class="py-2 text-right font-mono tabular-nums text-accent">{row.applied}</td>
               <td class="py-2 text-right font-mono tabular-nums text-amber-400">{row.interviews}</td>

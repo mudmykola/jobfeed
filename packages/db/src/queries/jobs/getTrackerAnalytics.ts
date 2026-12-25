@@ -1,6 +1,7 @@
 import {
   AVAILABLE_SKILLS,
   computeSkipNudges,
+  detectAllJobRedFlags,
   detectWorkFormat,
   isProfileConfigured,
   scoreJobRelevance,
@@ -231,6 +232,8 @@ export function computeTrackerAnalytics(
       relevanceById.get(job.id) ??
       (job.status === 'hidden' ? null : (job.relevance ?? scoreJobRelevance(job, profile)));
 
+    const redFlagKinds = detectAllJobRedFlags(job, profile).map((f) => f.kind);
+
     return {
       id: job.id,
       source: job.source,
@@ -248,6 +251,7 @@ export function computeTrackerAnalytics(
       experienceYears: job.experienceYears,
       relevanceScore: relevance?.score ?? null,
       warnings: relevance?.warnings ?? [],
+      redFlagKinds,
       createdAtMs: job.createdAt.getTime()
     };
   });

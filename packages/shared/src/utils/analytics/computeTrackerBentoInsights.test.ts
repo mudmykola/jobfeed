@@ -154,4 +154,48 @@ describe('computeTrackerBentoInsights', () => {
     expect(res.postApplyReasons[0]?.reason).toBe('toxic');
     expect(res.nudges.some((n) => n.kind === 'company' && n.value === 'ToxicInc')).toBe(true);
   });
+
+  it('tracks gambling_scam nudges, new pre-apply reasons, and per-source shield counts', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const points: MarketJobPoint[] = [
+      makePoint({
+        id: 31,
+        source: 'linkedin',
+        company: 'CasinoSoft',
+        status: 'hidden',
+        skipReason: 'gambling_scam',
+        redFlagKinds: ['gambling'],
+        skippedAtMs: now - DAY
+      }),
+      makePoint({
+        id: 32,
+        source: 'linkedin',
+        company: 'BerlinTech',
+        status: 'hidden',
+        skipReason: 'language',
+        redFlagKinds: ['language_other'],
+        skippedAtMs: now - DAY
+      }),
+      makePoint({
+        id: 33,
+        source: 'djinni',
+        company: 'CleanCo',
+        status: 'hidden',
+        skipReason: 'level',
+        redFlagKinds: ['lead'],
+        skippedAtMs: now - DAY
+      })
+    ];
+
+    const res = computeTrackerBentoInsights(points, { period: '30d', nowMs: now });
+    expect(res.totalPreApplySkipped).toBe(3);
+    expect(res.preApplyReasons.map((r) => r.reason)).toEqual(
+      expect.arrayContaining(['gambling_scam', 'language', 'level'])
+    );
+    expect(res.nudges.some((n) => n.kind === 'company' && n.value === 'CasinoSoft')).toBe(true);
+    const linkedinSrc = res.sourceQuality.find((s) => s.source === 'linkedin');
+    expect(linkedinSrc?.shieldedCount).toBe(2);
+    const djinniSrc = res.sourceQuality.find((s) => s.source === 'djinni');
+    expect(djinniSrc?.shieldedCount).toBe(1);
+  });
 });

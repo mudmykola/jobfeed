@@ -1,11 +1,16 @@
 <script lang="ts">
   import { invalidateAll } from '$app/navigation';
   import {
+    DEFAULT_PROFILE_SHIELDS,
+    hasAnyShieldEnabled,
     parseCvText,
     PROFILE_PRESETS,
+    resolveProfileShields,
     type CandidateProfile,
     type EnglishLevel,
+    type KnownLanguageCode,
     type ProfilePreset,
+    type ProfileShields,
     type WorkFormat
   } from '@jobfeed/shared';
   import { Check, EyeOff, FileText, RotateCcw, Sliders, Sparkles, X } from 'lucide-svelte';
@@ -13,6 +18,7 @@
   import Drawer from '$lib/components/ui/drawer/Drawer.svelte';
   import Input from '$lib/components/ui/input/Input.svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
+  import ProfileShieldsPicker from './ProfileShieldsPicker.svelte';
   import ProfileSkillPicker from './ProfileSkillPicker.svelte';
 
   type ProfileTab = 'presets' | 'cv' | 'custom';
@@ -33,6 +39,8 @@
   let experienceYears = $state<string>('');
   let preferredFormat = $state<WorkFormat>('all');
   let englishLevel = $state<EnglishLevel>('any');
+  let knownLanguages = $state<KnownLanguageCode[]>([]);
+  let shields = $state<ProfileShields>({ ...DEFAULT_PROFILE_SHIELDS });
   let stopWordsInput = $state('');
   let cvText = $state('');
   let cvNotice = $state<string | null>(null);
@@ -49,6 +57,8 @@
           : '';
       preferredFormat = profile?.preferredFormat ?? 'all';
       englishLevel = profile?.englishLevel ?? 'any';
+      knownLanguages = [...(profile?.knownLanguages ?? [])];
+      shields = resolveProfileShields(profile);
       stopWordsInput = (profile?.stopWords ?? []).join(', ');
       cvNotice = null;
 
@@ -62,12 +72,23 @@
     }
   });
 
+  const activeShieldCount = $derived(
+    [
+      shields.gamblingScam,
+      shields.excludeLead,
+      shields.excludeJunior,
+      shields.languageMismatch
+    ].filter((m) => m !== 'off').length
+  );
+
   const isNeutralDraft = $derived(
     coreSkills.length === 0 &&
       secondarySkills.length === 0 &&
       experienceYears.trim() === '' &&
       preferredFormat === 'all' &&
       englishLevel === 'any' &&
+      knownLanguages.length === 0 &&
+      !hasAnyShieldEnabled(shields) &&
       stopWordsInput.trim() === ''
   );
 
@@ -78,6 +99,7 @@
     if (secondarySkills.length > 0) parts.push(`${secondarySkills.length} дод.`);
     if (preferredFormat !== 'all') parts.push(preferredFormat);
     if (englishLevel !== 'any') parts.push(`EN ${englishLevel.toUpperCase()}`);
+    if (activeShieldCount > 0) parts.push(`${activeShieldCount} щит.`);
     return parts.join(' · ') || 'Налаштований профіль';
   });
 
@@ -91,6 +113,8 @@
       experienceYears = '';
       preferredFormat = 'all';
       englishLevel = 'any';
+      knownLanguages = [];
+      shields = { ...DEFAULT_PROFILE_SHIELDS };
       stopWordsInput = '';
       return;
     }
@@ -101,6 +125,8 @@
       preset.profile.experienceYears !== null ? String(preset.profile.experienceYears) : '';
     preferredFormat = preset.profile.preferredFormat;
     englishLevel = preset.profile.englishLevel;
+    knownLanguages = [...(preset.profile.knownLanguages ?? [])];
+    shields = resolveProfileShields(preset.profile);
     stopWordsInput = preset.profile.stopWords.join(', ');
   }
 
@@ -152,6 +178,8 @@
           experienceYears: parsedExp !== null && Number.isFinite(parsedExp) ? parsedExp : null,
           preferredFormat,
           englishLevel,
+          ...(knownLanguages.length > 0 ? { knownLanguages } : {}),
+          shields,
           stopWords
         };
 
@@ -331,7 +359,9 @@
           </div>
         </div>
 
-        <div class="profile-drawer__field space-y-1.5">
+        <ProfileShieldsPicker bind:shields bind:knownLanguages />
+
+        <div class="profile-drawer__field space-y-1.5 border-t border-border-subtle pt-4">
           <label for="profile-stopwords" class="flex items-center gap-1.5 text-xs font-medium text-secondary">
             <EyeOff class="h-3.5 w-3.5 text-rose-400" />
             <span>Ігнор-лист (не показувати у стрічці)</span>

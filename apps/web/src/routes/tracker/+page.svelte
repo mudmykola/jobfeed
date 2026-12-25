@@ -179,6 +179,8 @@
         experienceYears: current?.experienceYears ?? null,
         preferredFormat: current?.preferredFormat ?? 'all',
         englishLevel: current?.englishLevel ?? 'any',
+        ...(current?.knownLanguages?.length ? { knownLanguages: current.knownLanguages } : {}),
+        ...(current?.shields ? { shields: current.shields } : {}),
         stopWords: hasAlready ? existingStopWords : [...existingStopWords, nudge.value]
       };
 
@@ -249,7 +251,7 @@
     });
     await invalidateAll();
 
-    const closeDelay = reason === 'toxic' ? 4500 : 800;
+    const closeDelay = reason === 'toxic' || reason === 'gambling_scam' ? 4500 : 800;
     skipToastTimer = setTimeout(() => {
       if (skipToast?.jobId === jobId) {
         skipToast = null;

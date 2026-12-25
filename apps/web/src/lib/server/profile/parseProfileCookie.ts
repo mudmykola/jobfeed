@@ -1,13 +1,20 @@
 import {
+  DEFAULT_PROFILE_SHIELDS,
   isProfileConfigured,
+  KNOWN_LANGUAGE_OPTIONS,
   PROFILE_COOKIE_NAME,
   type CandidateProfile,
   type EnglishLevel,
+  type KnownLanguageCode,
+  type ProfileShields,
+  type ShieldMode,
   type WorkFormat
 } from '@jobfeed/shared';
 import type { Cookies } from '@sveltejs/kit';
 
-function sanitizeStringArray(input: unknown, maxItems = 15): string[] {
+const VALID_KNOWN_LANGUAGES = new Set<string>(KNOWN_LANGUAGE_OPTIONS.map((opt) => opt.code));
+
+function sanitizeStringArray(input: unknown, maxItems = 20): string[] {
   if (!Array.isArray(input)) return [];
   return Array.from(
     new Set(
@@ -16,6 +23,35 @@ function sanitizeStringArray(input: unknown, maxItems = 15): string[] {
         .filter((item) => item.length > 0 && item.length <= 40)
     )
   ).slice(0, maxItems);
+}
+
+function sanitizeShieldMode(raw: unknown, fallback: ShieldMode): ShieldMode {
+  return raw === 'off' || raw === 'warn' || raw === 'hide' ? raw : fallback;
+}
+
+function sanitizeShields(raw: unknown): ProfileShields | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  return {
+    gamblingScam: sanitizeShieldMode(obj.gamblingScam, DEFAULT_PROFILE_SHIELDS.gamblingScam),
+    excludeLead: sanitizeShieldMode(obj.excludeLead, DEFAULT_PROFILE_SHIELDS.excludeLead),
+    excludeJunior: sanitizeShieldMode(obj.excludeJunior, DEFAULT_PROFILE_SHIELDS.excludeJunior),
+    languageMismatch: sanitizeShieldMode(
+      obj.languageMismatch,
+      DEFAULT_PROFILE_SHIELDS.languageMismatch
+    )
+  };
+}
+
+function sanitizeKnownLanguages(raw: unknown): KnownLanguageCode[] {
+  if (!Array.isArray(raw)) return [];
+  return Array.from(
+    new Set(
+      raw
+        .map((item) => (typeof item === 'string' ? item.trim().toLowerCase() : ''))
+        .filter((item): item is KnownLanguageCode => VALID_KNOWN_LANGUAGES.has(item))
+    )
+  );
 }
 
 export function sanitizeCandidateProfile(raw: unknown): CandidateProfile | null {
@@ -39,6 +75,9 @@ export function sanitizeCandidateProfile(raw: unknown): CandidateProfile | null 
       ? Math.max(0, Math.min(25, Math.round(obj.experienceYears)))
       : null;
 
+  const knownLanguages = sanitizeKnownLanguages(obj.knownLanguages);
+  const shields = sanitizeShields(obj.shields);
+
   const profile: CandidateProfile = {
     name: typeof obj.name === 'string' ? obj.name.trim().slice(0, 48) || undefined : undefined,
     coreSkills: sanitizeStringArray(obj.coreSkills, 10),
@@ -46,7 +85,9 @@ export function sanitizeCandidateProfile(raw: unknown): CandidateProfile | null 
     experienceYears: expNum,
     preferredFormat,
     englishLevel,
-    stopWords: sanitizeStringArray(obj.stopWords, 15)
+    ...(knownLanguages.length > 0 ? { knownLanguages } : {}),
+    ...(shields ? { shields } : {}),
+    stopWords: sanitizeStringArray(obj.stopWords, 20)
   };
 
   return isProfileConfigured(profile) ? profile : null;

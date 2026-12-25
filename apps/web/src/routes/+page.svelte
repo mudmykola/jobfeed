@@ -3,11 +3,13 @@
   import { goto, invalidateAll } from '$app/navigation';
   import {
     applyPresetToFilters,
+    resolveProfileShields,
     type CandidateProfile,
     type JobRecord,
     type JobSort,
     type JobStatus,
     type PresetFilterSnapshot,
+    type ShieldKey,
     type SkipNudge,
     type SkipReason,
     type SourceSlug,
@@ -50,6 +52,7 @@
       sort: filters.sort ?? defaultSort,
       minScore: filters.minScore ?? null,
       since: filters.since ?? null,
+      showShielded: filters.showShielded ?? false,
       page: filters.page ?? 1,
       pageSize: filters.pageSize ?? 12
     };
@@ -248,6 +251,12 @@
     } else if (visitWatermark.watermarkMs > 0) {
       filterStore.state.since = visitWatermark.watermarkMs;
     }
+    previewJobId = null;
+    navigateWithFilters(true, false);
+  }
+
+  function handleToggleShowShielded() {
+    filterStore.state.showShielded = !filterStore.state.showShielded;
     previewJobId = null;
     navigateWithFilters(true, false);
   }
@@ -455,14 +464,53 @@
       body: JSON.stringify({ skipReason: reason })
     });
 
-    // Якщо обрано «Токсична компанія» — даємо 4.5с на 1-кліковий ігнор компанії
-    const closeDelay = reason === 'toxic' ? 4500 : 750;
+    // Якщо є контекстна 1-клік дія (ігнор компанії або увімкнення щита) — даємо 4.5с
+    const currentShields = resolveProfileShields(data.profile);
+    const hasQuickFollowup =
+      reason === 'toxic' ||
+      reason === 'gambling_scam' ||
+      (reason === 'level' && currentShields.excludeLead !== 'hide') ||
+      (reason === 'language' && currentShields.languageMismatch !== 'hide');
+    const closeDelay = hasQuickFollowup ? 4500 : 750;
     skipToastTimer = setTimeout(() => {
       if (skipToast?.jobId === jobId) {
         skipToast = null;
       }
       skipToastTimer = null;
     }, closeDelay);
+  }
+
+  async function handleEnableShieldFromToast(shield: ShieldKey) {
+    const current = data.profile;
+    const currentShields = resolveProfileShields(current);
+    const nextProfile: CandidateProfile = {
+      name: current?.name ?? 'Мій профіль',
+      coreSkills: current?.coreSkills ?? [],
+      secondarySkills: current?.secondarySkills ?? [],
+      experienceYears: current?.experienceYears ?? null,
+      preferredFormat: current?.preferredFormat ?? 'all',
+      englishLevel: current?.englishLevel ?? 'any',
+      ...(current?.knownLanguages?.length ? { knownLanguages: current.knownLanguages } : {}),
+      shields: { ...currentShields, [shield]: 'hide' },
+      stopWords: current?.stopWords ?? []
+    };
+
+    const res = await fetch('/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(nextProfile)
+    });
+    if (res.ok) {
+      if (skipToast) {
+        skipToast = { ...skipToast, shieldEnabled: shield };
+      }
+      clearSkipToastTimer();
+      skipToastTimer = setTimeout(() => {
+        skipToast = null;
+        skipToastTimer = null;
+      }, 1500);
+      await invalidateAll();
+    }
   }
 
   async function handleMuteCompanyFromToast(company: string) {
@@ -511,6 +559,8 @@
         experienceYears: current?.experienceYears ?? null,
         preferredFormat: current?.preferredFormat ?? 'all',
         englishLevel: current?.englishLevel ?? 'any',
+        ...(current?.knownLanguages?.length ? { knownLanguages: current.knownLanguages } : {}),
+        ...(current?.shields ? { shields: current.shields } : {}),
         stopWords: hasAlready ? existingStopWords : [...existingStopWords, nudge.value]
       };
 
@@ -798,12 +848,15 @@
       watermarkMs={visitWatermark.watermarkMs}
       undoSnapshot={visitWatermark.undoSnapshot}
       {onlyNewActive}
+      shieldSummary={data.jobs.shieldSummary}
+      showShielded={filterStore.state.showShielded}
       getJobFreshness={(job) => visitWatermark.getFreshness(job)}
       onSelect={handleSelectJob}
       onStatusChange={handleStatusChange}
       onMarkJobRead={(id) => visitWatermark.markRead(id)}
       onAcceptSkipNudge={handleAcceptSkipNudge}
       onDismissSkipNudge={handleDismissSkipNudge}
+      onToggleShowShielded={handleToggleShowShielded}
       onTagClick={handleTagClick}
       onSortChange={handleSortChange}
       onPresetSelect={handlePresetSelect}
@@ -856,9 +909,11 @@
 <SkipFeedbackToast
   toast={skipToast}
   paused={skipToastPaused}
+  shields={resolveProfileShields(data.profile)}
   onUndo={handleUndoSkip}
   onSelectReason={handleSelectSkipReason}
   onMuteCompany={handleMuteCompanyFromToast}
+  onEnableShield={handleEnableShieldFromToast}
   onDismiss={handleDismissSkipToast}
   onPauseChange={handleSkipToastPauseChange}
 />
