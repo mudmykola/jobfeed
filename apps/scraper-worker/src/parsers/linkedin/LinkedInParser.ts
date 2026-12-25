@@ -1,8 +1,40 @@
-import type { NormalizedJob } from '@jobfeed/shared';
+import type { Currency, NormalizedJob } from '@jobfeed/shared';
 import { cleanHtmlText, parseSalaryRange } from '@jobfeed/shared';
 import { parseHTML } from 'linkedom';
 import { BaseParser } from '../core/BaseParser.ts';
 import { linkedInSelectors } from './linkedInSelectors.ts';
+
+interface JSearchApplyOption {
+  publisher?: string | null;
+  apply_link?: string | null;
+}
+
+interface JSearchJobItem {
+  job_id?: string;
+  job_title?: string;
+  employer_name?: string;
+  job_publisher?: string | null;
+  job_apply_link?: string | null;
+  job_google_link?: string | null;
+  apply_options?: JSearchApplyOption[] | null;
+  job_description?: string | null;
+  job_is_remote?: boolean | null;
+  job_posted_at_timestamp?: number | null;
+  job_posted_at_datetime_utc?: string | null;
+  job_location?: string | null;
+  job_city?: string | null;
+  job_country?: string | null;
+  job_salary_string?: string | null;
+  job_min_salary?: number | null;
+  job_max_salary?: number | null;
+  job_salary_period?: string | null;
+  job_salary_currency?: string | null;
+}
+
+interface JSearchResponse {
+  status?: string;
+  data?: JSearchJobItem[];
+}
 
 export function normalizeLinkedInSearchUrl(rawUrl: string): string {
   try {
@@ -47,7 +79,15 @@ export function toPublicLinkedInSearchUrl(rawUrl: string): string {
 export class LinkedInParser extends BaseParser {
   readonly source = 'linkedin' as const;
 
-  parse(html: string, baseUrl: string): NormalizedJob[] {
+  parse(input: string, baseUrl: string): NormalizedJob[] {
+    const trimmed = input.trimStart();
+    if (trimmed.startsWith('{')) {
+      return this.parseJSearchJson(trimmed, baseUrl);
+    }
+    return this.parseHtml(input, baseUrl);
+  }
+
+  private parseHtml(html: string, baseUrl: string): NormalizedJob[] {
     const { document } = parseHTML(html);
     const cards = Array.from(document.querySelectorAll(linkedInSelectors.card));
     const results: NormalizedJob[] = [];
@@ -106,6 +146,74 @@ export class LinkedInParser extends BaseParser {
     return results;
   }
 
+  private parseJSearchJson(jsonText: string, baseUrl: string): NormalizedJob[] {
+    let payload: JSearchResponse;
+    try {
+      payload = JSON.parse(jsonText) as JSearchResponse;
+    } catch {
+      return [];
+    }
+
+    if (!Array.isArray(payload.data)) return [];
+
+    const isRemoteQuery = this.isRemoteSearchUrl(baseUrl);
+    const results: NormalizedJob[] = [];
+
+    for (const item of payload.data) {
+      const title = cleanHtmlText(item.job_title);
+      if (!title || this.isNonDevRole(title)) continue;
+
+      const preferredUrl = this.resolveJSearchApplyUrl(item);
+      if (!preferredUrl) continue;
+
+      const linkedInId = this.extractLinkedInIdFromUrl(preferredUrl);
+      const safeJobId = (item.job_id ?? '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 40);
+      if (!linkedInId && !safeJobId) continue;
+
+      const externalId = linkedInId ? `linkedin-${linkedInId}` : `jsearch-${safeJobId}`;
+      const url = linkedInId ? `https://www.linkedin.com/jobs/view/${linkedInId}/` : preferredUrl;
+
+      const company = cleanHtmlText(item.employer_name) || 'Компанія LinkedIn';
+
+      const rawLocation =
+        cleanHtmlText(item.job_location) ||
+        [cleanHtmlText(item.job_city), cleanHtmlText(item.job_country)].filter(Boolean).join(', ');
+      const isRemote = Boolean(item.job_is_remote) || isRemoteQuery;
+      const location = this.formatLocation(rawLocation, isRemote);
+
+      const fullDescription = this.normalizePlainDescription(item.job_description);
+      const fallbackSnippet = [title, company, location].filter(Boolean).join(' • ');
+      const descriptionSnippet = this.buildSnippet(fullDescription || fallbackSnippet);
+
+      const salary = this.resolveJSearchSalary(item, fullDescription);
+
+      const publishedAt = this.resolveJSearchDate(item);
+      const tags = this.extractTagsFromText(
+        `${title} ${fullDescription ?? ''} ${location ?? ''} ${isRemote ? 'remote' : ''}`
+      );
+      const experienceYears = this.extractExperienceYears(`${title} ${fullDescription ?? ''}`);
+
+      results.push({
+        source: this.source,
+        externalId,
+        title,
+        company,
+        salaryMin: salary.min,
+        salaryMax: salary.max,
+        currency: salary.currency,
+        location,
+        experienceYears,
+        tags,
+        descriptionSnippet,
+        fullDescription,
+        url,
+        publishedAt
+      });
+    }
+
+    return results;
+  }
+
   override getDetailFetchUrl(job: NormalizedJob): string {
     const numericId = job.externalId.replace(/^linkedin-/, '');
     if (/^\d+$/.test(numericId)) {
@@ -135,6 +243,88 @@ export class LinkedInParser extends BaseParser {
       tags,
       experienceYears
     };
+  }
+
+  private resolveJSearchApplyUrl(item: JSearchJobItem): string | null {
+    if (Array.isArray(item.apply_options)) {
+      const linkedInOpt = item.apply_options.find(
+        (opt) =>
+          typeof opt?.apply_link === 'string' &&
+          (opt.publisher?.toLowerCase().includes('linkedin') ||
+            opt.apply_link.toLowerCase().includes('linkedin.com'))
+      );
+      if (linkedInOpt?.apply_link?.trim()) {
+        return linkedInOpt.apply_link.trim();
+      }
+    }
+
+    if (item.job_apply_link?.trim()) return item.job_apply_link.trim();
+    if (item.job_google_link?.trim()) return item.job_google_link.trim();
+    return null;
+  }
+
+  private extractLinkedInIdFromUrl(url: string): string | null {
+    if (!url.toLowerCase().includes('linkedin.com')) return null;
+    const match = url.match(/(\d{7,})/);
+    return match?.[1] ?? null;
+  }
+
+  private normalizePlainDescription(raw: string | null | undefined): string | null {
+    if (!raw?.trim()) return null;
+    const normalized = raw
+      .replace(/\r\n/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+    return normalized.length >= 20 ? normalized : null;
+  }
+
+  private resolveJSearchSalary(
+    item: JSearchJobItem,
+    fullDescription: string | null
+  ): { min: number | null; max: number | null; currency: Currency | null } {
+    const rawCurrency = (item.job_salary_currency ?? '').trim().toUpperCase();
+    const mappedCurrency: Currency | null =
+      rawCurrency === 'USD' || rawCurrency === 'EUR' || rawCurrency === 'UAH'
+        ? rawCurrency
+        : null;
+
+    const minRaw = typeof item.job_min_salary === 'number' && item.job_min_salary > 0 ? item.job_min_salary : null;
+    const maxRaw = typeof item.job_max_salary === 'number' && item.job_max_salary > 0 ? item.job_max_salary : null;
+
+    if ((minRaw !== null || maxRaw !== null) && mappedCurrency) {
+      const period = (item.job_salary_period ?? 'MONTH').trim().toUpperCase();
+      const toMonthly = (value: number | null): number | null => {
+        if (value === null) return null;
+        if (period === 'YEAR') return Math.round(value / 12 / 50) * 50;
+        if (period === 'HOUR') return Math.round((value * 160) / 50) * 50;
+        return Math.round(value);
+      };
+
+      return {
+        min: toMonthly(minRaw),
+        max: toMonthly(maxRaw),
+        currency: mappedCurrency
+      };
+    }
+
+    const fallback = parseSalaryRange(item.job_salary_string || fullDescription || '');
+    return {
+      min: fallback?.min ?? null,
+      max: fallback?.max ?? null,
+      currency: fallback?.currency ?? null
+    };
+  }
+
+  private resolveJSearchDate(item: JSearchJobItem): Date {
+    if (typeof item.job_posted_at_timestamp === 'number' && item.job_posted_at_timestamp > 0) {
+      return new Date(item.job_posted_at_timestamp * 1000);
+    }
+    if (item.job_posted_at_datetime_utc) {
+      const parsed = Date.parse(item.job_posted_at_datetime_utc);
+      if (!Number.isNaN(parsed)) return new Date(parsed);
+    }
+    return new Date();
   }
 
   private extractNumericId(urn: string | null, href: string | null | undefined): string | null {
