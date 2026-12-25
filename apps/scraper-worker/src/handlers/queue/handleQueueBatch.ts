@@ -8,6 +8,7 @@ import {
 } from '../../services/deduplication/kvDedupService.ts';
 import { fetchBrowser } from '../../services/fetcher/fetchBrowser.ts';
 import { fetchHtml, HttpFetchError, isRetryableError } from '../../services/fetcher/fetchHtml.ts';
+import { fetchLinkedInViaJSearch } from '../../services/fetcher/fetchJSearch.ts';
 import {
   computeCooldownDurationMs,
   fetchLinkedInHtml,
@@ -21,6 +22,7 @@ export interface QueueHandlerEnv {
   JOBFEED_DEDUP_KV: KVNamespace;
   BROWSER?: BrowserWorker;
   RSS2JSON_API_KEY?: string;
+  JSEARCH_API_KEY?: string;
 }
 
 export async function handleQueueBatch(
@@ -58,13 +60,20 @@ export async function handleQueueBatch(
 
       let fetchUrl = payload.url;
       let html: string;
-      let linkedInStrategy: LinkedInFetchStrategy | null = null;
+      let linkedInStrategy: LinkedInFetchStrategy | 'jsearch' | null = null;
 
       if (payload.source === 'linkedin') {
-        const linkedInResult = await fetchLinkedInHtml(payload.url);
-        html = linkedInResult.html;
-        fetchUrl = linkedInResult.resolvedUrl;
-        linkedInStrategy = linkedInResult.strategy;
+        if (env.JSEARCH_API_KEY?.trim()) {
+          html = await fetchLinkedInViaJSearch(payload.url, {
+            apiKey: env.JSEARCH_API_KEY
+          });
+          linkedInStrategy = 'jsearch';
+        } else {
+          const linkedInResult = await fetchLinkedInHtml(payload.url);
+          html = linkedInResult.html;
+          fetchUrl = linkedInResult.resolvedUrl;
+          linkedInStrategy = linkedInResult.strategy;
+        }
       } else if (payload.parserType === 'browser') {
         html = await fetchBrowser(env.BROWSER, fetchUrl);
       } else if (payload.source === 'dou' && isDouRssFeedUrl(fetchUrl)) {

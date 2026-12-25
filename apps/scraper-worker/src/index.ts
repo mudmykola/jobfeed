@@ -13,6 +13,7 @@ export interface ScraperWorkerEnv {
   BROWSER?: BrowserWorker;
   INGEST_TOKEN?: string;
   RSS2JSON_API_KEY?: string;
+  JSEARCH_API_KEY?: string;
 }
 
 export default {

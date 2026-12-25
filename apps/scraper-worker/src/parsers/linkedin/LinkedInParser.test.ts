@@ -90,4 +90,61 @@ describe('LinkedInParser', () => {
       expect.arrayContaining(['Shopify', 'Liquid', 'Vue', 'TypeScript', 'Tailwind', 'Remote'])
     );
   });
+
+  it('parses JSearch JSON payload, prefers LinkedIn canonical URL, and converts annual salary to monthly', () => {
+    const parser = new LinkedInParser();
+    const jsearchJson = JSON.stringify({
+      status: 'OK',
+      data: [
+        {
+          job_id: 'abc123XYZ',
+          job_title: 'Senior Shopify & Vue Developer',
+          employer_name: 'Nordic Shop',
+          job_publisher: 'Indeed',
+          job_apply_link: 'https://indeed.com/viewjob?jk=999',
+          apply_options: [
+            {
+              publisher: 'LinkedIn',
+              apply_link: 'https://www.linkedin.com/jobs/view/senior-shopify-4503999111?utm_campaign=google'
+            }
+          ],
+          job_description:
+            'Looking for a developer with 4+ years of experience in Shopify Liquid, Vue 3, Nuxt and TypeScript.',
+          job_is_remote: true,
+          job_posted_at_timestamp: 1798150000,
+          job_location: 'Ukraine',
+          job_min_salary: 48000,
+          job_max_salary: 66000,
+          job_salary_period: 'YEAR',
+          job_salary_currency: 'USD'
+        },
+        {
+          job_id: 'non-dev-1',
+          job_title: 'Performance Marketing Manager',
+          employer_name: 'AdCorp',
+          job_apply_link: 'https://www.linkedin.com/jobs/view/4503999222/'
+        }
+      ]
+    });
+
+    const jobs = parser.parse(
+      jsearchJson,
+      'https://www.linkedin.com/jobs/search/?keywords=Shopify&location=Ukraine&f_WT=2'
+    );
+
+    expect(jobs).toHaveLength(1);
+    const job = jobs[0]!;
+    expect(job.externalId).toBe('linkedin-4503999111');
+    expect(job.url).toBe('https://www.linkedin.com/jobs/view/4503999111/');
+    expect(job.company).toBe('Nordic Shop');
+    expect(job.location).toBe('Віддалено • Ukraine');
+    expect(job.salaryMin).toBe(4000);
+    expect(job.salaryMax).toBe(5500);
+    expect(job.currency).toBe('USD');
+    expect(job.experienceYears).toBe(4);
+    expect(job.fullDescription).toContain('Shopify Liquid, Vue 3, Nuxt');
+    expect(job.tags).toEqual(
+      expect.arrayContaining(['Shopify', 'Liquid', 'Vue', 'Nuxt', 'TypeScript', 'Remote'])
+    );
+  });
 });
