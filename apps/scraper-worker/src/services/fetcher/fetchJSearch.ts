@@ -9,10 +9,9 @@ export interface FetchJSearchOptions {
 
 export interface JSearchRequestParams {
   query: string;
-  page: string;
   num_pages: string;
   date_posted: 'all' | 'today' | '3days' | 'week' | 'month';
-  remote_jobs_only?: 'true';
+  work_from_home?: 'true';
   country?: string;
 }
 
@@ -20,7 +19,7 @@ interface JSearchEnvelope {
   status?: string;
   error?: { message?: string } | string;
   message?: string;
-  data?: unknown[];
+  data?: unknown;
 }
 
 const COUNTRY_NAME_TO_ISO: Record<string, string> = {
@@ -28,6 +27,8 @@ const COUNTRY_NAME_TO_ISO: Record<string, string> = {
   україна: 'ua',
   poland: 'pl',
   germany: 'de',
+  'european union': 'de',
+  europe: 'de',
   'united kingdom': 'gb',
   uk: 'gb',
   'united states': 'us',
@@ -53,9 +54,25 @@ function mapLinkedInTimeRangeToDatePosted(
   return 'month';
 }
 
+function extractApiErrorDetail(rawText: string): string | null {
+  try {
+    const parsed = JSON.parse(rawText) as { message?: unknown; error?: unknown };
+    if (typeof parsed.message === 'string' && parsed.message.trim()) {
+      return parsed.message.trim().slice(0, 140);
+    }
+    if (typeof parsed.error === 'string' && parsed.error.trim()) {
+      return parsed.error.trim().slice(0, 140);
+    }
+  } catch {
+    // plain text body
+  }
+  const plain = rawText.replace(/\s+/g, ' ').trim();
+  return plain ? plain.slice(0, 120) : null;
+}
+
 /**
  * Конвертує збережений у /sources URL пошуку LinkedIn
- * у параметри запиту для JSearch API (Google for Jobs / LinkedIn).
+ * у параметри запиту для JSearch API `/search-v2` (Google for Jobs / LinkedIn).
  */
 export function buildJSearchRequestParams(linkedInUrl: string): JSearchRequestParams {
   let keywords = 'Frontend Developer';
@@ -78,21 +95,22 @@ export function buildJSearchRequestParams(linkedInUrl: string): JSearchRequestPa
     // Fallback до дефолтних параметрів при невалідному URL
   }
 
-  const query = location ? `${keywords} in ${location}` : keywords;
+  const normalizedLocation = /^european\s+union$/i.test(location) ? 'Europe' : location;
+  const baseQuery = normalizedLocation ? `${keywords} in ${normalizedLocation}` : keywords;
+  const query = /\bvia\s+linkedin\b/i.test(baseQuery) ? baseQuery : `${baseQuery} via linkedin`;
   const country = location ? COUNTRY_NAME_TO_ISO[location.toLowerCase()] : undefined;
 
   return {
     query,
-    page: '1',
     num_pages: '1',
     date_posted: datePosted,
-    ...(isRemote ? { remote_jobs_only: 'true' as const } : {}),
+    ...(isRemote ? { work_from_home: 'true' as const } : {}),
     ...(country ? { country } : {})
   };
 }
 
 /**
- * Завантажує вакансії (включно з LinkedIn) через JSearch API на RapidAPI.
+ * Завантажує вакансії (включно з LinkedIn) через JSearch API `/search-v2` на RapidAPI.
  * Працює стабільно з Cloudflare Workers без HTTP 429 від LinkedIn AS13335.
  */
 export async function fetchLinkedInViaJSearch(
@@ -106,7 +124,7 @@ export async function fetchLinkedInViaJSearch(
 
   const apiHost = (options.apiHost ?? 'jsearch.p.rapidapi.com').trim();
   const params = buildJSearchRequestParams(linkedInUrl);
-  const endpoint = new URL(`https://${apiHost}/search`);
+  const endpoint = new URL(`https://${apiHost}/search-v2`);
 
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined) {
@@ -131,12 +149,10 @@ export async function fetchLinkedInViaJSearch(
 
     if (!response.ok) {
       const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get('retry-after'));
-      throw new HttpFetchError(
-        response.status,
-        linkedInUrl,
-        'jsearch/rapidapi',
-        retryAfterSeconds
-      );
+      const bodyText = await response.text().catch(() => '');
+      const reason = extractApiErrorDetail(bodyText);
+      const detail = reason ? `jsearch/rapidapi: ${reason}` : 'jsearch/rapidapi';
+      throw new HttpFetchError(response.status, linkedInUrl, detail, retryAfterSeconds);
     }
 
     const rawText = await response.text();
