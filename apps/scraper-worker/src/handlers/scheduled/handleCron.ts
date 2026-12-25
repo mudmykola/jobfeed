@@ -1,15 +1,15 @@
 import {
-  archiveStaleJobs,
   createDb,
   getActiveSources,
   pruneOldScrapeRuns,
+  pruneOrphanedOldJobs,
   type SourceRow
 } from '@jobfeed/db';
 import type { ScrapeQueueMessage } from '@jobfeed/shared';
 
 const PAGES_PER_SOURCE = 1;
-const STALE_JOB_MAX_AGE_DAYS = 21;
-const RUN_LOGS_RETENTION_DAYS = 14;
+const ORPHAN_JOB_MAX_AGE_DAYS = 45;
+const RUN_LOGS_RETENTION_DAYS = 7;
 const CRON_JITTER_TOLERANCE_MINUTES = 5;
 
 export interface CronDispatchResult {
@@ -66,7 +66,7 @@ export async function handleCron(
   const db = createDb(d1);
   const [activeSources, archivedCount, prunedRunsCount] = await Promise.all([
     getActiveSources(db),
-    triggeredBy === 'cron' ? archiveStaleJobs(db, STALE_JOB_MAX_AGE_DAYS) : Promise.resolve(0),
+    triggeredBy === 'cron' ? pruneOrphanedOldJobs(db, ORPHAN_JOB_MAX_AGE_DAYS) : Promise.resolve(0),
     triggeredBy === 'cron' ? pruneOldScrapeRuns(db, RUN_LOGS_RETENTION_DAYS) : Promise.resolve(0)
   ]);
 

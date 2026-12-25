@@ -156,7 +156,7 @@ function normalizeDedupeToken(value: string): string {
   return value
     .toLowerCase()
     .replace(/\([^)]*\)/g, ' ')
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/[^a-zа-яіїєґ0-9]+/g, ' ')
     .trim();
 }
 
@@ -415,7 +415,10 @@ export async function getJobsList(
     firstResponseAt: jobs.firstResponseAt,
     stageUpdatedAt: jobs.stageUpdatedAt,
     publishedAt: jobs.publishedAt,
-    createdAt: jobs.createdAt
+    createdAt: jobs.createdAt,
+    extractedSkills: jobs.extractedSkills,
+    workFormat: jobs.workFormat,
+    redFlagMeta: jobs.redFlagMeta
   };
 
   let normalizedRows: JobRecord[];
@@ -581,6 +584,29 @@ export async function getTrackerJobs(
       relevance: scoreJobRelevance(normalized, profile)
     };
   });
+}
+
+/**
+ * Видаляє застарілі вакансії (> maxAgeDays днів), які не мають жодної прив’язки
+ * у `user_job_states` жодного простору — тримає D1 компактною без втрати збережених даних.
+ */
+export async function pruneOrphanedOldJobs(
+  db: JobFeedDb,
+  maxAgeDays = 45
+): Promise<number> {
+  const cutoff = new Date(Date.now() - Math.max(7, maxAgeDays) * 24 * 60 * 60 * 1000);
+  const deleted = await db
+    .delete(jobs)
+    .where(
+      and(
+        lt(jobs.publishedAt, cutoff),
+        ne(jobs.source, 'manual'),
+        sql`NOT EXISTS (SELECT 1 FROM user_job_states ujs WHERE ujs.job_id = ${jobs.id})`
+      )
+    )
+    .returning({ id: jobs.id });
+
+  return deleted.length;
 }
 
 /**
@@ -769,6 +795,8 @@ export async function getJobsStats(
               sql`coalesce(${userJobStates.status}, 'new') != 'hidden'`
             )
           )
+          .orderBy(desc(jobs.createdAt))
+          .limit(500)
           .then((rows) =>
             rows.map<ActiveJobStatRow>((r) => ({
               source: r.source,
@@ -791,6 +819,8 @@ export async function getJobsStats(
           })
           .from(jobs)
           .where(ne(jobs.source, 'manual'))
+          .orderBy(desc(jobs.createdAt))
+          .limit(500)
           .then((rows) =>
             rows.map<ActiveJobStatRow>((r) => ({
               source: r.source,

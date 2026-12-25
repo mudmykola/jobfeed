@@ -121,12 +121,14 @@
   );
 
   const marketInsights = $derived(
-    computeMarketInsights(activeMarketPoints, {
-      segment: 'all',
-      source: 'all',
-      period,
-      profile: data.profile
-    })
+    activeTab === 'sources'
+      ? computeMarketInsights(activeMarketPoints, {
+          segment: 'all',
+          source: 'all',
+          period,
+          profile: data.profile
+        })
+      : null
   );
 
   const filteredJobs = $derived.by(() => {
@@ -589,7 +591,7 @@
         {nudgeBusy}
         onAddExcludedKeyword={handleAcceptNudge}
       />
-    {:else if activeTab === 'sources'}
+    {:else if activeTab === 'sources' && marketInsights}
       <TrackerSourcesTab
         insights={bentoInsights}
         {marketInsights}

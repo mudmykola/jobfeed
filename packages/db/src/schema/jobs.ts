@@ -1,4 +1,11 @@
-import type { Currency, JobStatus, SkipReason, SourceSlug } from '@jobfeed/shared';
+import type {
+  AnalyticsWorkFormat,
+  Currency,
+  JobStatus,
+  PrecomputedRedFlagMeta,
+  SkipReason,
+  SourceSlug
+} from '@jobfeed/shared';
 import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { sources } from './sources.ts';
 
@@ -31,7 +38,10 @@ export const jobs = sqliteTable(
     firstResponseAt: integer('first_response_at', { mode: 'timestamp_ms' }),
     stageUpdatedAt: integer('stage_updated_at', { mode: 'timestamp_ms' }),
     publishedAt: integer('published_at', { mode: 'timestamp_ms' }).notNull(),
-    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    extractedSkills: text('extracted_skills', { mode: 'json' }).$type<string[] | null>(),
+    workFormat: text('work_format').$type<AnalyticsWorkFormat | null>(),
+    redFlagMeta: text('red_flag_meta', { mode: 'json' }).$type<PrecomputedRedFlagMeta | null>()
   },
   (table) => [
     uniqueIndex('jobs_source_external_id_unique').on(table.source, table.externalId),

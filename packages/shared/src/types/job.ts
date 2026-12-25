@@ -1,4 +1,4 @@
-import type { ShieldKey } from './profile.ts';
+import type { KnownLanguageCode, ShieldKey } from './profile.ts';
 import type { SourceSlug } from './source.ts';
 
 export type JobStatus =
@@ -95,6 +95,13 @@ export interface ShieldFilterSummary {
   byShield: Record<ShieldKey, number>;
 }
 
+export interface PrecomputedRedFlagMeta {
+  domainFlag: 'gambling' | 'scam' | null;
+  seniorityFlag: 'lead' | 'junior' | null;
+  requiredEnglishRank: 2 | 3 | 4 | null;
+  foreignLanguages: KnownLanguageCode[];
+}
+
 export type TrackerStatus = 'saved' | 'applied' | 'interview' | 'offer' | 'rejected';
 
 export type ActiveTrackerStatus = 'saved' | 'applied' | 'interview' | 'offer';
@@ -156,6 +163,9 @@ export interface JobRecord extends NormalizedJob {
   firstResponseAt?: Date | null;
   stageUpdatedAt: Date | null;
   createdAt: Date;
+  extractedSkills?: string[] | null;
+  workFormat?: AnalyticsWorkFormat | null;
+  redFlagMeta?: PrecomputedRedFlagMeta | null;
   relevance?: JobRelevance | null;
   redFlags?: JobRedFlag[];
   shieldHiddenBy?: ShieldKey | null;

@@ -3,6 +3,7 @@ import {
   computeSkipNudges,
   detectAllJobRedFlags,
   detectWorkFormat,
+  extractJobSkills,
   isProfileConfigured,
   scoreJobRelevance,
   type BlockerStat,
@@ -50,42 +51,11 @@ function computeMedian(sortedAsc: number[]): number | null {
   return Math.round((a + b) / 2);
 }
 
-function buildSkillRegex(skill: string): RegExp {
-  const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, 'i');
-}
-
-const COMPILED_SKILLS: ReadonlyArray<{ skill: string; regex: RegExp }> = AVAILABLE_SKILLS.map(
-  (skill) => ({
-    skill,
-    regex: buildSkillRegex(skill)
-  })
-);
-
-function extractNormalizedSkills(job: JobRecord): string[] {
-  const descSlice = job.fullDescription ? job.fullDescription.slice(0, 900) : '';
-  const text = `${job.title} ${job.descriptionSnippet} ${descSlice} ${job.tags.join(' ')}`;
-  const found: string[] = [];
-  const seenLower = new Set<string>();
-
-  for (const entry of COMPILED_SKILLS) {
-    if (entry.regex.test(text)) {
-      found.push(entry.skill);
-      seenLower.add(entry.skill.toLowerCase());
-    }
+function getNormalizedSkills(job: JobRecord): string[] {
+  if (Array.isArray(job.extractedSkills) && job.extractedSkills.length > 0) {
+    return job.extractedSkills;
   }
-
-  // Keep any extra short technical tags from parser that are not in AVAILABLE_SKILLS
-  for (const rawTag of job.tags) {
-    const clean = rawTag.trim();
-    if (!clean || clean.length > 24) continue;
-    const key = clean.toLowerCase();
-    if (seenLower.has(key)) continue;
-    seenLower.add(key);
-    found.push(clean);
-  }
-
-  return found;
+  return extractJobSkills(job);
 }
 
 export function computeTrackerAnalytics(
@@ -179,10 +149,10 @@ export function computeTrackerAnalytics(
       : []
   );
 
-  // Попередньо витягуємо скіли ОДИН раз на вакансію (замість подвійного проходу по 27 regexes)
+  // Попередньо беремо скіли (O(1) із пре-обчисленого `extracted_skills` або швидкий fallback)
   const skillsById = new Map<number, string[]>();
   for (const job of marketPoolJobs) {
-    skillsById.set(job.id, extractNormalizedSkills(job));
+    skillsById.set(job.id, getNormalizedSkills(job));
   }
 
   const skillCounts = new Map<string, number>();
@@ -254,7 +224,7 @@ export function computeTrackerAnalytics(
       stageUpdatedAtMs: job.stageUpdatedAt ? job.stageUpdatedAt.getTime() : null,
       skills: skillsById.get(job.id) ?? [],
       salaryUsd: toUsdComparable(job),
-      workFormat: detectWorkFormat(job.location, job.descriptionSnippet),
+      workFormat: job.workFormat ?? detectWorkFormat(job.location, job.descriptionSnippet),
       experienceYears: job.experienceYears,
       relevanceScore: relevance?.score ?? null,
       warnings: relevance?.warnings ?? [],
@@ -320,7 +290,10 @@ export async function getTrackerAnalytics(
     firstResponseAt: jobs.firstResponseAt,
     stageUpdatedAt: jobs.stageUpdatedAt,
     publishedAt: jobs.publishedAt,
-    createdAt: jobs.createdAt
+    createdAt: jobs.createdAt,
+    extractedSkills: jobs.extractedSkills,
+    workFormat: jobs.workFormat,
+    redFlagMeta: jobs.redFlagMeta
   };
 
   let poolJobs: JobRecord[];
@@ -419,9 +392,9 @@ export async function getDashboardSkipNudges(
       skippedAtMs: state.skippedAt ? state.skippedAt.getTime() : null,
       appliedAtMs: null,
       stageUpdatedAtMs: state.stageUpdatedAt ? state.stageUpdatedAt.getTime() : null,
-      skills: extractNormalizedSkills(record),
+      skills: getNormalizedSkills(record),
       salaryUsd: toUsdComparable(record),
-      workFormat: detectWorkFormat(job.location, job.descriptionSnippet),
+      workFormat: job.workFormat ?? detectWorkFormat(job.location, job.descriptionSnippet),
       experienceYears: job.experienceYears,
       relevanceScore: null,
       warnings: [],
