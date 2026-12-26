@@ -14,6 +14,7 @@
   import HeaderSyncButton from './HeaderSyncButton.svelte';
   import LocaleFlagIcon from './LocaleFlagIcon.svelte';
   import { useI18n } from '$lib/i18n';
+  import { useTheme } from '$lib/stores/theme.svelte';
 
   interface Props {
     profile: CandidateProfile | null;
@@ -23,8 +24,8 @@
   let { profile, workspace }: Props = $props();
 
   const i18n = useI18n();
+  const theme = useTheme();
 
-  let isDark = $state(true);
   let profileDrawerOpen = $state(false);
   let profileInitialTab = $state<ProfileTab | null>(null);
   let isSyncing = $state(false);
@@ -68,8 +69,7 @@
   }
 
   function toggleTheme() {
-    isDark = !isDark;
-    document.documentElement.classList.toggle('dark', isDark);
+    theme.toggle();
   }
 </script>
 
@@ -103,11 +103,11 @@
         <button
           type="button"
           onclick={toggleTheme}
-          aria-label={isDark ? i18n.m.header.themeToLight : i18n.m.header.themeToDark}
-          title={isDark ? i18n.m.header.themeToLight : i18n.m.header.themeToDark}
+          aria-label={theme.isDark ? i18n.m.header.themeToLight : i18n.m.header.themeToDark}
+          title={theme.isDark ? i18n.m.header.themeToLight : i18n.m.header.themeToDark}
           class="app-header__theme-toggle inline-flex h-full w-8 items-center justify-center text-secondary transition-colors hover:bg-surface-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 cursor-pointer"
         >
-          {#if isDark}
+          {#if theme.isDark}
             <Sun class="app-header__theme-icon h-3.5 w-3.5" />
           {:else}
             <Moon class="app-header__theme-icon h-3.5 w-3.5" />

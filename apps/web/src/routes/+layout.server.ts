@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { LOCALE_COOKIE_NAME, resolveLocale } from '$lib/i18n';
+import { THEME_COOKIE_NAME, resolveTheme } from '$lib/stores/theme';
 import { getEnv } from '$lib/server/platform/getEnv';
 import {
   attachWorkspaceBySyncKey,
@@ -34,10 +35,12 @@ export const load: LayoutServerLoad = async ({ cookies, platform, url }) => {
   const { profile, summary } = await resolveCurrentWorkspace(env.DB, cookies);
   const siteOrigin = normalizeSiteOrigin(platform?.env?.WEB_APP_URL || url.origin);
   const locale = resolveLocale(cookies.get(LOCALE_COOKIE_NAME));
+  const theme = resolveTheme(cookies.get(THEME_COOKIE_NAME));
   return {
     profile,
     workspace: summary,
     siteOrigin,
-    locale
+    locale,
+    theme
   };
 };

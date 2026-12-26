@@ -290,7 +290,7 @@
           <span class="font-mono tabular-nums text-secondary">
             {inspectedCell.jobs} {i18n.plural(inspectedCell.jobs, i18n.m.common.plurals.jobsNom)}
             {#if inspectedCell.applied > 0}
-              <span class="text-emerald-400">
+              <span class="text-emerald-700 dark:text-emerald-400">
                 · {i18n.fmt(i18n.m.feed.calendar.appliedCount, { count: inspectedCell.applied })}
               </span>
             {/if}

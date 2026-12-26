@@ -85,7 +85,7 @@
           disabled={cleaningExpired}
           onclick={() => onCleanupExpiredSaved(expiringSavedIds)}
           title={i18n.m.tracker.board.cleanExpiredTitle}
-          class="inline-flex h-5 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-1.5 text-[10px] font-medium text-rose-300 transition-colors hover:bg-rose-500/25 disabled:opacity-50 cursor-pointer"
+          class="inline-flex h-5 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-1.5 text-[10px] font-medium text-rose-700 dark:text-rose-300 transition-colors hover:bg-rose-500/25 disabled:opacity-50 cursor-pointer"
         >
           <Trash2 class="h-2.5 w-2.5" />
           <span>{i18n.fmt(i18n.m.tracker.board.cleanExpiredBtn, { count: expiringSavedIds.length })}</span>

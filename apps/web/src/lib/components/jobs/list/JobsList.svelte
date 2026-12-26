@@ -335,8 +335,8 @@
   {#if statusFilter === 'saved' && shortlistSummary}
     <div class="shortlist-triage-bar flex flex-wrap items-center justify-between gap-2 rounded-card border border-sky-500/30 bg-sky-500/8 px-3 py-2 text-xs">
       <div class="flex flex-wrap items-center gap-2 text-secondary">
-        <span class="inline-flex items-center gap-1.5 font-medium text-sky-200">
-          <Bookmark class="h-3.5 w-3.5 text-sky-400" />
+        <span class="inline-flex items-center gap-1.5 font-medium text-sky-700 dark:text-sky-200">
+          <Bookmark class="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
           <span>{i18n.m.shortlist.barTitle}</span>
         </span>
         <span class="text-border-strong">·</span>
@@ -345,7 +345,7 @@
           <strong class="text-secondary">{i18n.m.shortlist.sortOrder}</strong>
         </span>
         {#if shortlistSummary.topCount > 0}
-          <span class="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/12 px-1.5 py-0.5 font-mono text-[10.5px] text-amber-300">
+          <span class="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/12 px-1.5 py-0.5 font-mono text-[10.5px] text-amber-700 dark:text-amber-300">
             <Flame class="h-2.5 w-2.5" />
             <span>{i18n.fmt(i18n.m.shortlist.topBadge, { count: shortlistSummary.topCount })}</span>
           </span>
@@ -358,7 +358,7 @@
             type="button"
             disabled={cleaningExpired}
             onclick={() => onCleanupExpiredSaved(shortlistSummary.expiringIds)}
-            class="inline-flex h-7 items-center gap-1.5 rounded-control border border-rose-500/40 bg-rose-500/15 px-2.5 text-[11px] font-medium text-rose-200 transition-colors hover:bg-rose-500/25 disabled:opacity-50 cursor-pointer"
+            class="inline-flex h-7 items-center gap-1.5 rounded-control border border-rose-500/40 bg-rose-500/15 px-2.5 text-[11px] font-medium text-rose-700 dark:text-rose-200 transition-colors hover:bg-rose-500/25 disabled:opacity-50 cursor-pointer"
           >
             <Trash2 class="h-3 w-3" />
             <span>
@@ -423,7 +423,7 @@
           class="jobs-inbox-zero flex items-center gap-2.5 px-1 py-0.5 text-xs"
           role="status"
         >
-          <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/12 text-emerald-400">
+          <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400">
             <CheckCircle2 class="h-3 w-3" />
           </span>
           <span class="font-medium text-primary">{i18n.m.feed.inboxZeroTitle}</span>

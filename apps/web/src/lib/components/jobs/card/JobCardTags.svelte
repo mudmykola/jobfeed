@@ -94,10 +94,10 @@
     <span
       title={flag.detail}
       class="job-card-tags__red-flag inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10.5px] font-medium {flag.severity === 'danger'
-        ? 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+        ? 'border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300'
         : flag.kind === 'language_en' || flag.kind === 'language_other'
-          ? 'border-cyan-500/35 bg-cyan-500/12 text-cyan-300'
-          : 'border-amber-500/35 bg-amber-500/12 text-amber-300'}"
+          ? 'border-cyan-500/35 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300'
+          : 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300'}"
     >
       {#if flag.kind === 'gambling' || flag.kind === 'scam'}
         <ShieldAlert class="h-3 w-3 shrink-0" />
@@ -115,7 +115,7 @@
   {#if shieldHiddenBy}
     <span
       title={i18n.m.card.shieldHiddenTitle}
-      class="job-card-tags__shield-hidden inline-flex items-center gap-1 rounded-md border border-dashed border-rose-500/40 bg-rose-500/8 px-1.5 py-0.5 text-[10px] font-medium text-rose-300/90"
+      class="job-card-tags__shield-hidden inline-flex items-center gap-1 rounded-md border border-dashed border-rose-500/40 bg-rose-500/8 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:text-rose-300/90"
     >
       <EyeOff class="h-2.5 w-2.5 shrink-0" />
       <span>{i18n.m.card.shieldHiddenBadge}</span>

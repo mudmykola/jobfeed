@@ -77,10 +77,10 @@
     class="source-uptime__pct w-9 shrink-0 text-right font-mono tabular-nums text-[10px] font-medium {uptimePercent === null
       ? 'text-text-muted'
       : uptimePercent >= 85
-        ? 'text-emerald-400'
+        ? 'text-emerald-700 dark:text-emerald-400'
         : uptimePercent >= 50
-          ? 'text-amber-400'
-          : 'text-red-400'}"
+          ? 'text-amber-700 dark:text-amber-400'
+          : 'text-red-700 dark:text-red-400'}"
   >
     {uptimePercent !== null ? `${uptimePercent}%` : '—'}
   </span>

@@ -8,6 +8,7 @@
     readChartTheme
   } from '$lib/components/ui/chart/chartSetup';
   import { useI18n } from '$lib/i18n';
+  import { useTheme } from '$lib/stores/theme.svelte';
 
   interface Props {
     comparison: TrackerBentoInsights['salaryComparison'];
@@ -15,6 +16,7 @@
 
   let { comparison }: Props = $props();
   const i18n = useI18n();
+  const appTheme = useTheme();
 
   const rows = $derived([
     {
@@ -43,7 +45,7 @@
   const hasAnySalary = $derived(rows.some((r) => r.raw !== null));
 
   const chartConfig = $derived.by<ChartConfiguration>(() => {
-    const theme = readChartTheme();
+    const theme = readChartTheme(appTheme.mode);
     const list = rows;
     const ch = i18n.m.tracker.charts;
     const fmt = i18n.fmt;
@@ -84,7 +86,7 @@
           x: {
             beginAtZero: true,
             grid: {
-              color: 'rgba(63, 63, 70, 0.35)'
+              color: theme.gridLine
             },
             border: { display: false },
             ticks: {

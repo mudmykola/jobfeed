@@ -47,7 +47,7 @@
         rel="noreferrer"
         onclick={handleApplyAndOpen}
         title={i18n.m.shortlist.applyAndOpenTitle}
-        class="job-card-actions__apply-open inline-flex h-8 items-center gap-1.5 rounded-control border border-emerald-500/45 bg-emerald-500/15 px-2.5 text-xs font-medium text-emerald-300 transition-colors hover:border-emerald-400 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
+        class="job-card-actions__apply-open inline-flex h-8 items-center gap-1.5 rounded-control border border-emerald-500/45 bg-emerald-500/15 px-2.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 transition-colors hover:border-emerald-400 hover:bg-emerald-500/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60"
       >
         <Send class="h-3 w-3" />
         <span>{i18n.m.shortlist.applyAndOpen}</span>
@@ -70,7 +70,7 @@
     <Button
       variant="ghost"
       size="sm"
-      class="job-card-actions__hide {job.status === 'hidden' ? '' : 'hover:bg-rose-500/10 hover:text-rose-400'}"
+      class="job-card-actions__hide {job.status === 'hidden' ? '' : 'hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400'}"
       disabled={busy}
       onclick={() => onStatusChange(job.id, job.status === 'hidden' ? 'new' : 'hidden')}
       title={job.status === 'hidden' ? i18n.m.shortlist.restoreTitle : i18n.m.shortlist.skipTitle}

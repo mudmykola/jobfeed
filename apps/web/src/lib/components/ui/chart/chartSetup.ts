@@ -15,6 +15,7 @@ import {
   type TooltipCallbacks,
   type TooltipOptions
 } from 'chart.js';
+import type { ThemeMode } from '$lib/stores/theme';
 
 let registered = false;
 
@@ -37,9 +38,12 @@ export function ensureChartJsRegistered(): void {
 }
 
 export interface ChartTheme {
+  isDark: boolean;
   surface: string;
   canvas: string;
   muted: string;
+  tooltipBg: string;
+  gridLine: string;
   borderSubtle: string;
   borderStrong: string;
   textPrimary: string;
@@ -56,9 +60,12 @@ export interface ChartTheme {
 }
 
 const DARK_FALLBACK: ChartTheme = {
+  isDark: true,
   surface: '#121215',
   canvas: '#09090b',
   muted: '#18181b',
+  tooltipBg: 'rgba(18, 18, 21, 0.96)',
+  gridLine: 'rgba(63, 63, 70, 0.35)',
   borderSubtle: '#27272a',
   borderStrong: '#3f3f46',
   textPrimary: '#fafafa',
@@ -74,28 +81,61 @@ const DARK_FALLBACK: ChartTheme = {
   fontMono: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace'
 };
 
-export function readChartTheme(): ChartTheme {
-  if (typeof window === 'undefined') return DARK_FALLBACK;
+const LIGHT_FALLBACK: ChartTheme = {
+  isDark: false,
+  surface: '#ffffff',
+  canvas: '#f3f4f6',
+  muted: '#f1f5f9',
+  tooltipBg: 'rgba(255, 255, 255, 0.98)',
+  gridLine: 'rgba(148, 163, 184, 0.32)',
+  borderSubtle: '#e2e5ea',
+  borderStrong: '#cbd5e1',
+  textPrimary: '#09090b',
+  textSecondary: '#475569',
+  textMuted: '#64748b',
+  accent: '#2563eb',
+  emerald: '#059669',
+  sky: '#0284c7',
+  amber: '#d97706',
+  rose: '#e11d48',
+  zinc: '#64748b',
+  fontSans: '"Onest", system-ui, -apple-system, sans-serif',
+  fontMono: '"JetBrains Mono", ui-monospace, SFMono-Regular, monospace'
+};
+
+export function readChartTheme(mode?: ThemeMode): ChartTheme {
+  const isDark =
+    mode !== undefined
+      ? mode === 'dark'
+      : typeof document === 'undefined'
+        ? true
+        : document.documentElement.classList.contains('dark');
+  const fallback = isDark ? DARK_FALLBACK : LIGHT_FALLBACK;
+
+  if (typeof window === 'undefined') return fallback;
   const style = getComputedStyle(document.documentElement);
-  const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
+  const read = (name: string, fb: string) => style.getPropertyValue(name).trim() || fb;
 
   return {
-    surface: read('--bg-surface', DARK_FALLBACK.surface),
-    canvas: read('--bg-canvas', DARK_FALLBACK.canvas),
-    muted: read('--bg-muted', DARK_FALLBACK.muted),
-    borderSubtle: read('--border-subtle', DARK_FALLBACK.borderSubtle),
-    borderStrong: read('--border-strong', DARK_FALLBACK.borderStrong),
-    textPrimary: read('--text-primary', DARK_FALLBACK.textPrimary),
-    textSecondary: read('--text-secondary', DARK_FALLBACK.textSecondary),
-    textMuted: read('--text-muted', DARK_FALLBACK.textMuted),
-    accent: read('--accent', DARK_FALLBACK.accent),
-    emerald: read('--fresh-accent', DARK_FALLBACK.emerald),
-    sky: DARK_FALLBACK.sky,
-    amber: read('--status-warning', DARK_FALLBACK.amber),
-    rose: DARK_FALLBACK.rose,
-    zinc: DARK_FALLBACK.zinc,
-    fontSans: DARK_FALLBACK.fontSans,
-    fontMono: DARK_FALLBACK.fontMono
+    isDark,
+    surface: read('--bg-surface', fallback.surface),
+    canvas: read('--bg-canvas', fallback.canvas),
+    muted: read('--bg-muted', fallback.muted),
+    tooltipBg: fallback.tooltipBg,
+    gridLine: fallback.gridLine,
+    borderSubtle: read('--border-subtle', fallback.borderSubtle),
+    borderStrong: read('--border-strong', fallback.borderStrong),
+    textPrimary: read('--text-primary', fallback.textPrimary),
+    textSecondary: read('--text-secondary', fallback.textSecondary),
+    textMuted: read('--text-muted', fallback.textMuted),
+    accent: read('--accent', fallback.accent),
+    emerald: read('--fresh-accent', fallback.emerald),
+    sky: fallback.sky,
+    amber: read('--status-warning', fallback.amber),
+    rose: fallback.rose,
+    zinc: fallback.zinc,
+    fontSans: fallback.fontSans,
+    fontMono: fallback.fontMono
   };
 }
 
@@ -107,7 +147,7 @@ export function buildTooltipConfig<TType extends ChartType = 'bar' | 'line' | 'd
 ): Partial<TooltipOptions<TType>> {
   return {
     enabled: true,
-    backgroundColor: 'rgba(18, 18, 21, 0.96)',
+    backgroundColor: theme.tooltipBg,
     titleColor: theme.textPrimary,
     bodyColor: theme.textSecondary,
     footerColor: theme.textPrimary,

@@ -5,6 +5,7 @@
   import ChartCanvas from '$lib/components/ui/chart/ChartCanvas.svelte';
   import { buildTooltipConfig, readChartTheme } from '$lib/components/ui/chart/chartSetup';
   import { useI18n } from '$lib/i18n';
+  import { useTheme } from '$lib/stores/theme.svelte';
 
   interface Props {
     preApplyReasons: SkipReasonStat[];
@@ -31,6 +32,7 @@
   }: Props = $props();
 
   const i18n = useI18n();
+  const appTheme = useTheme();
   const MAX_VISIBLE_COLLAPSED = 5;
   const TOP_N_WHEN_GROUPED = 4;
 
@@ -117,7 +119,7 @@
   );
 
   const chartConfig = $derived.by<ChartConfiguration>(() => {
-    const theme = readChartTheme();
+    const theme = readChartTheme(appTheme.mode);
     const list = segments;
 
     return {

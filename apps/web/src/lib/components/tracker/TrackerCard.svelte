@@ -100,7 +100,7 @@
           disabled={busy}
           onclick={() => onQuickGhostClose(job)}
           title={i18n.m.tracker.board.ghostCloseTitle}
-          class="inline-flex h-5 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-1.5 text-[10px] font-medium text-rose-300 transition-colors hover:bg-rose-500/25 cursor-pointer"
+          class="inline-flex h-5 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-1.5 text-[10px] font-medium text-rose-700 dark:text-rose-300 transition-colors hover:bg-rose-500/25 cursor-pointer"
         >
           <Ban class="h-2.5 w-2.5" />
           <span>{i18n.m.tracker.overview.ghostBtn}</span>
@@ -147,8 +147,8 @@
   {/if}
 
   {#if job.notes}
-    <p class="tracker-card__note flex items-start gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-200/90 line-clamp-2">
-      <StickyNote class="mt-0.5 h-3 w-3 shrink-0 text-amber-400" />
+    <p class="tracker-card__note flex items-start gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-800 dark:text-amber-200/90 line-clamp-2">
+      <StickyNote class="mt-0.5 h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
       <span>{job.notes}</span>
     </p>
   {/if}
@@ -167,7 +167,7 @@
           rel="noreferrer"
           onclick={() => onMove(job.id, 'applied')}
           title={i18n.m.tracker.board.applyOpenTitle}
-          class="inline-flex h-6 items-center gap-1 rounded-md border border-emerald-500/45 bg-emerald-500/15 px-1.5 text-[10.5px] font-medium text-emerald-300 transition-colors hover:border-emerald-400 hover:bg-emerald-500/25"
+          class="inline-flex h-6 items-center gap-1 rounded-md border border-emerald-500/45 bg-emerald-500/15 px-1.5 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-300 transition-colors hover:border-emerald-400 hover:bg-emerald-500/25"
         >
           <Send class="h-2.5 w-2.5" />
           <span>{i18n.m.shortlist.apply}</span>

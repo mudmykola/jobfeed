@@ -70,8 +70,8 @@
       {i18n.m.profile.skills.title}
     </span>
     <span class="skill-picker__legend flex items-center gap-2 text-[11px] text-text-muted">
-      <span class="inline-flex items-center gap-1 text-emerald-400">
-        <Star class="h-3 w-3 fill-emerald-400" />
+      <span class="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+        <Star class="h-3 w-3 fill-emerald-600 dark:fill-emerald-400" />
         {i18n.m.profile.skills.core}
       </span>
       <span>•</span>
@@ -86,7 +86,7 @@
   {:else}
     <div class="skill-picker__selected flex flex-wrap gap-1.5 rounded-control border border-border-subtle bg-canvas/70 p-2.5">
       {#each coreSkills as skill}
-        <span class="skill-picker__chip skill-picker__chip--core inline-flex items-center gap-1 rounded-md border border-emerald-500/45 bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-300">
+        <span class="skill-picker__chip skill-picker__chip--core inline-flex items-center gap-1 rounded-md border border-emerald-500/45 bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
           <button
             type="button"
             onclick={() => demoteToSecondary(skill)}
@@ -95,7 +95,7 @@
             title={i18n.m.profile.skills.demoteTitle}
             class="skill-picker__star cursor-pointer hover:opacity-80 focus-visible:outline-none"
           >
-            <Star class="h-3 w-3 fill-emerald-400 text-emerald-400" />
+            <Star class="h-3 w-3 fill-emerald-600 text-emerald-600 dark:fill-emerald-400 dark:text-emerald-400" />
           </button>
           <TechIcon tag={skill} size="xs" />
           <span>{skill}</span>
@@ -103,7 +103,7 @@
             type="button"
             onclick={() => removeSkill(skill)}
             aria-label={i18n.fmt(i18n.m.profile.skills.removeAria, { skill })}
-            class="skill-picker__remove ml-0.5 rounded hover:text-white cursor-pointer"
+            class="skill-picker__remove ml-0.5 rounded hover:text-primary cursor-pointer"
           >
             <X class="h-3 w-3" />
           </button>
@@ -118,7 +118,7 @@
             aria-label={i18n.fmt(i18n.m.profile.skills.promoteAria, { skill })}
             aria-pressed="false"
             title={i18n.m.profile.skills.promoteTitle}
-            class="skill-picker__star cursor-pointer hover:text-emerald-300 focus-visible:outline-none"
+            class="skill-picker__star cursor-pointer hover:text-emerald-700 dark:hover:text-emerald-300 focus-visible:outline-none"
           >
             <Star class="h-3 w-3" />
           </button>
@@ -128,7 +128,7 @@
             type="button"
             onclick={() => removeSkill(skill)}
             aria-label={i18n.fmt(i18n.m.profile.skills.removeAria, { skill })}
-            class="skill-picker__remove ml-0.5 rounded hover:text-white cursor-pointer"
+            class="skill-picker__remove ml-0.5 rounded hover:text-primary cursor-pointer"
           >
             <X class="h-3 w-3" />
           </button>

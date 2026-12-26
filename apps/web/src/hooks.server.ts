@@ -1,6 +1,11 @@
 import { notifySlackWithDedup } from '@jobfeed/shared';
 import type { Handle, HandleServerError } from '@sveltejs/kit';
 import { LOCALE_COOKIE_NAME, resolveLocale } from '$lib/i18n';
+import {
+  THEME_COOKIE_NAME,
+  applyThemeToHtmlChunk,
+  resolveTheme
+} from '$lib/stores/theme';
 
 let cachedLocalD1: D1Database | null = null;
 
@@ -147,9 +152,13 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
 
   const locale = resolveLocale(event.cookies.get(LOCALE_COOKIE_NAME));
+  const theme = resolveTheme(event.cookies.get(THEME_COOKIE_NAME));
   const response = await resolve(event, {
-    transformPageChunk: ({ html }) =>
-      locale === 'uk' ? html : html.replace('<html lang="uk"', `<html lang="${locale}"`)
+    transformPageChunk: ({ html }) => {
+      let next = locale === 'uk' ? html : html.replace('<html lang="uk"', `<html lang="${locale}"`);
+      next = applyThemeToHtmlChunk(next, theme);
+      return next;
+    }
   });
   const { pathname, searchParams } = event.url;
 

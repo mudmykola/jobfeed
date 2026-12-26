@@ -95,21 +95,21 @@
       const sec = (latestRun.durationMs / 1000).toFixed(1);
       return {
         label: `ok · ${sec}s${latestRun.jobsCreated > 0 ? ` · +${latestRun.jobsCreated}` : ''}`,
-        cls: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-400',
-        dot: 'bg-emerald-400'
+        cls: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400',
+        dot: 'bg-emerald-500 dark:bg-emerald-400'
       };
     }
     if (latestRun.status === 'partial') {
       return {
         label: 'partial',
-        cls: 'border-amber-500/35 bg-amber-500/12 text-amber-400',
-        dot: 'bg-amber-400'
+        cls: 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-400',
+        dot: 'bg-amber-500 dark:bg-amber-400'
       };
     }
     return {
       label: 'error',
-      cls: 'border-red-500/35 bg-red-500/12 text-red-400',
-      dot: 'bg-red-400'
+      cls: 'border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-400',
+      dot: 'bg-red-500 dark:bg-red-400'
     };
   });
 
@@ -216,7 +216,7 @@
 
         {#if activeCooldownLabel}
           <span
-            class="source-card__cooldown inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/12 px-2 py-0.5 font-mono tabular-nums text-[10px] text-amber-300"
+            class="source-card__cooldown inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/12 px-2 py-0.5 font-mono tabular-nums text-[10px] text-amber-700 dark:text-amber-300"
             title={i18n.m.sources.cooldownTitle}
           >
             <PauseCircle class="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -230,8 +230,8 @@
     <SourceUptimeBar points={uptimePoints} />
 
     {#if latestRun?.status === 'error' && latestRun.errorMessage}
-      <div class="source-card__error flex items-start gap-1.5 rounded-control border border-red-500/30 bg-red-500/8 px-2.5 py-1.5 text-[11px] text-red-300">
-        <AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" aria-hidden="true" />
+      <div class="source-card__error flex items-start gap-1.5 rounded-control border border-red-500/30 bg-red-500/8 px-2.5 py-1.5 text-[11px] text-red-700 dark:text-red-300">
+        <AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
         <span class="line-clamp-2 font-mono">{latestRun.errorMessage}</span>
       </div>
     {/if}
@@ -290,7 +290,7 @@
                 class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-hover hover:text-primary cursor-pointer"
               >
                 {#if copiedUrl === item.url}
-                  <Check class="h-3 w-3 text-emerald-400" />
+                  <Check class="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
                 {:else}
                   <Copy class="h-3 w-3" />
                 {/if}
@@ -332,7 +332,7 @@
       </label>
 
       {#if syncFeedback}
-        <span class="truncate text-[11px] font-medium text-emerald-400">{syncFeedback}</span>
+        <span class="truncate text-[11px] font-medium text-emerald-700 dark:text-emerald-400">{syncFeedback}</span>
       {/if}
     </div>
 

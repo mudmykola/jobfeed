@@ -233,9 +233,9 @@
       {#if serverError}
         <div
           role="alert"
-          class="source-modal__error mt-3 flex items-start gap-2 rounded-control border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-300"
+          class="source-modal__error mt-3 flex items-start gap-2 rounded-control border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300"
         >
-          <AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
+          <AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
           <span>{serverError}</span>
         </div>
       {/if}
@@ -378,7 +378,7 @@
               : 'border-border-subtle hover:border-border-strong focus-visible:border-accent focus-visible:ring-accent/50'}"
           ></textarea>
           {#if invalidLines.length > 0}
-            <p class="text-[11px] text-red-400">
+            <p class="text-[11px] text-red-700 dark:text-red-400">
               {i18n.fmt(i18n.m.sources.form.invalidLinesHint, {
                 count: invalidLines.length,
                 hosts: ALLOWED_HOSTS[slug].join(', ')

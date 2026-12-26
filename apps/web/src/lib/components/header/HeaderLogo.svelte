@@ -96,7 +96,7 @@
     </span>
     <span
       class="header-logo__subtitle font-mono text-[10px] tracking-wide transition-colors {isSyncing
-        ? 'text-sky-400'
+        ? 'text-sky-600 dark:text-sky-400'
         : 'text-text-muted'}"
     >
       {isSyncing ? 'Синхронізація…' : 'IT Radar'}

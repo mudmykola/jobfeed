@@ -175,7 +175,7 @@
             class="flex w-full items-center justify-between gap-2 rounded-control border border-transparent px-2 py-1.5 text-left text-xs text-secondary transition-colors hover:border-border-subtle hover:bg-surface-hover hover:text-primary cursor-pointer"
           >
             <span class="flex min-w-0 items-center gap-2">
-              <ShieldAlert class="h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <ShieldAlert class="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <span class="truncate">
                 {i18n.fmt(i18n.m.feed.hub.showShieldedAction, { count: shieldSummary.totalHidden })}
               </span>
@@ -203,7 +203,7 @@
           class="flex w-full items-center justify-between gap-2 rounded-control border border-transparent px-2 py-1.5 text-left text-xs text-secondary transition-colors hover:border-border-subtle hover:bg-surface-hover hover:text-primary"
         >
           <span class="flex min-w-0 items-center gap-2">
-            <SlidersHorizontal class="h-3.5 w-3.5 shrink-0 text-sky-400" />
+            <SlidersHorizontal class="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
             <span class="truncate">{i18n.m.feed.hub.addQueriesAction}</span>
           </span>
           <ArrowRight class="h-3 w-3 shrink-0 text-text-muted" />
@@ -229,7 +229,7 @@
             class="flex w-full items-center justify-between gap-2 rounded-control border border-transparent px-2 py-1.5 text-left text-xs text-secondary transition-colors hover:border-border-subtle hover:bg-surface-hover hover:text-primary"
           >
             <span class="flex min-w-0 items-center gap-2">
-              <LayoutDashboard class="h-3.5 w-3.5 shrink-0 text-violet-400" />
+              <LayoutDashboard class="h-3.5 w-3.5 shrink-0 text-violet-600 dark:text-violet-400" />
               <span class="truncate">{i18n.m.feed.hub.openDashboardAction}</span>
             </span>
             <ArrowRight class="h-3 w-3 shrink-0 text-text-muted" />
@@ -247,7 +247,7 @@
       aria-label={i18n.m.skipNudge.regionAria}
     >
       <div class="flex min-w-0 items-center gap-2 text-secondary">
-        <FilterX class="h-3.5 w-3.5 shrink-0 text-amber-400" />
+        <FilterX class="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
         <span class="truncate">
           {i18n.m.skipNudge.skippedPrefix}
           <strong class="font-mono tabular-nums text-primary">{skipNudge.count}</strong>
@@ -265,7 +265,7 @@
           disabled={nudgeBusy}
           onclick={() => onAcceptSkipNudge(skipNudge)}
           title={i18n.m.skipNudge.acceptTitle}
-          class="inline-flex h-7 items-center gap-1.5 rounded-control border border-amber-500/40 bg-amber-500/12 px-2.5 text-[11px] font-medium text-amber-300 transition-colors hover:bg-amber-500/22 disabled:opacity-50 cursor-pointer"
+          class="inline-flex h-7 items-center gap-1.5 rounded-control border border-amber-500/40 bg-amber-500/12 px-2.5 text-[11px] font-medium text-amber-700 dark:text-amber-300 transition-colors hover:bg-amber-500/22 disabled:opacity-50 cursor-pointer"
         >
           <EyeOff class="h-3 w-3" />
           <span>{i18n.fmt(i18n.m.skipNudge.acceptBtn, { value: skipNudge.value })}</span>
@@ -289,12 +289,12 @@
     <div class="jobs-inbox-hub__followup rounded-card border border-amber-500/25 bg-amber-500/[0.04] p-3">
       <div class="mb-2 flex items-center justify-between gap-2">
         <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-primary">
-          <Clock class="h-3.5 w-3.5 text-amber-400" />
+          <Clock class="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
           <span>{i18n.fmt(i18n.m.feed.hub.followupTitle, { count: followupJobs.length })}</span>
         </span>
         <a
           href="/tracker?tab=board"
-          class="inline-flex items-center gap-1 text-[11px] font-medium text-amber-400 transition-colors hover:text-amber-300"
+          class="inline-flex items-center gap-1 text-[11px] font-medium text-amber-700 dark:text-amber-400 transition-colors hover:text-amber-800 dark:hover:text-amber-300"
         >
           <span>{i18n.m.feed.hub.followupAllLink}</span>
           <ArrowRight class="h-3 w-3" />
@@ -317,8 +317,8 @@
             </span>
             <span
               class="shrink-0 rounded-md border px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-medium {item.isGhost
-                ? 'border-rose-500/35 bg-rose-500/12 text-rose-400'
-                : 'border-amber-500/35 bg-amber-500/12 text-amber-400'}"
+                ? 'border-rose-500/35 bg-rose-500/12 text-rose-700 dark:text-rose-400'
+                : 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-400'}"
             >
               {item.label}
             </span>
