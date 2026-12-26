@@ -22,7 +22,8 @@
     | { kind: 'salaryMin' }
     | { kind: 'status' }
     | { kind: 'minScore' }
-    | { kind: 'since' };
+    | { kind: 'since' }
+    | { kind: 'day' };
 
   interface Props {
     filterState: PresetFilterSnapshot;
@@ -154,6 +155,15 @@
         label: isLast24hActive ? i18n.m.presets.chipLast24h : i18n.m.presets.chipOnlyNew,
         tone: 'emerald',
         action: { kind: 'since' }
+      });
+    }
+
+    if (filterState.day) {
+      chips.push({
+        key: `day-${filterState.day}`,
+        label: filterState.day,
+        tone: 'accent',
+        action: { kind: 'day' }
       });
     }
 

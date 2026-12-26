@@ -78,6 +78,9 @@ export function parseFiltersFromUrl(url: URL): JobsFilterParams {
       ? Math.floor(Number(sinceRaw))
       : null;
 
+  const dayRaw = url.searchParams.get('day')?.trim() ?? '';
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(dayRaw) ? dayRaw : null;
+
   const showShielded = url.searchParams.get('showShielded') === '1';
 
   const pageRaw = Number(url.searchParams.get('page') ?? '1');
@@ -99,6 +102,7 @@ export function parseFiltersFromUrl(url: URL): JobsFilterParams {
     sort,
     minScore,
     since,
+    day,
     showShielded,
     page,
     pageSize

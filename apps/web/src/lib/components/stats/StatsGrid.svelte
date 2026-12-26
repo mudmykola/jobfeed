@@ -19,10 +19,12 @@
     activeSourcesCount: number;
     sourcesCount: number;
     selectedSources?: SourceSlug[];
+    selectedDay?: string | null;
     isLast24hActive?: boolean;
     onSelectSource?: (slug: SourceSlug) => void;
     onClearSources?: () => void;
     onToggleLast24h?: () => void;
+    onSelectDay?: (dayKey: string | null) => void;
   }
 
   let {
@@ -32,10 +34,12 @@
     activeSourcesCount,
     sourcesCount,
     selectedSources = [],
+    selectedDay = null,
     isLast24hActive = false,
     onSelectSource,
     onClearSources,
-    onToggleLast24h
+    onToggleLast24h,
+    onSelectDay
   }: Props = $props();
 
   const i18n = useI18n();
@@ -207,7 +211,9 @@
         locale={i18n.locale}
         todayLabel={i18n.m.stats.todayShort}
         label={i18n.m.stats.trend7dLabel}
+        {selectedDay}
         onHoverChange={(day) => (hoveredDay = day)}
+        onSelectDay={onSelectDay ? (dayKey) => onSelectDay(selectedDay === dayKey ? null : dayKey) : undefined}
       />
     {/snippet}
 

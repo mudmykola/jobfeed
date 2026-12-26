@@ -13,6 +13,7 @@ export interface PresetFilterSnapshot {
   status: JobStatus | 'all';
   minScore: number | null;
   since: number | null;
+  day?: string | null;
 }
 
 export function hasAnyActiveFilter(state: PresetFilterSnapshot): boolean {
@@ -25,7 +26,8 @@ export function hasAnyActiveFilter(state: PresetFilterSnapshot): boolean {
     state.salaryMin > 0 ||
     state.status !== 'all' ||
     (state.minScore !== null && state.minScore > 0) ||
-    (state.since !== null && state.since > 0)
+    (state.since !== null && state.since > 0) ||
+    Boolean(state.day)
   );
 }
 
@@ -74,7 +76,8 @@ export function applyPresetToFilters(
       salaryMin: 0,
       status: 'all',
       minScore: null,
-      since: null
+      since: null,
+      day: null
     };
   }
 

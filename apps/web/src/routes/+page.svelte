@@ -136,6 +136,7 @@
       sort: filters.sort ?? defaultSort,
       minScore: filters.minScore ?? null,
       since: filters.since ?? null,
+      day: filters.day ?? null,
       showShielded: filters.showShielded ?? false,
       page: filters.page ?? 1,
       pageSize: filters.pageSize ?? 12
@@ -241,7 +242,8 @@
     salaryMin: filterStore.state.salaryMin,
     status: filterStore.state.status,
     minScore: filterStore.state.minScore,
-    since: filterStore.state.since
+    since: filterStore.state.since,
+    day: filterStore.state.day
   });
 
   const previewJob = $derived.by(() => {
@@ -513,6 +515,18 @@
         filterStore.state.since = null;
         last24hSinceMs = null;
         break;
+      case 'day':
+        filterStore.state.day = null;
+        break;
+    }
+    navigateWithFilters(true, false);
+  }
+
+  function handleSelectDay(day: string | null) {
+    filterStore.state.day = day;
+    if (day) {
+      filterStore.state.since = null;
+      last24hSinceMs = null;
     }
     navigateWithFilters(true, false);
   }
@@ -1235,10 +1249,12 @@
     activeSourcesCount={data.activeSourcesCount}
     sourcesCount={data.sourcesCount}
     selectedSources={filterStore.state.sources}
+    selectedDay={filterStore.state.day}
     {isLast24hActive}
     onSelectSource={handleStatsSelectSource}
     onClearSources={handleStatsClearSources}
     onToggleLast24h={handleToggleLast24h}
+    onSelectDay={handleSelectDay}
   />
 
   <div class="dashboard-page__content flex flex-col gap-5 lg:flex-row">
@@ -1277,6 +1293,8 @@
       activeSourcesCount={data.activeSourcesCount}
       sourcesCount={data.sourcesCount}
       lastRunAt={data.stats.lastRunAt}
+      calendarByDay={data.stats.calendarByDay}
+      selectedDay={filterStore.state.day}
       {cleaningExpired}
       {focusedIndex}
       selectedJobId={previewJob?.id ?? null}
@@ -1311,6 +1329,7 @@
       onMarkAllSeen={handleMarkAllSeen}
       onUndoMarkAllSeen={handleUndoMarkAllSeen}
       onSelectFreshSource={handleStatsSelectSource}
+      onSelectDay={handleSelectDay}
       onPageChange={handlePageChange}
       onPageSizeChange={handlePageSizeChange}
       onResetFilters={handleReset}

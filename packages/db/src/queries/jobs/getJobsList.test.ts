@@ -184,7 +184,8 @@ describe('summarizeActiveJobsForStats', () => {
           salaryMin: 4000,
           salaryMax: 5000,
           currency: 'USD',
-          createdAt: new Date('2026-12-23T19:00:00Z')
+          createdAt: new Date('2026-12-23T19:00:00Z'),
+          appliedAt: new Date('2026-12-24T09:00:00Z')
         },
         {
           source: 'linkedin',
@@ -226,6 +227,9 @@ describe('summarizeActiveJobsForStats', () => {
     });
     // Day buckets: Dec 18..24 -> index 2 (Dec 20)=1, index 5 (Dec 23)=1, index 6 (Dec 24)=1
     expect(summary.dailyTrend).toEqual([0, 0, 1, 0, 0, 1, 1]);
+    expect(summary.calendarByDay?.['2026-12-24']).toEqual({ jobs: 1, applied: 1 });
+    expect(summary.calendarByDay?.['2026-12-23']).toEqual({ jobs: 1, applied: 0 });
+    expect(summary.calendarByDay?.['2026-12-10']).toEqual({ jobs: 1, applied: 0 });
     // USD samples: 2000 (82k UAH / 41), 3500, 4500 -> median = 3500
     expect(summary.salarySampleCount).toBe(3);
     expect(summary.medianSalaryUsd).toBe(3500);

@@ -123,6 +123,20 @@ export const enMessages: MessageDict = {
       followupTitle: 'Needs follow-up ({count})',
       followupAllLink: 'Open board'
     },
+    calendar: {
+      triggerAria: 'Jobs calendar by day',
+      triggerTitle: 'Activity calendar by day',
+      activeTitle: 'Filtered by date: {date} (click to change)',
+      popoverAria: 'Jobs calendar for the last 5 weeks',
+      title: 'Activity Calendar',
+      windowSummary: '{jobs} jobs · {applied} applied in 5w',
+      clearDay: 'Clear date filter',
+      allDays: 'All days',
+      appliedCount: '{count} applied',
+      less: 'Less',
+      more: 'More',
+      appliedLegend: 'applied'
+    },
     emptyFilteredTitle: 'No jobs match your filters',
     emptyDefaultTitle: 'The job feed is empty',
     emptyFilteredDesc: 'Try loosening salary, tag, or source filters.',

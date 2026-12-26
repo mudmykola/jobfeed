@@ -2,6 +2,7 @@
   import type { Locale } from '$lib/i18n';
 
   export interface SparklineHoverDay {
+    dayKey: string;
     dayLabel: string;
     count: number;
     isToday: boolean;
@@ -15,7 +16,9 @@
     locale?: Locale;
     todayLabel?: string;
     label?: string;
+    selectedDay?: string | null;
     onHoverChange?: (day: SparklineHoverDay | null) => void;
+    onSelectDay?: (dayKey: string) => void;
   }
 
   let {
@@ -26,7 +29,9 @@
     locale = 'uk',
     todayLabel = 'Сьогодні',
     label = '7d',
-    onHoverChange
+    selectedDay = null,
+    onHoverChange,
+    onSelectDay
   }: Props = $props();
 
   const WEEKDAYS_UK = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'] as const;
@@ -50,7 +55,11 @@
       const daysAgo = count - 1 - idx;
       const isToday = daysAgo === 0;
       const dayDate = new Date(today.getTime() - daysAgo * 86_400_000);
-      const dayLabel = isToday ? todayLabel : weekdays[dayDate.getDay()]!;
+      const yyyy = dayDate.getUTCFullYear();
+      const mm = String(dayDate.getUTCMonth() + 1).padStart(2, '0');
+      const dd = String(dayDate.getUTCDate()).padStart(2, '0');
+      const dayKey = `${yyyy}-${mm}-${dd}`;
+      const dayLabel = isToday ? todayLabel : weekdays[dayDate.getUTCDay()]!;
       const barH = val > 0 ? Math.max(4, (val / maxVal) * innerH) : 3;
       const x = idx * slotW + (slotW - barW) / 2;
       const y = height - padY - barH;
@@ -64,6 +73,7 @@
         barH: Number(barH.toFixed(1)),
         slotX: Number((idx * slotW).toFixed(1)),
         slotW: Number(slotW.toFixed(1)),
+        dayKey,
         dayLabel,
         isToday
       };
@@ -79,6 +89,7 @@
     const bar = bars[idx];
     if (bar) {
       onHoverChange?.({
+        dayKey: bar.dayKey,
         dayLabel: bar.dayLabel,
         count: bar.val,
         isToday: bar.isToday
@@ -113,9 +124,9 @@
         height={bar.barH}
         rx="2"
         fill={color}
-        fill-opacity={hoveredIndex === bar.idx
+        fill-opacity={hoveredIndex === bar.idx || selectedDay === bar.dayKey
           ? 1
-          : hoveredIndex !== null
+          : hoveredIndex !== null || selectedDay !== null
             ? 0.25
             : bar.val === 0
               ? 0.16
@@ -131,8 +142,9 @@
         height={height}
         fill="transparent"
         role="presentation"
-        class="cursor-crosshair"
+        class={onSelectDay ? 'cursor-pointer' : 'cursor-crosshair'}
         onmouseenter={() => handleEnter(bar.idx)}
+        onclick={() => onSelectDay?.(bar.dayKey)}
       />
     {/each}
   </svg>

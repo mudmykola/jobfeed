@@ -19,6 +19,7 @@ export interface JobsFilterState {
   sort: JobSort;
   minScore: number | null;
   since: number | null;
+  day: string | null;
   showShielded: boolean;
   page: number;
   pageSize: number;
@@ -37,6 +38,7 @@ export function createJobsFilterState(initial?: Partial<JobsFilterState>) {
     sort: initial?.sort ?? 'newest',
     minScore: initial?.minScore ?? null,
     since: initial?.since ?? null,
+    day: initial?.day ?? null,
     showShielded: initial?.showShielded ?? false,
     page: initial?.page ?? 1,
     pageSize: initial?.pageSize ?? 12
@@ -54,6 +56,7 @@ export function createJobsFilterState(initial?: Partial<JobsFilterState>) {
     state.sort = next.sort ?? 'newest';
     state.minScore = next.minScore ?? null;
     state.since = next.since ?? null;
+    state.day = next.day ?? null;
     state.showShielded = next.showShielded ?? false;
     state.page = next.page ?? 1;
     state.pageSize = next.pageSize ?? 12;
@@ -78,6 +81,9 @@ export function createJobsFilterState(initial?: Partial<JobsFilterState>) {
     if (state.since !== null && state.since > 0) {
       params.set('since', String(state.since));
     }
+    if (state.day) {
+      params.set('day', state.day);
+    }
     if (state.showShielded) {
       params.set('showShielded', '1');
     }
@@ -100,6 +106,7 @@ export function createJobsFilterState(initial?: Partial<JobsFilterState>) {
     if (state.salaryMin > 0) count += 1;
     if (state.status !== 'all') count += 1;
     if (state.minScore !== null && state.minScore > 0) count += 1;
+    if (state.day) count += 1;
     return count;
   });
 
