@@ -65,7 +65,9 @@ export const feedProfileEn: DeepWidenStrings<typeof feedProfileUk> = {
     relevance50: '≥ 50% (relevant)',
     relevance70: '≥ 70% (exact stack)',
     statusLabel: 'Status',
-    statusAllActive: 'All active'
+    statusAllActive: 'All active',
+    advancedTitle: 'More filters',
+    advancedHint: 'Exp · Format · Salary · Status'
   },
   stats: {
     sectionAria: 'Feed statistics',
