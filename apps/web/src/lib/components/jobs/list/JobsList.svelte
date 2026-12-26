@@ -193,6 +193,20 @@
     useAdaptiveSections && page === 1 && newJobs.length === 0 && items.length > 0
   );
 
+  const isFreshBannerVisible = $derived(
+    unseenSummary.total > 0 || onlyNewActive || undoSnapshot !== null
+  );
+
+  const showTopSkipNudge = $derived(
+    Boolean(
+      activeSkipNudge &&
+        onAcceptSkipNudge &&
+        onDismissSkipNudge &&
+        !showInboxZeroBanner &&
+        !isFreshBannerVisible
+    )
+  );
+
   const shortlistSummary = $derived.by(() => {
     if (statusFilter !== 'saved') return null;
     let topCount = 0;
@@ -375,7 +389,7 @@
     />
   {/if}
 
-  {#if activeSkipNudge && onAcceptSkipNudge && onDismissSkipNudge}
+  {#if showTopSkipNudge && activeSkipNudge && onAcceptSkipNudge && onDismissSkipNudge}
     <SkipNudgeBanner
       nudge={activeSkipNudge}
       busy={nudgeBusy}
@@ -394,41 +408,19 @@
     >
       {#if showInboxZeroBanner}
         <div
-          class="jobs-inbox-zero flex flex-wrap items-center justify-between gap-2.5 rounded-card border border-emerald-500/25 bg-emerald-500/[0.06] px-3.5 py-2.5"
+          class="jobs-inbox-zero flex items-center gap-2.5 px-1 py-0.5 text-xs"
+          role="status"
         >
-          <div class="flex min-w-0 items-center gap-2.5">
-            <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/15 text-emerald-400">
-              <CheckCircle2 class="h-4 w-4" />
-            </span>
-            <div class="min-w-0">
-              <p class="text-xs font-semibold text-primary">{i18n.m.feed.inboxZeroTitle}</p>
-              <p class="text-[11px] text-secondary">
-                {savedJobsInFeed.length > 0
-                  ? i18n.m.feed.inboxZeroDesc
-                  : i18n.m.feed.inboxZeroDescNoSaved}
-              </p>
-            </div>
-          </div>
-
-          <div class="flex shrink-0 items-center gap-1.5">
-            {#if savedCount > 0 && onToggleShortlist}
-              <button
-                type="button"
-                onclick={onToggleShortlist}
-                class="inline-flex h-7 items-center gap-1.5 rounded-control border border-sky-500/35 bg-sky-500/12 px-2.5 text-[11px] font-medium text-sky-400 transition-colors hover:bg-sky-500/22 cursor-pointer"
-              >
-                <Bookmark class="h-3 w-3" />
-                <span>{i18n.m.shortlist.chipLabel} ({savedCount})</span>
-              </button>
-            {/if}
-            <a
-              href="/tracker"
-              class="inline-flex h-7 items-center gap-1 rounded-control border border-border-subtle bg-surface px-2.5 text-[11px] font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary"
-            >
-              <span>{i18n.m.feed.inboxZeroDashboardBtn}</span>
-              <ArrowRight class="h-3 w-3" />
-            </a>
-          </div>
+          <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/12 text-emerald-400">
+            <CheckCircle2 class="h-3 w-3" />
+          </span>
+          <span class="font-medium text-primary">{i18n.m.feed.inboxZeroTitle}</span>
+          <span class="hidden text-text-muted sm:inline">·</span>
+          <span class="hidden truncate text-[11px] text-secondary sm:inline">
+            {savedJobsInFeed.length > 0
+              ? i18n.m.feed.inboxZeroDesc
+              : i18n.m.feed.inboxZeroDescNoSaved}
+          </span>
         </div>
       {/if}
 
@@ -505,6 +497,10 @@
           {shieldSummary}
           {showShielded}
           processedJobs={processedJobsInFeed}
+          skipNudge={activeSkipNudge}
+          {nudgeBusy}
+          {onAcceptSkipNudge}
+          {onDismissSkipNudge}
           {onToggleShowShielded}
           {onResetFilters}
           {onOpenSkipped}

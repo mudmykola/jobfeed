@@ -2,17 +2,21 @@
   import {
     computeAppliedElapsed,
     type JobRecord,
-    type ShieldFilterSummary
+    type ShieldFilterSummary,
+    type SkipNudge
   } from '@jobfeed/shared';
   import {
     ArrowRight,
     Clock,
     Eye,
+    EyeOff,
+    FilterX,
     LayoutDashboard,
     RefreshCw,
     RotateCcw,
     ShieldAlert,
-    SlidersHorizontal
+    SlidersHorizontal,
+    X
   } from 'lucide-svelte';
   import BrandLoader from '$lib/components/ui/loader/BrandLoader.svelte';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
@@ -28,6 +32,10 @@
     shieldSummary?: ShieldFilterSummary;
     showShielded?: boolean;
     processedJobs?: JobRecord[];
+    skipNudge?: SkipNudge | null;
+    nudgeBusy?: boolean;
+    onAcceptSkipNudge?: (nudge: SkipNudge) => void;
+    onDismissSkipNudge?: (nudge: SkipNudge) => void;
     onToggleShowShielded?: () => void;
     onResetFilters?: () => void;
     onOpenSkipped?: () => void;
@@ -42,6 +50,10 @@
     shieldSummary,
     showShielded = false,
     processedJobs = [],
+    skipNudge = null,
+    nudgeBusy = false,
+    onAcceptSkipNudge,
+    onDismissSkipNudge,
     onToggleShowShielded,
     onResetFilters,
     onOpenSkipped,
@@ -226,6 +238,51 @@
       </div>
     </div>
   </div>
+
+  <!-- Embedded Skip Nudge inside Hub (eliminates top banner stacking in Inbox Zero) -->
+  {#if skipNudge && onAcceptSkipNudge && onDismissSkipNudge}
+    <div
+      class="jobs-inbox-hub__nudge flex flex-wrap items-center justify-between gap-2 rounded-card border border-amber-500/25 bg-amber-500/[0.05] px-3.5 py-2 text-xs"
+      role="region"
+      aria-label={i18n.m.skipNudge.regionAria}
+    >
+      <div class="flex min-w-0 items-center gap-2 text-secondary">
+        <FilterX class="h-3.5 w-3.5 shrink-0 text-amber-400" />
+        <span class="truncate">
+          {i18n.m.skipNudge.skippedPrefix}
+          <strong class="font-mono tabular-nums text-primary">{skipNudge.count}</strong>
+          {i18n.plural(skipNudge.count, i18n.m.common.plurals.jobsAcc)}
+          {skipNudge.kind === 'tag' ? i18n.m.skipNudge.tagMiddle : i18n.m.skipNudge.companyMiddle}
+          <code class="rounded bg-canvas/80 px-1.5 py-0.5 font-mono text-[11px] text-primary">
+            {skipNudge.value}
+          </code>
+        </span>
+      </div>
+
+      <div class="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          disabled={nudgeBusy}
+          onclick={() => onAcceptSkipNudge(skipNudge)}
+          title={i18n.m.skipNudge.acceptTitle}
+          class="inline-flex h-7 items-center gap-1.5 rounded-control border border-amber-500/40 bg-amber-500/12 px-2.5 text-[11px] font-medium text-amber-300 transition-colors hover:bg-amber-500/22 disabled:opacity-50 cursor-pointer"
+        >
+          <EyeOff class="h-3 w-3" />
+          <span>{i18n.fmt(i18n.m.skipNudge.acceptBtn, { value: skipNudge.value })}</span>
+        </button>
+
+        <button
+          type="button"
+          onclick={() => onDismissSkipNudge(skipNudge)}
+          title={i18n.m.skipNudge.dismissTitle}
+          aria-label={i18n.m.skipNudge.dismissBtn}
+          class="inline-flex h-7 w-7 items-center justify-center rounded-control border border-border-subtle bg-surface/80 text-text-muted transition-colors hover:border-border-strong hover:text-primary cursor-pointer"
+        >
+          <X class="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  {/if}
 
   <!-- Optional Follow-up Strip when there are overdue applied roles (>= 5d silence) -->
   {#if followupJobs.length > 0}

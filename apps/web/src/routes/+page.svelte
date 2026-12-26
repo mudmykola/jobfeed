@@ -192,6 +192,7 @@
   let saveToastSeq = 0;
   let cleaningExpired = $state(false);
   let dismissedNudgeKeys = $state<string[]>([]);
+  let nudgesHydrated = $state(false);
   let nudgeBusy = $state(false);
   let statusWriteQueue: Promise<void> = Promise.resolve();
 
@@ -212,6 +213,7 @@
     Math.max(0, data.jobs.total - activeOptimisticSkipCount)
   );
   const activeSkipNudge = $derived.by(() => {
+    if (!nudgesHydrated) return null;
     const dismissed = new Set(dismissedNudgeKeys);
     return (
       (data.skipNudges ?? []).find(
@@ -264,6 +266,8 @@
       }
     } catch {
       // ignore storage errors
+    } finally {
+      nudgesHydrated = true;
     }
 
     const handleVisibility = () => {
