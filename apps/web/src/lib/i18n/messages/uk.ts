@@ -65,7 +65,19 @@ export const ukMessages = {
     syncFeedUpdated: 'Стрічку оновлено',
     syncSuccessFallback: 'Парсинг успішно завершено',
     syncNetErrorTitle: 'Помилка зʼєднання',
-    syncNetErrorDetail: 'Не вдалося звʼязатися з API парсингу'
+    syncNetErrorDetail: 'Не вдалося звʼязатися з API парсингу',
+    syncPopoverAria: 'Статус оновлення вакансій',
+    syncToggleTitle: 'Показати або згорнути статус парсингу',
+    syncRowQueued: 'у черзі',
+    syncRowPacing: 'pacing',
+    syncRowCooldown: '429 до {time}',
+    syncRowErrorDetails: 'Показати деталі помилки',
+    syncShowNewBtn: 'Показати +{count} нових',
+    syncCheckedSummary: 'Перевірено {found} {unit}',
+    syncNoNewSuffix: '· нових немає',
+    syncOpenLog: 'Журнал',
+    syncRetryBtn: 'Повторити',
+    syncCollapseAria: 'Згорнути панель парсингу'
   },
   feed: {
     title: 'Стрічка вакансій',

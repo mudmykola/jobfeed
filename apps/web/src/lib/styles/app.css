@@ -549,6 +549,31 @@
   animation-play-state: paused;
 }
 
+@keyframes sync-popover-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.sync-popover {
+  transform-origin: top right;
+  animation: sync-popover-enter 160ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sync-popover__auto-bar {
+  transform-origin: left center;
+  animation: skip-toast-countdown 6500ms linear forwards;
+}
+
+.sync-popover__auto-bar--paused {
+  animation-play-state: paused;
+}
+
 /* ===== Premium Shimmer Skeleton, Laser Route Progress & Brand Loaders ===== */
 @keyframes ui-skeleton-shimmer {
   0% {

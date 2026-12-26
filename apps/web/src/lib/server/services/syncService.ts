@@ -10,6 +10,13 @@ import type { ScrapeQueueMessage, ScrapeRunStatus, SourceSlug } from '@jobfeed/s
 
 export type SyncRunSummary = RecentScrapeRunSummary;
 
+export interface PlannedSyncSource {
+  source: SourceSlug;
+  expectedTasks: number;
+  delayedTasks: number;
+  cooldownUntil: number | null;
+}
+
 export interface SyncDispatchResult {
   queued: boolean;
   sourcesCount: number;
@@ -17,6 +24,7 @@ export interface SyncDispatchResult {
   mode: 'queue' | 'local-direct';
   startedAt: number;
   message: string;
+  plannedSources?: PlannedSyncSource[];
   runs?: SyncRunSummary[];
 }
 
@@ -107,6 +115,7 @@ export async function triggerManualSync(
 
   const messages: MessageSendRequest<ScrapeQueueMessage>[] = [];
   const skippedOnCooldown: string[] = [];
+  const plannedSources: PlannedSyncSource[] = [];
 
   for (const source of targetSources) {
     // При загальній ручній синхронізації не чіпаємо джерела на активному 429-cooldown;
@@ -117,6 +126,12 @@ export async function triggerManualSync(
       }
     } else if (source.cooldownUntil && source.cooldownUntil.getTime() > startedAt) {
       skippedOnCooldown.push(source.name);
+      plannedSources.push({
+        source: source.slug,
+        expectedTasks: 0,
+        delayedTasks: 0,
+        cooldownUntil: source.cooldownUntil.getTime()
+      });
       continue;
     }
 
@@ -126,10 +141,12 @@ export async function triggerManualSync(
       .filter((line) => /^https?:\/\//i.test(line));
 
     let linkedInSlot = 0;
+    let delayedTasks = 0;
     for (const targetUrl of urls) {
       const delaySeconds =
         source.slug === 'linkedin' ? Math.min(300, linkedInSlot * 60) : 0;
       if (source.slug === 'linkedin') linkedInSlot += 1;
+      if (delaySeconds > 0) delayedTasks += 1;
 
       messages.push({
         body: {
@@ -141,6 +158,15 @@ export async function triggerManualSync(
           enqueuedAt: startedAt
         },
         ...(delaySeconds > 0 ? { delaySeconds } : {})
+      });
+    }
+
+    if (urls.length > 0) {
+      plannedSources.push({
+        source: source.slug,
+        expectedTasks: urls.length,
+        delayedTasks,
+        cooldownUntil: null
       });
     }
   }
@@ -159,6 +185,7 @@ export async function triggerManualSync(
       messagesCount: messages.length,
       mode: 'queue',
       startedAt,
+      plannedSources,
       message: targetSource
         ? `Поставлено в чергу ${messages.length} URL для ${targetSources[0]?.name ?? targetSource}.`
         : `Поставлено в чергу ${messages.length} завдань парсингу${cooldownNote}.`
@@ -177,6 +204,7 @@ export async function triggerManualSync(
       messagesCount: summary.totalFound,
       mode: 'local-direct',
       startedAt,
+      plannedSources,
       message: `Знайдено ${summary.totalFound} вакансій, нових: ${summary.totalCreated}${errorHint}.`,
       runs: summary.results
     };

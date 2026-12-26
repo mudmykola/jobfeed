@@ -1,33 +1,78 @@
 <script lang="ts">
-  import { invalidateAll } from '$app/navigation';
-  import { RefreshCw } from 'lucide-svelte';
+  import { goto, invalidateAll } from '$app/navigation';
+  import { page } from '$app/state';
+  import { ChevronDown, RefreshCw } from 'lucide-svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
-  import type {
-    SyncRunBadge,
-    SyncToastState
-  } from '$lib/components/ui/toast/SyncStatusToast.svelte';
   import { useI18n } from '$lib/i18n';
+  import SyncStatusPopover, {
+    type SyncPlannedSource,
+    type SyncPopoverState,
+    type SyncRunBadge
+  } from './SyncStatusPopover.svelte';
 
   interface Props {
-    onStateChange?: (state: SyncToastState) => void;
+    onSyncingChange?: (syncing: boolean) => void;
   }
 
-  let { onStateChange }: Props = $props();
+  let { onSyncingChange }: Props = $props();
   const i18n = useI18n();
+
+  let containerEl = $state<HTMLDivElement | null>(null);
   let syncing = $state(false);
+  let popoverOpen = $state(false);
+  let popoverState = $state<SyncPopoverState | null>(null);
+  let stateToken = 0;
 
   function sleep(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));
   }
 
+  function setSyncing(next: boolean) {
+    syncing = next;
+    onSyncingChange?.(next);
+  }
+
+  function updatePopover(next: Omit<SyncPopoverState, 'token'>) {
+    popoverState = { ...next, token: ++stateToken };
+  }
+
+  function handleButtonClick() {
+    if (syncing) {
+      popoverOpen = !popoverOpen;
+      return;
+    }
+    void runSync();
+  }
+
+  async function handleShowNew() {
+    popoverOpen = false;
+    if (page.url.pathname !== '/') {
+      await goto('/');
+      return;
+    }
+    const el = document.getElementById('jobs-feed-top');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
   async function runSync() {
     if (syncing) return;
-    syncing = true;
+    setSyncing(true);
+    popoverOpen = true;
 
-    onStateChange?.({
+    updatePopover({
       phase: 'loading',
       title: i18n.m.header.syncStartingTitle,
-      detail: i18n.m.header.syncStartingDetail
+      detail: i18n.m.header.syncStartingDetail,
+      completedTasks: 0,
+      expectedTasks: 0,
+      totalFound: 0,
+      totalCreated: 0,
+      plannedSources: [],
+      runs: []
     });
 
     try {
@@ -39,15 +84,24 @@
         mode?: 'queue' | 'local-direct';
         startedAt?: number;
         message?: string;
+        plannedSources?: SyncPlannedSource[];
         runs?: SyncRunBadge[];
         error?: string;
       };
 
+      const plannedSources = data.plannedSources ?? [];
+
       if (!response.ok) {
-        onStateChange?.({
+        updatePopover({
           phase: 'error',
           title: i18n.m.header.syncErrorTitle,
-          detail: data.error ?? data.message ?? i18n.m.header.syncErrorFallback
+          detail: data.error ?? data.message ?? i18n.m.header.syncErrorFallback,
+          completedTasks: 0,
+          expectedTasks: 0,
+          totalFound: 0,
+          totalCreated: 0,
+          plannedSources,
+          runs: []
         });
         return;
       }
@@ -63,7 +117,7 @@
         let lastCreated = 0;
 
         for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-          onStateChange?.({
+          updatePopover({
             phase: 'loading',
             title: i18n.m.header.syncBgTitle,
             detail:
@@ -77,7 +131,12 @@
                     total: expectedTasks,
                     unit: tasksUnit
                   }),
-            runs: lastRuns.length > 0 ? lastRuns : undefined
+            completedTasks: lastCompleted,
+            expectedTasks,
+            totalFound: lastFound,
+            totalCreated: lastCreated,
+            plannedSources,
+            runs: lastRuns
           });
 
           await sleep(1600);
@@ -105,12 +164,13 @@
         }
 
         await invalidateAll();
+        popoverOpen = true;
 
         if (lastRuns.length > 0) {
           const allDone = lastCompleted >= expectedTasks;
           const jobsUnit = i18n.plural(lastFound, i18n.m.common.plurals.jobsAcc);
-          onStateChange?.({
-            phase: 'success',
+          updatePopover({
+            phase: allDone ? 'success' : 'partial',
             title: allDone ? i18n.m.header.syncDoneTitle : i18n.m.header.syncPartialTitle,
             detail: allDone
               ? i18n.fmt(i18n.m.header.syncDoneDetail, {
@@ -122,49 +182,124 @@
                   found: lastFound,
                   created: lastCreated
                 }),
+            completedTasks: lastCompleted,
+            expectedTasks,
+            totalFound: lastFound,
+            totalCreated: lastCreated,
+            plannedSources,
             runs: lastRuns
           });
         } else {
-          onStateChange?.({
-            phase: 'success',
+          updatePopover({
+            phase: 'partial',
             title: i18n.m.header.syncQueuedTitle,
             detail: i18n.fmt(i18n.m.header.syncQueuedDetail, {
               total: expectedTasks,
               unit: tasksUnit
-            })
+            }),
+            completedTasks: 0,
+            expectedTasks,
+            totalFound: 0,
+            totalCreated: 0,
+            plannedSources,
+            runs: []
           });
         }
         return;
       }
 
+      const directRuns = data.runs ?? [];
+      const totalFound = directRuns.reduce((sum, r) => sum + r.jobsFound, 0);
+      const totalCreated = directRuns.reduce((sum, r) => sum + r.jobsCreated, 0);
       await invalidateAll();
-      onStateChange?.({
+      popoverOpen = true;
+
+      updatePopover({
         phase: 'success',
         title: i18n.m.header.syncFeedUpdated,
         detail: data.message ?? i18n.m.header.syncSuccessFallback,
-        runs: data.runs
+        completedTasks: directRuns.length,
+        expectedTasks: Math.max(directRuns.length, plannedSources.length),
+        totalFound,
+        totalCreated,
+        plannedSources,
+        runs: directRuns
       });
     } catch {
-      onStateChange?.({
+      popoverOpen = true;
+      updatePopover({
         phase: 'error',
         title: i18n.m.header.syncNetErrorTitle,
-        detail: i18n.m.header.syncNetErrorDetail
+        detail: i18n.m.header.syncNetErrorDetail,
+        completedTasks: 0,
+        expectedTasks: 0,
+        totalFound: 0,
+        totalCreated: 0,
+        plannedSources: [],
+        runs: []
       });
     } finally {
-      syncing = false;
+      setSyncing(false);
     }
   }
+
+  $effect(() => {
+    if (!popoverOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!containerEl) return;
+      if (!containerEl.contains(event.target as Node)) {
+        popoverOpen = false;
+      }
+    };
+
+    const handleKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        popoverOpen = false;
+      }
+    };
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeydown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeydown);
+    };
+  });
 </script>
 
-<Button
-  variant="primary"
-  size="sm"
-  class="header-sync {syncing ? 'header-sync--loading' : ''}"
-  onclick={runSync}
-  disabled={syncing}
->
-  <RefreshCw class="header-sync__icon h-3.5 w-3.5 {syncing ? 'header-sync__icon--spinning animate-spin' : ''}" />
-  <span class="header-sync__label">
-    {syncing ? i18n.m.header.syncingLabel : i18n.m.header.syncLabel}
-  </span>
-</Button>
+<div bind:this={containerEl} class="header-sync-wrap relative">
+  <Button
+    variant="primary"
+    size="sm"
+    aria-haspopup="dialog"
+    aria-expanded={popoverOpen}
+    title={syncing ? i18n.m.header.syncToggleTitle : undefined}
+    class="header-sync {syncing ? 'header-sync--loading' : ''}"
+    onclick={handleButtonClick}
+  >
+    <RefreshCw
+      class="header-sync__icon h-3.5 w-3.5 {syncing ? 'header-sync__icon--spinning animate-spin' : ''}"
+    />
+    <span class="header-sync__label">
+      {syncing ? i18n.m.header.syncingLabel : i18n.m.header.syncLabel}
+    </span>
+    {#if syncing && popoverState && popoverState.expectedTasks > 0}
+      <span class="rounded bg-white/18 px-1 py-0.2 font-mono tabular-nums text-[10px] leading-4">
+        {Math.min(popoverState.completedTasks, popoverState.expectedTasks)}/{popoverState.expectedTasks}
+      </span>
+      <ChevronDown
+        class="h-3 w-3 opacity-80 transition-transform {popoverOpen ? 'rotate-180' : ''}"
+      />
+    {/if}
+  </Button>
+
+  <SyncStatusPopover
+    open={popoverOpen}
+    state={popoverState}
+    onClose={() => (popoverOpen = false)}
+    onShowNew={handleShowNew}
+    onRetry={() => void runSync()}
+    onAutoDismiss={() => (popoverOpen = false)}
+  />
+</div>
