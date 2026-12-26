@@ -224,6 +224,7 @@ export interface JobsFilterParams {
   sort?: JobSort;
   minScore?: number | null;
   since?: number | null;
+  day?: string | null;
   showShielded?: boolean;
   page?: number;
   pageSize?: number;
@@ -236,6 +237,11 @@ export interface TrackerFunnelBreakdown {
   offer: number;
 }
 
+export interface CalendarDayStat {
+  jobs: number;
+  applied: number;
+}
+
 export interface JobsStats {
   total: number;
   addedLast24h: number;
@@ -244,6 +250,7 @@ export interface JobsStats {
   bySource: Record<SourceSlug, number>;
   byTag: Record<string, number>;
   dailyTrend: number[];
+  calendarByDay?: Record<string, CalendarDayStat>;
   medianSalaryUsd: number | null;
   salarySampleCount: number;
   dbLatencyMs: number;

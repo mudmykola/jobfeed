@@ -3,6 +3,7 @@
   import {
     computeSavedAging,
     findFreshBoundaryIndex,
+    type CalendarDayStat,
     type FreshnessLevel,
     type JobRecord,
     type JobSort,
@@ -31,6 +32,7 @@
   import JobCard from '../card/JobCard.svelte';
   import JobsListSkeleton from '../skeleton/JobsListSkeleton.svelte';
   import JobsCompactSection from './JobsCompactSection.svelte';
+  import JobsCalendarPopover from './JobsCalendarPopover.svelte';
   import JobsEmptyState from './JobsEmptyState.svelte';
   import JobsFreshBanner from './JobsFreshBanner.svelte';
   import JobsInboxZeroHub from './JobsInboxZeroHub.svelte';
@@ -59,6 +61,8 @@
     activeSourcesCount?: number;
     sourcesCount?: number;
     lastRunAt?: Date | null;
+    calendarByDay?: Record<string, CalendarDayStat>;
+    selectedDay?: string | null;
     cleaningExpired?: boolean;
     focusedIndex: number;
     selectedJobId?: number | null;
@@ -93,6 +97,7 @@
     onMarkAllSeen?: () => void;
     onUndoMarkAllSeen?: () => void;
     onSelectFreshSource?: (source: SourceSlug) => void;
+    onSelectDay?: (day: string | null) => void;
     onPageChange: (nextPage: number) => void;
     onPageSizeChange: (nextSize: number) => void;
     onResetFilters: () => void;
@@ -117,6 +122,8 @@
     activeSourcesCount = 0,
     sourcesCount = 0,
     lastRunAt = null,
+    calendarByDay = {},
+    selectedDay = null,
     cleaningExpired = false,
     focusedIndex,
     selectedJobId = null,
@@ -151,6 +158,7 @@
     onMarkAllSeen,
     onUndoMarkAllSeen,
     onSelectFreshSource,
+    onSelectDay,
     onPageChange,
     onPageSizeChange,
     onResetFilters,
@@ -276,6 +284,10 @@
             <ChevronRight class="h-3.5 w-3.5" />
           </button>
         </div>
+      {/if}
+
+      {#if onSelectDay}
+        <JobsCalendarPopover {calendarByDay} {selectedDay} {onSelectDay} />
       {/if}
 
       <button

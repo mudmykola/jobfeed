@@ -530,6 +530,15 @@ export async function getJobsList(
     );
   }
 
+  const dayRange = parseUtcDayRange(filters.day);
+  if (dayRange !== null) {
+    const [dayStartMs, dayEndMs] = dayRange;
+    enriched = enriched.filter((item) => {
+      const ts = item.createdAt.getTime();
+      return ts >= dayStartMs && ts < dayEndMs;
+    });
+  }
+
   const applyTieredRanking = !filters.status || filters.status === 'all';
   if (filters.status === 'saved' && sort === 'newest') {
     enriched = [...enriched].sort((a, b) => compareShortlistPriority(a, b));
@@ -672,9 +681,37 @@ export interface ActiveJobStatRow {
   salaryMax: number | null;
   currency: Currency | null;
   createdAt: Date;
+  appliedAt?: Date | null;
 }
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+const CALENDAR_WINDOW_DAYS = 35;
+
+export function toUtcDayKey(ms: number): string {
+  const d = new Date(ms);
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+export function parseUtcDayRange(day: string | null | undefined): [number, number] | null {
+  if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const parts = day.split('-').map(Number);
+  const year = parts[0]!;
+  const month = parts[1]!;
+  const date = parts[2]!;
+  const startMs = Date.UTC(year, month - 1, date);
+  const check = new Date(startMs);
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== date
+  ) {
+    return null;
+  }
+  return [startMs, startMs + ONE_DAY_MS];
+}
 
 function toUsdMidpointSalary(row: {
   salaryMin: number | null;
@@ -728,6 +765,8 @@ export function summarizeActiveJobsForStats(
     nowDate.getUTCDate()
   );
   const dailyTrend = [0, 0, 0, 0, 0, 0, 0];
+  const calendarStartUtcMs = startOfTodayUtcMs - (CALENDAR_WINDOW_DAYS - 1) * ONE_DAY_MS;
+  const calendarByDay: Record<string, { jobs: number; applied: number }> = {};
 
   let addedLast24h = 0;
   let savedCount = 0;
@@ -745,6 +784,23 @@ export function summarizeActiveJobsForStats(
     const bucketIndex = createdMs >= startOfTodayUtcMs ? 6 : 5 - dayDiff;
     if (bucketIndex >= 0 && bucketIndex < 7) {
       dailyTrend[bucketIndex] = (dailyTrend[bucketIndex] ?? 0) + 1;
+    }
+
+    if (createdMs >= calendarStartUtcMs && createdMs < startOfTodayUtcMs + ONE_DAY_MS) {
+      const key = toUtcDayKey(createdMs);
+      const entry = calendarByDay[key] ?? { jobs: 0, applied: 0 };
+      entry.jobs += 1;
+      calendarByDay[key] = entry;
+    }
+
+    if (row.appliedAt) {
+      const appliedMs = row.appliedAt.getTime();
+      if (appliedMs >= calendarStartUtcMs && appliedMs < startOfTodayUtcMs + ONE_DAY_MS) {
+        const key = toUtcDayKey(appliedMs);
+        const entry = calendarByDay[key] ?? { jobs: 0, applied: 0 };
+        entry.applied += 1;
+        calendarByDay[key] = entry;
+      }
     }
 
     if (trackerSet.has(row.status)) {
@@ -780,6 +836,7 @@ export function summarizeActiveJobsForStats(
     bySource,
     byTag: countTagsFromRows(rows),
     dailyTrend,
+    calendarByDay,
     medianSalaryUsd,
     salarySampleCount: salarySamples.length
   };
@@ -801,7 +858,8 @@ export async function getJobsStats(
             salaryMin: jobs.salaryMin,
             salaryMax: jobs.salaryMax,
             currency: jobs.currency,
-            createdAt: jobs.createdAt
+            createdAt: jobs.createdAt,
+            appliedAt: userJobStates.appliedAt
           })
           .from(jobs)
           .leftJoin(
@@ -824,7 +882,8 @@ export async function getJobsStats(
               salaryMin: r.salaryMin,
               salaryMax: r.salaryMax,
               currency: r.currency,
-              createdAt: r.createdAt
+              createdAt: r.createdAt,
+              appliedAt: r.appliedAt
             }))
           )
       : db

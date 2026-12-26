@@ -123,6 +123,20 @@ export const ukMessages = {
       followupTitle: 'Потребують follow-up ({count})',
       followupAllLink: 'У Канбан'
     },
+    calendar: {
+      triggerAria: 'Календар вакансій по днях',
+      triggerTitle: 'Календар активності по днях',
+      activeTitle: 'Фільтр за датою: {date} (клік — змінити)',
+      popoverAria: 'Календар вакансій за останні 5 тижнів',
+      title: 'Календар вакансій',
+      windowSummary: '{jobs} вак. · {applied} відг. за 5 тиж.',
+      clearDay: 'Скинути фільтр дати',
+      allDays: 'Усі дні',
+      appliedCount: '{count} відг.',
+      less: 'Менше',
+      more: 'Більше',
+      appliedLegend: 'відгук'
+    },
     emptyFilteredTitle: 'За обраними фільтрами вакансій не знайдено',
     emptyDefaultTitle: 'Стрічка вакансій поки порожня',
     emptyFilteredDesc: 'Спробуй послабити фільтри за зарплатою, тегами чи джерелами.',
