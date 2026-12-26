@@ -65,7 +65,19 @@ export const enMessages: MessageDict = {
     syncFeedUpdated: 'Feed updated',
     syncSuccessFallback: 'Scrape completed successfully',
     syncNetErrorTitle: 'Connection error',
-    syncNetErrorDetail: 'Could not reach the sync API'
+    syncNetErrorDetail: 'Could not reach the sync API',
+    syncPopoverAria: 'Job sync status',
+    syncToggleTitle: 'Show or collapse sync status',
+    syncRowQueued: 'queued',
+    syncRowPacing: 'pacing',
+    syncRowCooldown: '429 until {time}',
+    syncRowErrorDetails: 'Show error details',
+    syncShowNewBtn: 'Show +{count} new',
+    syncCheckedSummary: 'Checked {found} {unit}',
+    syncNoNewSuffix: '· no new jobs',
+    syncOpenLog: 'Run log',
+    syncRetryBtn: 'Retry',
+    syncCollapseAria: 'Collapse sync panel'
   },
   feed: {
     title: 'Job Feed',

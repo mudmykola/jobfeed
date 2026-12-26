@@ -8,9 +8,6 @@
   import { Cloud, Moon, Shield, Sun, UserCheck, UserCog } from 'lucide-svelte';
   import ProfileDrawer from '$lib/components/profile/ProfileDrawer.svelte';
   import RouteProgressBar from '$lib/components/ui/loader/RouteProgressBar.svelte';
-  import SyncStatusToast, {
-    type SyncToastState
-  } from '$lib/components/ui/toast/SyncStatusToast.svelte';
   import HeaderLogo from './HeaderLogo.svelte';
   import HeaderNav from './HeaderNav.svelte';
   import HeaderSearch from './HeaderSearch.svelte';
@@ -28,7 +25,7 @@
 
   let isDark = $state(true);
   let profileDrawerOpen = $state(false);
-  let syncToast = $state<SyncToastState | null>(null);
+  let isSyncing = $state(false);
 
   const activeShieldCount = $derived.by(() => {
     if (!profile) return 0;
@@ -58,7 +55,7 @@
 <header class="app-header sticky top-0 z-30 border-b border-border-subtle bg-canvas/90 backdrop-blur-md">
   <div class="app-header__inner mx-auto flex max-w-9xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 2xl:px-8">
     <div class="app-header__brand flex items-center gap-4">
-      <HeaderLogo isSyncing={syncToast?.phase === 'loading'} />
+      <HeaderLogo {isSyncing} />
       <div class="app-header__nav-desktop hidden md:block">
         <HeaderNav trackerCount={workspace?.trackerCount ?? 0} />
       </div>
@@ -100,7 +97,7 @@
         {/if}
       </button>
 
-      <HeaderSyncButton onStateChange={(next) => (syncToast = next)} />
+      <HeaderSyncButton onSyncingChange={(next) => (isSyncing = next)} />
 
       <div
         class="app-header__lang inline-flex h-8 items-center rounded-control border border-border-subtle bg-surface p-0.5 text-[11px] font-medium"
@@ -148,7 +145,7 @@
     <HeaderNav trackerCount={workspace?.trackerCount ?? 0} />
   </div>
 
-  {#if syncToast?.phase === 'loading'}
+  {#if isSyncing}
     <div class="app-header__preloader pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-accent/15">
       <div class="app-header__preloader-bar h-full w-1/3 bg-gradient-to-r from-transparent via-accent to-sky-400"></div>
     </div>
@@ -156,11 +153,6 @@
     <RouteProgressBar active={Boolean(navigating.to)} />
   {/if}
 </header>
-
-<SyncStatusToast
-  toast={syncToast}
-  onDismiss={() => (syncToast = null)}
-/>
 
 <ProfileDrawer
   open={profileDrawerOpen}
