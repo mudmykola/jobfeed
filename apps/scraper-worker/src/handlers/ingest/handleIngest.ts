@@ -1,5 +1,6 @@
 import type { NormalizedJob, SourceSlug } from '@jobfeed/shared';
 import { SOURCE_SLUGS } from '@jobfeed/shared';
+import { broadcastScrapeRunEvent } from '../../durable/FeedRealtimeHub.ts';
 import { getParser } from '../../parsers/core/parserRegistry.ts';
 import { requireBearerToken } from '../../services/auth/verifyBearerToken.ts';
 import {
@@ -11,6 +12,7 @@ import { saveParsedJobs } from '../../services/storage/saveParsedJobs.ts';
 export interface IngestEnv {
   DB: D1Database;
   JOBFEED_DEDUP_KV: KVNamespace;
+  FEED_REALTIME_HUB?: DurableObjectNamespace;
   INGEST_TOKEN?: string;
 }
 
@@ -105,6 +107,15 @@ export async function handleIngest(request: Request, env: IngestEnv): Promise<Re
   });
 
   await markJobsSeenInKv(env.JOBFEED_DEDUP_KV, uniqueJobs);
+  await broadcastScrapeRunEvent(env.FEED_REALTIME_HUB, {
+    type: 'scrape_run',
+    source: body.source,
+    status: 'success',
+    jobsFound: collected.length,
+    jobsCreated: saved.jobsCreated,
+    durationMs,
+    finishedAt: Date.now()
+  });
 
   return Response.json({
     ok: true,

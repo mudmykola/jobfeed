@@ -8,8 +8,9 @@
 
 ## Основні можливості
 
-- **Мультиджерельний автозбір 24/7 та нічний Data Retention GC:**
+- **Мультиджерельний автозбір 24/7, WebSocket Realtime та нічний Data Retention GC:**
   - Погодинний Cron-тригер (`0 * * * *`) із гнучким інтервалом і захистом від rate-limit (`sync_interval_minutes`, `cooldown_until`) для кожного джерела: **Djinni** (HTML), **DOU** (RSS через `rss2json` або прямий `/ingest`), **Happy Monday** (HTML + дотягування повного опису), **LinkedIn** (через JSearch API + pacing-затримки в черзі).
+  - **Realtime WebSocket Push (Cloudflare Durable Objects + Hibernation API):** `FeedRealtimeHub` (`$0/міс` на Free Plan із 0 GB-s у простої) миттєво доставляє оновлення `scrape_run` у браузер через same-origin проксі `wss://jobfeed.pp.ua/api/live` (Service Binding) — картка «Оновлення» показує живий прогрес, має кнопку швидкого запуску `↻` і тихо підтягує нові вакансії (або показує pill `+N нових` без стрибка скролу).
   - Окремий нічний Cron-тригер (`0 3 * * *`) для безпечного батчевого **Data Retention & Garbage Collection** (`runDatabaseGc`):
     - компактування важких `jobs.full_description` (`> 30 днів` для неактивних `new`/`hidden`/`rejected`, не зачіпаючи `saved`/`applied`/`interview`/`offer` і `manual`);
     - помісячна агрегація у `retention_rollups` перед видаленням логів `scrape_runs` (`> 14 днів`) та старих `hidden`-скіпів (`> 90 днів`, 2-фазний soft→hard delete із 7-денним grace period);

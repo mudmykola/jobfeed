@@ -12,6 +12,7 @@
     accentColor?: string;
     valueClass?: string;
     icon?: Snippet;
+    headerAction?: Snippet;
     valueSlot?: Snippet;
     extra?: Snippet;
     middle?: Snippet;
@@ -29,6 +30,7 @@
     accentColor = 'var(--accent)',
     valueClass = '',
     icon,
+    headerAction,
     valueSlot,
     extra,
     middle,
@@ -55,6 +57,9 @@
         <span class="stat-card__hint font-mono tabular-nums text-[11px] transition-colors {hintClass}">
           {hint}
         </span>
+      {/if}
+      {#if headerAction}
+        {@render headerAction()}
       {/if}
       {#if showArrow}
         <ArrowUpRight

@@ -8,6 +8,7 @@ declare global {
         DB: D1Database;
         JOBFEED_DEDUP_KV?: KVNamespace;
         SCRAPE_QUEUE?: Queue<ScrapeQueueMessage>;
+        SCRAPER_WORKER?: Fetcher;
         SLACK_WEBHOOK_URL?: string;
         WEB_APP_URL?: string;
         AMPLITUDE_API_KEY?: string;
