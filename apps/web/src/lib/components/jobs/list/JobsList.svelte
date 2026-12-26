@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import {
     computeSavedAging,
     findFreshBoundaryIndex,
@@ -96,6 +97,7 @@
     onPageSizeChange: (nextSize: number) => void;
     onResetFilters: () => void;
     onOpenShortcuts: () => void;
+    quickStartSlot?: Snippet;
   }
 
   let {
@@ -152,7 +154,8 @@
     onPageChange,
     onPageSizeChange,
     onResetFilters,
-    onOpenShortcuts
+    onOpenShortcuts,
+    quickStartSlot
   }: Props = $props();
 
   const i18n = useI18n();
@@ -346,6 +349,10 @@
         </a>
       </div>
     </div>
+  {/if}
+
+  {#if quickStartSlot}
+    {@render quickStartSlot()}
   {/if}
 
   <JobsFreshBanner

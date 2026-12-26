@@ -6,7 +6,7 @@
     type WorkspaceSummary
   } from '@jobfeed/shared';
   import { Cloud, Moon, Shield, Sun, UserCheck, UserCog } from 'lucide-svelte';
-  import ProfileDrawer from '$lib/components/profile/ProfileDrawer.svelte';
+  import ProfileDrawer, { type ProfileTab } from '$lib/components/profile/ProfileDrawer.svelte';
   import RouteProgressBar from '$lib/components/ui/loader/RouteProgressBar.svelte';
   import HeaderLogo from './HeaderLogo.svelte';
   import HeaderNav from './HeaderNav.svelte';
@@ -26,7 +26,18 @@
 
   let isDark = $state(true);
   let profileDrawerOpen = $state(false);
+  let profileInitialTab = $state<ProfileTab | null>(null);
   let isSyncing = $state(false);
+
+  $effect(() => {
+    const handleOpenProfile = (event: Event) => {
+      const custom = event as CustomEvent<{ tab?: ProfileTab }>;
+      profileInitialTab = custom.detail?.tab ?? null;
+      profileDrawerOpen = true;
+    };
+    window.addEventListener('jobfeed:open-profile', handleOpenProfile);
+    return () => window.removeEventListener('jobfeed:open-profile', handleOpenProfile);
+  });
 
   const activeShieldCount = $derived.by(() => {
     if (!profile) return 0;
@@ -110,7 +121,10 @@
         aria-expanded={profileDrawerOpen}
         aria-label={profileButtonLabel}
         title={profileButtonTooltip}
-        onclick={() => (profileDrawerOpen = true)}
+        onclick={() => {
+          profileInitialTab = null;
+          profileDrawerOpen = true;
+        }}
         class="app-header__profile-btn {profile || workspace ? 'app-header__profile-btn--active' : ''} inline-flex h-8 items-center justify-center gap-1.5 rounded-control border border-border-subtle bg-surface text-xs font-medium text-secondary transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 cursor-pointer {activeShieldCount > 0 ? 'px-2' : 'w-8'}"
       >
         <span class="relative inline-flex items-center justify-center">
@@ -161,5 +175,9 @@
   open={profileDrawerOpen}
   {profile}
   {workspace}
-  onClose={() => (profileDrawerOpen = false)}
+  initialTab={profileInitialTab}
+  onClose={() => {
+    profileDrawerOpen = false;
+    profileInitialTab = null;
+  }}
 />
