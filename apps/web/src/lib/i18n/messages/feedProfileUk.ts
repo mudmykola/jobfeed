@@ -59,7 +59,9 @@ export const feedProfileUk = {
     relevance50: '≥ 50% (релевантні)',
     relevance70: '≥ 70% (точний стек)',
     statusLabel: 'Статус',
-    statusAllActive: 'Усі активні'
+    statusAllActive: 'Усі активні',
+    advancedTitle: 'Додаткові фільтри',
+    advancedHint: 'Досвід · Формат · ЗП · Статус'
   },
   stats: {
     sectionAria: 'Статистика стрічки',
