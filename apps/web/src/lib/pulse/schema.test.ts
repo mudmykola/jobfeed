@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizePathForAnalytics } from './events';
+import { sanitizePathForAnalytics } from './schema';
 
 describe('analytics events helpers', () => {
   it('strips query parameters and fragments from paths to prevent syncKey leakage', () => {

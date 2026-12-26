@@ -28,7 +28,7 @@
   import ManualJobModal from '$lib/components/tracker/ManualJobModal.svelte';
   import SeoHead from '$lib/components/seo/SeoHead.svelte';
   import TrackerBoard from '$lib/components/tracker/TrackerBoard.svelte';
-  import { trackEvent } from '$lib/analytics/amplitude';
+  import { trackEvent } from '$lib/pulse/client';
   import BentoKpiRow from '$lib/components/tracker/bento/BentoKpiRow.svelte';
   import TrackerFunnelTab from '$lib/components/tracker/bento/TrackerFunnelTab.svelte';
   import TrackerOverviewTab from '$lib/components/tracker/bento/TrackerOverviewTab.svelte';

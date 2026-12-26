@@ -4,7 +4,7 @@ import {
   isAllowedTelemetryOrigin,
   prepareAmplitudePayload,
   resolveAmplitudeEndpoint
-} from './telemetryProxy';
+} from './relay';
 
 describe('telemetryProxy', () => {
   it('defaults to EU data residency and supports explicit US override', () => {
@@ -14,7 +14,7 @@ describe('telemetryProxy', () => {
   });
 
   it('allows only same-origin requests and blocks cross-origin or headerless abuse', () => {
-    const targetUrl = new URL('https://jobfeed.pp.ua/api/telemetry');
+    const targetUrl = new URL('https://jobfeed.pp.ua/api/pulse');
 
     const sameOriginReq = new Request(targetUrl, {
       method: 'POST',

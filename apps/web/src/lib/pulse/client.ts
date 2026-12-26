@@ -1,5 +1,5 @@
-import type { AnalyticsEventMap, AnalyticsEventName } from './events';
-import { trackGa4Event } from './ga4';
+import type { AnalyticsEventMap, AnalyticsEventName } from './schema';
+import { trackGa4Event } from './stream';
 
 interface QueuedEvent {
   name: AnalyticsEventName;
@@ -39,7 +39,7 @@ async function loadAndBootSdk() {
   try {
     const mod = await import('@amplitude/analytics-browser');
     mod.init(PROXY_PLACEHOLDER_KEY, currentUserId, {
-      serverUrl: `${window.location.origin}/api/telemetry`,
+      serverUrl: `${window.location.origin}/api/pulse`,
       autocapture: false,
       flushIntervalMillis: 2500,
       flushQueueSize: 15,

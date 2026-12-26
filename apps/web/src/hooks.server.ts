@@ -22,7 +22,7 @@ function normalizeParam(value: unknown): string | number | bigint | Uint8Array |
   ) {
     return value;
   }
-  return String(value);
+  return JSON.stringify(value);
 }
 
 async function getDevLocalD1(): Promise<D1Database> {
@@ -38,6 +38,7 @@ async function getDevLocalD1(): Promise<D1Database> {
         get(...params: unknown[]): Record<string, unknown> | undefined;
         run(...params: unknown[]): { changes: number | bigint; lastInsertRowid: number | bigint };
         setReturnArrays?: (enabled: boolean) => void;
+        columns?: () => Array<{ name: string }>;
       };
     };
   };
@@ -48,6 +49,7 @@ async function getDevLocalD1(): Promise<D1Database> {
   const dbPath = path.resolve(process.cwd(), '../../.wrangler/state/local-d1.sqlite');
   const sqlite = new DatabaseSync(dbPath);
   sqlite.exec('PRAGMA foreign_keys = ON;');
+  sqlite.exec('PRAGMA busy_timeout = 5000;');
 
   const createStatement = (sqlText: string, boundParams: unknown[] = []): D1PreparedStatement => {
     const stmtProxy = {
@@ -100,6 +102,10 @@ async function getDevLocalD1(): Promise<D1Database> {
         if (typeof stmt.setReturnArrays === 'function') {
           stmt.setReturnArrays(true);
           const rows = stmt.all(...boundParams) as unknown as T[];
+          if (options?.columnNames && typeof stmt.columns === 'function') {
+            const cols = stmt.columns().map((c) => c.name) as unknown as T;
+            return [cols, ...rows];
+          }
           return rows;
         }
         const rows = stmt.all(...boundParams);
@@ -217,6 +223,7 @@ export const handleError: HandleServerError = ({ error, event, status, message }
       : '';
 
   if (status >= 500) {
+    console.error(`[jobfeed-web] HTTP ${status} ${event.request.method} ${event.url.pathname}`, error);
     const webhookUrl = event.platform?.env?.SLACK_WEBHOOK_URL;
     const kv = event.platform?.env?.JOBFEED_DEDUP_KV;
 
@@ -252,6 +259,11 @@ export const handleError: HandleServerError = ({ error, event, status, message }
   }
 
   return {
-    message: status >= 500 ? 'Внутрішня помилка сервера' : message
+    message:
+      status >= 500
+        ? import.meta.env.DEV
+          ? errMsg || message || 'Внутрішня помилка сервера'
+          : 'Внутрішня помилка сервера'
+        : message
   };
 };
