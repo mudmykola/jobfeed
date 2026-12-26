@@ -4,6 +4,7 @@
   import { navigating } from '$app/state';
   import { initAnalytics, setAnalyticsUser, trackEvent } from '$lib/analytics/amplitude';
   import { initClarity, setClarityTags, setClarityUser } from '$lib/analytics/clarity';
+  import { initGtm, setGtmUser } from '$lib/analytics/gtm';
   import { sanitizePathForAnalytics } from '$lib/analytics/events';
   import Header from '$lib/components/header/Header.svelte';
   import DashboardSkeleton from '$lib/components/jobs/skeleton/DashboardSkeleton.svelte';
@@ -41,12 +42,17 @@
         has_profile: Boolean(data.profile)
       }
     });
+    initGtm({
+      containerId: data.gtmContainerId,
+      userId: data.workspace?.id ?? null
+    });
   });
 
   $effect(() => {
     const wsId = data.workspace?.id ?? null;
     setAnalyticsUser(wsId);
     setClarityUser(wsId);
+    setGtmUser(wsId);
   });
 
   $effect(() => {
