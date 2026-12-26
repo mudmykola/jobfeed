@@ -171,6 +171,7 @@
 {#if open && syncState}
   <div
     role="dialog"
+    tabindex="-1"
     aria-label={i18n.m.header.syncPopoverAria}
     onmouseenter={() => (hovered = true)}
     onmouseleave={() => (hovered = false)}
