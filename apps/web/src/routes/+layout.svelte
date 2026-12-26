@@ -3,6 +3,7 @@
   import { afterNavigate } from '$app/navigation';
   import { navigating } from '$app/state';
   import { initAnalytics, setAnalyticsUser, trackEvent } from '$lib/analytics/amplitude';
+  import { initClarity, setClarityTags, setClarityUser } from '$lib/analytics/clarity';
   import { sanitizePathForAnalytics } from '$lib/analytics/events';
   import Header from '$lib/components/header/Header.svelte';
   import DashboardSkeleton from '$lib/components/jobs/skeleton/DashboardSkeleton.svelte';
@@ -31,16 +32,36 @@
       enabled: data.analyticsEnabled,
       userId: data.workspace?.id ?? null
     });
+    initClarity({
+      projectId: data.clarityProjectId,
+      userId: data.workspace?.id ?? null,
+      tags: {
+        locale: data.locale,
+        theme: themeController.mode,
+        has_profile: Boolean(data.profile)
+      }
+    });
   });
 
   $effect(() => {
-    setAnalyticsUser(data.workspace?.id ?? null);
+    const wsId = data.workspace?.id ?? null;
+    setAnalyticsUser(wsId);
+    setClarityUser(wsId);
+  });
+
+  $effect(() => {
+    setClarityTags({
+      locale: data.locale,
+      theme: themeController.mode,
+      has_profile: Boolean(data.profile)
+    });
   });
 
   afterNavigate(({ to }) => {
     const cleanPath = sanitizePathForAnalytics(to?.url.pathname ?? '/');
     if (cleanPath === lastTrackedPathname) return;
     lastTrackedPathname = cleanPath;
+    setClarityTags({ route: cleanPath });
     trackEvent('page_viewed', {
       path: cleanPath,
       locale: data.locale,

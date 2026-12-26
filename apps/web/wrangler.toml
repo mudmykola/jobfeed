@@ -11,6 +11,7 @@ routes = [
 [vars]
 WEB_APP_URL = "https://jobfeed.pp.ua"
 AMPLITUDE_SERVER_ZONE = "US"
+CLARITY_PROJECT_ID = "zz3qr93u0n"
 
 [assets]
 binding = "ASSETS"
