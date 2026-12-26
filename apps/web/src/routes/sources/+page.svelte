@@ -95,7 +95,7 @@
       const unitShort = i18n.m.sources.intervalsShort[minutes] ?? `${minutes}m`;
       sourceFeedback = {
         ...sourceFeedback,
-        [source.slug]: `Cron: ${unitShort} ✓`
+        [source.slug]: i18n.fmt(i18n.m.sources.scheduleSaved, { unit: unitShort })
       };
       await invalidateAll();
     }

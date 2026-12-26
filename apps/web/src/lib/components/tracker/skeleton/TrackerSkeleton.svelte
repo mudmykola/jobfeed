@@ -1,11 +1,14 @@
 <script lang="ts">
   import Skeleton from '$lib/components/ui/skeleton/Skeleton.svelte';
+  import { useI18n } from '$lib/i18n';
+
+  const i18n = useI18n();
 </script>
 
 <div
   class="tracker-skeleton flex flex-col gap-3 lg:h-[calc(100vh-92px)] lg:overflow-hidden"
   role="status"
-  aria-label="Завантаження трекера та аналітики"
+  aria-label={i18n.m.tracker.loadingAria}
 >
   <!-- Command Header -->
   <div class="flex shrink-0 flex-wrap items-center justify-between gap-2">
