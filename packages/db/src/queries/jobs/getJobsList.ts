@@ -84,16 +84,18 @@ export function isProcessedJobStatus(status: JobStatus): boolean {
 }
 
 /**
- * 3-рівневий пріоритет стрічки:
- * 0 — свіжі активні (new/saved, <= 7 днів) -> завжди зверху
- * 1 — старіші активні (new/saved, > 7 днів) -> середина
- * 2 — вже опрацьовані (applied/interview/offer/rejected) -> завжди вниз
+ * 4-рівневий пріоритет основної стрічки:
+ * 0 — свіжі нерозібрані (new, <= 7 днів) -> абсолютний пріоритет зверху
+ * 1 — старіші нерозібрані (new, > 7 днів) -> далі у потоці
+ * 2 — шортлист (saved) -> завжди після new (Топ -> Застарілі -> Свіжі)
+ * 3 — вже опрацьовані (applied/interview/offer/rejected) -> завжди вниз
  */
 export function getFeedPriorityTier(
   job: Pick<JobRecord, 'status' | 'publishedAt' | 'createdAt'>,
   nowMs = Date.now()
-): 0 | 1 | 2 {
-  if (isProcessedJobStatus(job.status)) return 2;
+): 0 | 1 | 2 | 3 {
+  if (isProcessedJobStatus(job.status)) return 3;
+  if (job.status === 'saved') return 2;
 
   const staleCutoffMs = nowMs - STALE_FEED_DAYS * 24 * 60 * 60 * 1000;
   const freshestTs = Math.max(job.createdAt.getTime(), job.publishedAt.getTime());
@@ -125,8 +127,12 @@ export function sortJobsForFeed(
 
   return [...items].sort((a, b) => {
     if (applyTiered) {
-      const tierDiff = getFeedPriorityTier(a, nowMs) - getFeedPriorityTier(b, nowMs);
-      if (tierDiff !== 0) return tierDiff;
+      const tierA = getFeedPriorityTier(a, nowMs);
+      const tierB = getFeedPriorityTier(b, nowMs);
+      if (tierA !== tierB) return tierA - tierB;
+      if (tierA === 2 && options.sort === 'newest') {
+        return compareShortlistPriority(a, b, nowMs);
+      }
     }
 
     if (options.sort === 'relevance' && options.hasProfile) {

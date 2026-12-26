@@ -70,8 +70,8 @@ describe('mergeCrossSourceDuplicates', () => {
   });
 });
 
-describe('sortJobsForFeed (3-tier freshness & processed ranking)', () => {
-  it('places newest scrape wave at the top, older active in the middle, and applied/rejected at the bottom', () => {
+describe('sortJobsForFeed (4-tier freshness, shortlist & processed ranking)', () => {
+  it('places fresh new first, stale new second, shortlist third (prioritized), and processed last', () => {
     const now = new Date('2026-12-24T15:00:00Z').getTime();
 
     const appliedHighScore = makeJob({
@@ -106,22 +106,43 @@ describe('sortJobsForFeed (3-tier freshness & processed ranking)', () => {
       relevance: { score: 65, tier: 'high', matchedSkills: ['Shopify'], warnings: [] }
     });
 
+    const savedNormal = makeJob({
+      id: 5,
+      status: 'saved',
+      savedAt: new Date('2026-12-24T14:40:00Z'),
+      publishedAt: new Date('2026-12-24T14:40:00Z'),
+      createdAt: new Date('2026-12-24T14:40:00Z'),
+      relevance: { score: 99, tier: 'high', matchedSkills: ['Vue'], warnings: [] }
+    });
+
+    const savedTop = makeJob({
+      id: 6,
+      status: 'saved',
+      saveIntent: 'top',
+      savedAt: new Date('2026-12-23T10:00:00Z'),
+      publishedAt: new Date('2026-12-23T10:00:00Z'),
+      createdAt: new Date('2026-12-23T10:00:00Z'),
+      relevance: { score: 80, tier: 'high', matchedSkills: ['Vue'], warnings: [] }
+    });
+
     expect(getFeedPriorityTier(latestWave, now)).toBe(0);
     expect(getFeedPriorityTier(staleNew, now)).toBe(1);
-    expect(getFeedPriorityTier(appliedHighScore, now)).toBe(2);
+    expect(getFeedPriorityTier(savedNormal, now)).toBe(2);
+    expect(getFeedPriorityTier(appliedHighScore, now)).toBe(3);
 
     const sortedNewest = sortJobsForFeed(
-      [appliedHighScore, staleNew, earlierToday, latestWave],
+      [appliedHighScore, savedNormal, staleNew, earlierToday, savedTop, latestWave],
       { sort: 'newest', hasProfile: true, applyTieredRanking: true, nowMs: now }
     );
-    expect(sortedNewest.map((j) => j.id)).toEqual([4, 3, 2, 1]);
+    // Tier 0 (4, 3) -> Tier 1 (2) -> Tier 2 saved with Top first (6, 5) -> Tier 3 applied (1)
+    expect(sortedNewest.map((j) => j.id)).toEqual([4, 3, 2, 6, 5, 1]);
 
     const sortedRelevance = sortJobsForFeed(
-      [appliedHighScore, staleNew, earlierToday, latestWave],
+      [appliedHighScore, savedNormal, staleNew, earlierToday, latestWave],
       { sort: 'relevance', hasProfile: true, applyTieredRanking: true, nowMs: now }
     );
-    // Fresh tier (3, 4) still stays above stale (2) and applied (1) even with lower score!
-    expect(sortedRelevance.map((j) => j.id)).toEqual([3, 4, 2, 1]);
+    // Fresh new (3, 4) -> stale new (2) -> saved (5, even with 99% score) -> applied (1)
+    expect(sortedRelevance.map((j) => j.id)).toEqual([3, 4, 2, 5, 1]);
   });
 });
 

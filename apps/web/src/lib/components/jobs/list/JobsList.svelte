@@ -13,13 +13,23 @@
     type StackPreset,
     type UnseenSummary
   } from '@jobfeed/shared';
-  import { ArrowRight, Bookmark, ChevronLeft, ChevronRight, Flame, Keyboard, Trash2 } from 'lucide-svelte';
+  import {
+    ArrowRight,
+    Bookmark,
+    CheckCircle2,
+    ChevronLeft,
+    ChevronRight,
+    Flame,
+    Keyboard,
+    Trash2
+  } from 'lucide-svelte';
   import BrandLoader from '$lib/components/ui/loader/BrandLoader.svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
   import { useI18n } from '$lib/i18n';
   import type { MarkAllSeenUndoSnapshot } from '$lib/stores/visitWatermark.svelte';
   import JobCard from '../card/JobCard.svelte';
   import JobsListSkeleton from '../skeleton/JobsListSkeleton.svelte';
+  import JobsCompactSection from './JobsCompactSection.svelte';
   import JobsEmptyState from './JobsEmptyState.svelte';
   import JobsFreshBanner from './JobsFreshBanner.svelte';
   import JobsPagination from './JobsPagination.svelte';
@@ -136,21 +146,38 @@
 
   const i18n = useI18n();
 
-  const itemFreshness = $derived<FreshnessLevel[]>(
-    items.map((job) => (getJobFreshness ? getJobFreshness(job) : 'none'))
+  const useAdaptiveSections = $derived(statusFilter === 'all' && !onlyNewActive);
+
+  const focusedJobId = $derived(
+    focusedIndex >= 0 && focusedIndex < items.length ? items[focusedIndex]!.id : null
   );
 
-  const firstProcessedIndex = $derived.by(() => {
-    if (statusFilter !== 'all') return -1;
-    return items.findIndex((item) => PROCESSED_STATUS_SET.has(item.status));
-  });
+  const newJobs = $derived(
+    useAdaptiveSections ? items.filter((item) => item.status === 'new') : items
+  );
+
+  const savedJobsInFeed = $derived(
+    useAdaptiveSections ? items.filter((item) => item.status === 'saved') : []
+  );
+
+  const processedJobsInFeed = $derived(
+    useAdaptiveSections ? items.filter((item) => PROCESSED_STATUS_SET.has(item.status)) : []
+  );
+
+  const itemFreshness = $derived<FreshnessLevel[]>(
+    newJobs.map((job) => (getJobFreshness ? getJobFreshness(job) : 'none'))
+  );
 
   const firstSeenBoundaryIndex = $derived.by(() => {
     if (sort !== 'newest' || onlyNewActive) return -1;
     const idx = findFreshBoundaryIndex(itemFreshness);
-    if (idx <= 0 || idx === firstProcessedIndex) return -1;
+    if (idx <= 0) return -1;
     return idx;
   });
+
+  const showInboxZeroBanner = $derived(
+    useAdaptiveSections && page === 1 && newJobs.length === 0 && items.length > 0
+  );
 
   const shortlistSummary = $derived.by(() => {
     if (statusFilter !== 'saved') return null;
@@ -347,7 +374,47 @@
     <div
       class="jobs-list__items content-reveal--lift space-y-2.5 transition-opacity duration-150 {isFiltering ? 'opacity-70 pointer-events-none' : 'opacity-100'}"
     >
-      {#each items as job, idx (job.id)}
+      {#if showInboxZeroBanner}
+        <div
+          class="jobs-inbox-zero flex flex-wrap items-center justify-between gap-2.5 rounded-card border border-emerald-500/25 bg-emerald-500/[0.06] px-3.5 py-2.5"
+        >
+          <div class="flex min-w-0 items-center gap-2.5">
+            <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-emerald-500/35 bg-emerald-500/15 text-emerald-400">
+              <CheckCircle2 class="h-4 w-4" />
+            </span>
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-primary">{i18n.m.feed.inboxZeroTitle}</p>
+              <p class="text-[11px] text-secondary">
+                {savedJobsInFeed.length > 0
+                  ? i18n.m.feed.inboxZeroDesc
+                  : i18n.m.feed.inboxZeroDescNoSaved}
+              </p>
+            </div>
+          </div>
+
+          <div class="flex shrink-0 items-center gap-1.5">
+            {#if savedCount > 0 && onToggleShortlist}
+              <button
+                type="button"
+                onclick={onToggleShortlist}
+                class="inline-flex h-7 items-center gap-1.5 rounded-control border border-sky-500/35 bg-sky-500/12 px-2.5 text-[11px] font-medium text-sky-400 transition-colors hover:bg-sky-500/22 cursor-pointer"
+              >
+                <Bookmark class="h-3 w-3" />
+                <span>{i18n.m.shortlist.chipLabel} ({savedCount})</span>
+              </button>
+            {/if}
+            <a
+              href="/tracker"
+              class="inline-flex h-7 items-center gap-1 rounded-control border border-border-subtle bg-surface px-2.5 text-[11px] font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary"
+            >
+              <span>{i18n.m.feed.inboxZeroDashboardBtn}</span>
+              <ArrowRight class="h-3 w-3" />
+            </a>
+          </div>
+        </div>
+      {/if}
+
+      {#each newJobs as job, idx (job.id)}
         {#if firstSeenBoundaryIndex === idx}
           <div
             class="jobs-list__divider jobs-list__divider--seen flex items-center gap-3 py-1"
@@ -361,22 +428,9 @@
           </div>
         {/if}
 
-        {#if firstProcessedIndex === idx && idx > 0}
-          <div
-            class="jobs-list__divider jobs-list__divider--processed flex items-center gap-3 py-1.5"
-            role="separator"
-          >
-            <span class="h-px flex-1 bg-border-subtle"></span>
-            <span class="jobs-list__divider-label text-[11px] font-medium uppercase tracking-wider text-text-muted">
-              {i18n.m.feed.dividerProcessed}
-            </span>
-            <span class="h-px flex-1 bg-border-subtle"></span>
-          </div>
-        {/if}
-
         <JobCard
           {job}
-          active={focusedIndex === idx}
+          active={focusedJobId === job.id}
           selected={selectedJobId === job.id}
           exiting={exitingJobIds.has(job.id)}
           freshness={itemFreshness[idx]}
@@ -389,6 +443,38 @@
           {onTagClick}
         />
       {/each}
+
+      {#if savedJobsInFeed.length > 0}
+        <JobsCompactSection
+          variant="saved"
+          jobs={savedJobsInFeed}
+          totalCount={savedCount}
+          defaultMode={newJobs.length === 0 ? 'preview' : 'collapsed'}
+          {focusedJobId}
+          {selectedJobId}
+          {busyJobId}
+          {exitingJobIds}
+          {onSelect}
+          {onStatusChange}
+          onExternalOpen={onMarkJobRead}
+          onOpenFullShortlist={onToggleShortlist}
+        />
+      {/if}
+
+      {#if processedJobsInFeed.length > 0}
+        <JobsCompactSection
+          variant="processed"
+          jobs={processedJobsInFeed}
+          defaultMode={newJobs.length === 0 && savedJobsInFeed.length === 0 ? 'preview' : 'collapsed'}
+          {focusedJobId}
+          {selectedJobId}
+          {busyJobId}
+          {exitingJobIds}
+          {onSelect}
+          {onStatusChange}
+          onExternalOpen={onMarkJobRead}
+        />
+      {/if}
     </div>
 
     <JobsPagination
