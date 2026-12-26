@@ -53,6 +53,7 @@
     pendingPresetId?: string | null;
     isLast24hActive?: boolean;
     savedCount?: number;
+    medianSalaryUsd?: number | null;
     cleaningExpired?: boolean;
     focusedIndex: number;
     selectedJobId?: number | null;
@@ -105,6 +106,7 @@
     pendingPresetId = null,
     isLast24hActive = false,
     savedCount = 0,
+    medianSalaryUsd = null,
     cleaningExpired = false,
     focusedIndex,
     selectedJobId = null,
@@ -436,6 +438,8 @@
           freshness={itemFreshness[idx]}
           isProcessed={isProcessed(job)}
           isStale={isStale(job)}
+          searchQuery={filterState.q}
+          {medianSalaryUsd}
           busy={busyJobId === job.id}
           {onSelect}
           {onStatusChange}

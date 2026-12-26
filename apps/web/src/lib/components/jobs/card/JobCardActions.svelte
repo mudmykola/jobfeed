@@ -86,7 +86,12 @@
   </div>
 
   <div class="job-card-actions__links flex items-center gap-1.5">
-    <Button variant="ghost" size="sm" class="job-card-actions__details" onclick={() => onSelect(job)}>
+    <Button
+      variant="ghost"
+      size="sm"
+      class="job-card-actions__details xl:hidden"
+      onclick={() => onSelect(job)}
+    >
       <PanelRightOpen class="job-card-actions__icon h-3.5 w-3.5" />
       <span class="job-card-actions__label">{i18n.m.common.details}</span>
     </Button>
