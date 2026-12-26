@@ -5,6 +5,7 @@ import {
   type NormalizedJob,
   type ScrapeQueueMessage
 } from '@jobfeed/shared';
+import { broadcastScrapeRunEvent } from '../../durable/FeedRealtimeHub.ts';
 import { getParser } from '../../parsers/core/parserRegistry.ts';
 import {
   filterNewJobsWithKv,
@@ -24,6 +25,7 @@ import { saveParsedJobs } from '../../services/storage/saveParsedJobs.ts';
 export interface QueueHandlerEnv {
   DB: D1Database;
   JOBFEED_DEDUP_KV: KVNamespace;
+  FEED_REALTIME_HUB?: DurableObjectNamespace;
   BROWSER?: BrowserWorker;
   RSS2JSON_API_KEY?: string;
   JSEARCH_API_KEY?: string;
@@ -121,17 +123,27 @@ export async function handleQueueBatch(
           )
         : uniqueJobs;
 
-      await saveParsedJobs({
+      const durationMs = Date.now() - startedAt;
+      const saved = await saveParsedJobs({
         d1: env.DB,
         source: payload.source,
         jobsFound: parsedJobs.length,
         newJobs: enrichedJobs,
-        durationMs: Date.now() - startedAt,
+        durationMs,
         status: 'success'
       });
 
       await clearSourceCooldown(db, payload.source);
       await markJobsSeenInKv(env.JOBFEED_DEDUP_KV, enrichedJobs);
+      await broadcastScrapeRunEvent(env.FEED_REALTIME_HUB, {
+        type: 'scrape_run',
+        source: payload.source,
+        status: 'success',
+        jobsFound: parsedJobs.length,
+        jobsCreated: saved.jobsCreated,
+        durationMs,
+        finishedAt: Date.now()
+      });
 
       const sourcesPageUrl = `${(env.WEB_APP_URL || DEFAULT_WEB_URL).replace(/\/+$/, '')}/sources`;
       const zeroKey = buildZeroStreakKey(payload.source);
@@ -206,14 +218,25 @@ export async function handleQueueBatch(
       const errorMessage = error instanceof Error ? error.message : 'Unknown scraper error';
       const sourcesPageUrl = `${(env.WEB_APP_URL || DEFAULT_WEB_URL).replace(/\/+$/, '')}/sources`;
 
+      const durationMs = Date.now() - startedAt;
       await saveParsedJobs({
         d1: env.DB,
         source: payload.source,
         jobsFound: 0,
         newJobs: [],
-        durationMs: Date.now() - startedAt,
+        durationMs,
         status: 'error',
         errorMessage
+      });
+
+      await broadcastScrapeRunEvent(env.FEED_REALTIME_HUB, {
+        type: 'scrape_run',
+        source: payload.source,
+        status: 'error',
+        jobsFound: 0,
+        jobsCreated: 0,
+        durationMs,
+        finishedAt: Date.now()
       });
 
       if (error instanceof HttpFetchError && error.status === 429) {

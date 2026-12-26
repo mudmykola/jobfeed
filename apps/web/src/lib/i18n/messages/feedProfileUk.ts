@@ -106,7 +106,20 @@ export const feedProfileUk = {
     nextCronTooltip: 'Наступне автооновлення через ~{minutes} хв',
     latencyMs: '{ms} мс',
     d1LatencyTooltip: 'Швидкість відповіді бази: {ms} мс',
-    cronTag: 'щогодини'
+    cronTag: 'щогодини',
+    liveWsTooltip: 'WebSocket активний · нові вакансії підтягуються в реальному часі',
+    liveAutoTooltip: 'Автоперевірка активна · оновлюється після Cron і при поверненні у вкладку',
+    syncNowBtnAria: 'Запустити оновлення вакансій зараз',
+    syncNowBtnTitle: 'Оновити джерела зараз',
+    openSourcesAria: 'Відкрити сторінку джерел і логів парсингу',
+    openSourcesTitle: 'Джерела та історія парсингу',
+    syncingNowValue: 'Оновлення…',
+    syncingProgressBadge: '{done}/{total}',
+    newJobsPillShort: '+{count} нових',
+    newJobsPillTitle: 'Натисни, щоб підтягнути нові вакансії без перезавантаження',
+    autoPulledBadge: '+{count} додано',
+    liveBannerText: 'Щойно додано +{count} {unit}',
+    liveBannerBtn: 'Показати'
   },
   presets: {
     groupAria: 'Швидкі пресети та модифікатори',

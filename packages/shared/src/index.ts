@@ -1,6 +1,7 @@
 export * from './types/source.ts';
 export * from './types/job.ts';
 export * from './types/queue.ts';
+export * from './types/realtime.ts';
 export * from './types/profile.ts';
 export * from './constants/sources.ts';
 export * from './constants/profiles.ts';

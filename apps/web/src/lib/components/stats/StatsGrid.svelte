@@ -4,8 +4,9 @@
     type JobsStats,
     type SourceSlug
   } from '@jobfeed/shared';
-  import { Activity, BookmarkCheck, Briefcase, Layers } from 'lucide-svelte';
+  import { Activity, ArrowUpRight, BookmarkCheck, Briefcase, Layers, RefreshCw } from 'lucide-svelte';
   import { useI18n } from '$lib/i18n';
+  import { liveFeed } from '$lib/stores/liveFeed.svelte';
   import { useLiveClock } from '$lib/stores/liveClock.svelte';
   import { formatRelativeDate } from '$lib/utils/format/formatDate';
   import SourcesMiniChart from './SourcesMiniChart.svelte';
@@ -44,6 +45,24 @@
 
   const i18n = useI18n();
   const clock = useLiveClock();
+
+  $effect(() => {
+    liveFeed.hydrateFromServerStats(stats.lastRunAt, stats.lastRunStatus);
+  });
+
+  const effectiveLastRunMs = $derived.by(() => {
+    const ssrMs = stats.lastRunAt
+      ? stats.lastRunAt instanceof Date
+        ? stats.lastRunAt.getTime()
+        : new Date(stats.lastRunAt).getTime()
+      : null;
+    if (liveFeed.lastRunAtMs !== null && (ssrMs === null || liveFeed.lastRunAtMs >= ssrMs)) {
+      return liveFeed.lastRunAtMs;
+    }
+    return ssrMs;
+  });
+
+  const effectiveLastRunStatus = $derived(liveFeed.lastRunStatus ?? stats.lastRunStatus);
 
   let hoveredDay = $state<SparklineHoverDay | null>(null);
 
@@ -85,26 +104,41 @@
   });
 
   const workerStatusMeta = $derived.by(() => {
-    switch (stats.lastRunStatus) {
+    if (liveFeed.isSyncing) {
+      return {
+        label:
+          liveFeed.syncExpected > 0
+            ? i18n.fmt(i18n.m.stats.syncingProgressBadge, {
+                done: Math.min(liveFeed.syncCompleted, liveFeed.syncExpected),
+                total: liveFeed.syncExpected
+              })
+            : i18n.m.stats.syncingNowValue,
+        accent: '#6366f1',
+        badgeClass: 'border-accent/40 bg-accent/12 text-accent',
+        dotClass: 'bg-accent animate-ping motion-reduce:animate-none'
+      };
+    }
+
+    switch (effectiveLastRunStatus) {
       case 'success':
         return {
           label: i18n.m.stats.statusOk,
           accent: '#10b981',
-          badgeClass: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-500 dark:text-emerald-400',
-          dotClass: 'bg-emerald-400 animate-pulse'
+          badgeClass: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-600 dark:text-emerald-400',
+          dotClass: 'bg-emerald-400 animate-pulse motion-reduce:animate-none'
         };
       case 'partial':
         return {
           label: i18n.m.stats.statusPartial,
           accent: '#f59e0b',
-          badgeClass: 'border-amber-500/35 bg-amber-500/12 text-amber-500 dark:text-amber-400',
+          badgeClass: 'border-amber-500/35 bg-amber-500/12 text-amber-600 dark:text-amber-400',
           dotClass: 'bg-amber-400'
         };
       case 'error':
         return {
           label: i18n.m.stats.statusError,
           accent: '#ef4444',
-          badgeClass: 'border-red-500/35 bg-red-500/12 text-red-500 dark:text-red-400',
+          badgeClass: 'border-red-500/35 bg-red-500/12 text-red-600 dark:text-red-400',
           dotClass: 'bg-red-400'
         };
       default:
@@ -118,14 +152,13 @@
   });
 
   const freshnessDisplay = $derived.by(() => {
-    if (!stats.lastRunAt) {
+    if (liveFeed.isSyncing) {
+      return { main: i18n.m.stats.syncingNowValue, suffix: '' };
+    }
+    if (!effectiveLastRunMs) {
       return { main: i18n.m.stats.readyState, suffix: '' };
     }
-    const runMs =
-      stats.lastRunAt instanceof Date
-        ? stats.lastRunAt.getTime()
-        : new Date(stats.lastRunAt).getTime();
-    const diffMin = Math.max(0, Math.floor((clock.nowMs - runMs) / 60_000));
+    const diffMin = Math.max(0, Math.floor((clock.nowMs - effectiveLastRunMs) / 60_000));
 
     if (diffMin < 1) {
       return { main: i18n.m.card.justIn, suffix: '' };
@@ -148,6 +181,12 @@
       main: i18n.fmt(i18n.m.stats.daysShort, { count: diffDays }),
       suffix: i18n.m.stats.agoSuffix
     };
+  });
+
+  const syncProgressPct = $derived.by(() => {
+    if (!liveFeed.isSyncing) return cronSchedule.progressPct;
+    if (liveFeed.syncExpected <= 0) return 22;
+    return Math.min(100, Math.max(12, Math.round((liveFeed.syncCompleted / liveFeed.syncExpected) * 100)));
   });
 
   const cronSchedule = $derived.by(() => {
@@ -383,21 +422,43 @@
     {/snippet}
   </StatCard>
 
-  <!-- Card 4: Sync Freshness + Next Auto-Refresh Countdown + Response Latency Chip -->
+  <!-- Card 4: Live Sync Freshness + Realtime WS Status + Quick Refresh Action -->
   <StatCard
     label={i18n.m.stats.syncCardTitle}
-    href="/sources"
+    interactive
     accentColor={workerStatusMeta.accent}
   >
     {#snippet icon()}
       <Activity class="h-3 w-3" aria-hidden="true" />
     {/snippet}
 
+    {#snippet headerAction()}
+      <button
+        type="button"
+        onclick={() => liveFeed.triggerSync()}
+        disabled={liveFeed.isSyncing}
+        aria-label={i18n.m.stats.syncNowBtnAria}
+        title={i18n.m.stats.syncNowBtnTitle}
+        class="inline-flex h-6 w-6 items-center justify-center rounded-md border border-border-subtle bg-canvas/80 text-secondary transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-primary disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 cursor-pointer"
+      >
+        <RefreshCw class="h-3 w-3 {liveFeed.isSyncing ? 'animate-spin' : ''}" aria-hidden="true" />
+      </button>
+
+      <a
+        href="/sources"
+        aria-label={i18n.m.stats.openSourcesAria}
+        title={i18n.m.stats.openSourcesTitle}
+        class="inline-flex h-6 w-6 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-surface-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      >
+        <ArrowUpRight class="h-3.5 w-3.5" aria-hidden="true" />
+      </a>
+    {/snippet}
+
     {#snippet valueSlot()}
       <span
         class="truncate"
-        title={stats.lastRunAt
-          ? `${i18n.m.stats.syncedPrefix} ${formatRelativeDate(stats.lastRunAt, i18n.locale)}`
+        title={effectiveLastRunMs
+          ? `${i18n.m.stats.syncedPrefix} ${formatRelativeDate(new Date(effectiveLastRunMs), i18n.locale)}`
           : i18n.m.stats.waitingFirstRun}
       >
         {freshnessDisplay.main}
@@ -408,12 +469,34 @@
     {/snippet}
 
     {#snippet extra()}
-      <span
-        class="stats-grid__worker-badge inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11px] font-mono {workerStatusMeta.badgeClass}"
-      >
-        <span class="stats-grid__worker-dot h-1.5 w-1.5 rounded-full {workerStatusMeta.dotClass}"></span>
-        {workerStatusMeta.label}
-      </span>
+      {#if liveFeed.pendingNewJobs > 0 && !liveFeed.isSyncing}
+        <button
+          type="button"
+          onclick={() => void liveFeed.applyPendingJobs({ scrollToTop: true })}
+          disabled={liveFeed.pullingPending}
+          title={i18n.m.stats.newJobsPillTitle}
+          class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/50 bg-emerald-500/18 px-2 py-0.5 font-mono tabular-nums text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 transition-colors hover:bg-emerald-500/28 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 cursor-pointer"
+        >
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" aria-hidden="true"></span>
+          <span>{i18n.fmt(i18n.m.stats.newJobsPillShort, { count: liveFeed.pendingNewJobs })}</span>
+        </button>
+      {:else if liveFeed.justAutoPulledCount > 0 && !liveFeed.isSyncing}
+        <span
+          class="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/15 px-1.5 py-0.5 font-mono tabular-nums text-[11px] font-medium text-emerald-700 dark:text-emerald-300"
+        >
+          {i18n.fmt(i18n.m.stats.autoPulledBadge, { count: liveFeed.justAutoPulledCount })}
+        </span>
+      {:else}
+        <span
+          class="stats-grid__worker-badge inline-flex items-center gap-1.5 rounded-md border px-1.5 py-0.5 text-[11px] font-mono {workerStatusMeta.badgeClass}"
+          title={liveFeed.isWebSocketLive
+            ? i18n.m.stats.liveWsTooltip
+            : i18n.m.stats.liveAutoTooltip}
+        >
+          <span class="stats-grid__worker-dot h-1.5 w-1.5 rounded-full {workerStatusMeta.dotClass}"></span>
+          {workerStatusMeta.label}
+        </span>
+      {/if}
     {/snippet}
 
     {#snippet middle()}
@@ -424,9 +507,9 @@
       >
         <div
           class="h-full rounded-full transition-[width] duration-500 ease-out"
-          style:width={`${cronSchedule.progressPct}%`}
+          style:width={`${syncProgressPct}%`}
           style:background-color={workerStatusMeta.accent}
-          style:opacity="0.72"
+          style:opacity={liveFeed.isSyncing ? '0.92' : '0.72'}
         ></div>
       </div>
     {/snippet}

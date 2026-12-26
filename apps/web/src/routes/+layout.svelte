@@ -13,6 +13,7 @@
   import TrackerSkeleton from '$lib/components/tracker/skeleton/TrackerSkeleton.svelte';
   import { setI18nContext } from '$lib/i18n';
   import { createDelayedLoading } from '$lib/stores/delayedLoading.svelte';
+  import { liveFeed } from '$lib/stores/liveFeed.svelte';
   import { setThemeContext } from '$lib/stores/theme.svelte';
   import '$lib/styles/app.css';
   import type { LayoutData } from './$types';
@@ -94,6 +95,8 @@
   let targetRoutePath = $state<string>('/');
 
   const isTrackerRoute = $derived(page.url.pathname.startsWith('/tracker'));
+
+  $effect(() => liveFeed.mount());
 
   $effect(() => {
     if (navigating.to?.url.pathname) {

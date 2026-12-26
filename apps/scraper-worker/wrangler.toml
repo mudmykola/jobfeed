@@ -44,3 +44,11 @@ binding = "BROWSER"
 [[services]]
 binding = "WEB_SERVICE"
 service = "jobfeed-web"
+
+[[durable_objects.bindings]]
+name = "FEED_REALTIME_HUB"
+class_name = "FeedRealtimeHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["FeedRealtimeHub"]

@@ -40,6 +40,7 @@
   import { buildHomeJsonLd } from '$lib/utils/seo/buildSeoMeta';
   import { createDelayedLoading } from '$lib/stores/delayedLoading.svelte';
   import { createJobsFilterState } from '$lib/stores/jobsFilter.svelte';
+  import { liveFeed } from '$lib/stores/liveFeed.svelte';
   import { createVisitWatermark } from '$lib/stores/visitWatermark.svelte';
   import type { PageData } from './$types';
 
@@ -50,6 +51,15 @@
   let { data }: Props = $props();
 
   const i18n = useI18n();
+
+  $effect(() =>
+    liveFeed.registerGuard(() => ({
+      pathname: '/',
+      hasOverlayOpen: Boolean(
+        drawerJob || shortcutsOpen || spotlightTourOpen || skipToast || saveToast
+      )
+    }))
+  );
   const hasProfile = $derived(data.profile !== null);
   const defaultSort: JobSort = 'newest';
 
@@ -1407,6 +1417,27 @@
     {/if}
   </div>
 </div>
+
+{#if liveFeed.pendingNewJobs > 0}
+  <button
+    type="button"
+    onclick={() => void liveFeed.applyPendingJobs({ scrollToTop: true })}
+    disabled={liveFeed.pullingPending}
+    title={i18n.m.stats.newJobsPillTitle}
+    class="dashboard-page__live-pill fixed top-[4.25rem] left-1/2 z-30 inline-flex h-9 -translate-x-1/2 items-center gap-2 rounded-full border border-emerald-500/50 bg-surface/95 px-3.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 shadow-lg backdrop-blur-md transition-all hover:border-emerald-500 hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/60 cursor-pointer"
+  >
+    <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" aria-hidden="true"></span>
+    <span>
+      {i18n.fmt(i18n.m.stats.liveBannerText, {
+        count: liveFeed.pendingNewJobs,
+        unit: i18n.plural(liveFeed.pendingNewJobs, i18n.m.common.plurals.jobsAcc)
+      })}
+    </span>
+    <span class="rounded-full bg-emerald-500/18 px-2 py-0.5 font-mono text-[11px] font-semibold">
+      {i18n.m.stats.liveBannerBtn}
+    </span>
+  </button>
+{/if}
 
 {#if scrollY > 420}
   <button

@@ -147,6 +147,29 @@ async function getDevLocalD1(): Promise<D1Database> {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+  // Same-origin WebSocket proxy -> jobfeed-scraper-worker Durable Object (FeedRealtimeHub)
+  if (
+    event.request.method === 'GET' &&
+    event.url.pathname === '/api/live' &&
+    event.request.headers.get('upgrade')?.toLowerCase() === 'websocket'
+  ) {
+    const originHeader = event.request.headers.get('origin');
+    if (originHeader && originHeader !== event.url.origin) {
+      return new Response('Forbidden origin', { status: 403 });
+    }
+
+    const scraperWorker = event.platform?.env?.SCRAPER_WORKER;
+    if (!scraperWorker) {
+      return new Response('Realtime WebSocket unavailable', { status: 503 });
+    }
+
+    const upstreamReq = new Request('https://scraper-worker.internal/realtime/ws', {
+      method: 'GET',
+      headers: event.request.headers
+    });
+    return scraperWorker.fetch(upstreamReq);
+  }
+
   if (event.request.method === 'GET' || event.request.method === 'HEAD') {
     const redirectTarget = resolveWorkersDevRedirect(
       event.url,

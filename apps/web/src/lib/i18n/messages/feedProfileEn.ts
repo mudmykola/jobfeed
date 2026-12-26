@@ -112,7 +112,20 @@ export const feedProfileEn: DeepWidenStrings<typeof feedProfileUk> = {
     nextCronTooltip: 'Next hourly auto-refresh in ~{minutes} min',
     latencyMs: '{ms} ms',
     d1LatencyTooltip: 'Database read latency: {ms} ms',
-    cronTag: 'hourly'
+    cronTag: 'hourly',
+    liveWsTooltip: 'WebSocket connected · new jobs stream in real time',
+    liveAutoTooltip: 'Auto-check active · refreshes after hourly Cron and on tab return',
+    syncNowBtnAria: 'Refresh job sources now',
+    syncNowBtnTitle: 'Sync sources now',
+    openSourcesAria: 'Open sources and scrape history',
+    openSourcesTitle: 'Sources & sync history',
+    syncingNowValue: 'Syncing…',
+    syncingProgressBadge: '{done}/{total}',
+    newJobsPillShort: '+{count} new',
+    newJobsPillTitle: 'Click to load newly arrived jobs without page reload',
+    autoPulledBadge: '+{count} added',
+    liveBannerText: '+{count} new {unit} just arrived',
+    liveBannerBtn: 'Show'
   },
   presets: {
     groupAria: 'Quick presets and modifiers',

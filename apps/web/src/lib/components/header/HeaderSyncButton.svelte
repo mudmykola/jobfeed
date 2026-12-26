@@ -4,6 +4,7 @@
   import { ChevronDown, RefreshCw } from 'lucide-svelte';
   import { useI18n } from '$lib/i18n';
   import { trackEvent } from '$lib/pulse/client';
+  import { liveFeed } from '$lib/stores/liveFeed.svelte';
   import SyncStatusPopover, {
     type SyncPlannedSource,
     type SyncPopoverState,
@@ -35,6 +36,9 @@
   function setSyncing(next: boolean) {
     syncing = next;
     onSyncingChange?.(next);
+    if (next) {
+      liveFeed.reportManualSyncState({ syncing: true, completed: 0, expected: 0, lastSource: null });
+    }
   }
 
   function updatePopover(next: Omit<SyncPopoverState, 'token'>) {
@@ -115,6 +119,7 @@
       if (data.mode === 'queue' && data.queued) {
         const since = (data.startedAt ?? Date.now()) - 2000;
         const expectedTasks = Math.max(1, data.messagesCount ?? data.sourcesCount ?? 1);
+        liveFeed.reportManualSyncState({ syncing: true, completed: 0, expected: expectedTasks });
         const tasksUnit = i18n.plural(expectedTasks, i18n.m.common.plurals.tasks);
         const maxAttempts = 16;
         let lastRuns: SyncRunBadge[] = [];
@@ -162,6 +167,12 @@
             lastCompleted = pollData.completedCount ?? pollData.runs.length;
             lastFound = pollData.totalFound;
             lastCreated = pollData.totalCreated;
+            liveFeed.reportManualSyncState({
+              syncing: true,
+              completed: lastCompleted,
+              expected: expectedTasks,
+              lastSource: lastRuns[0]?.source ?? null
+            });
 
             if (lastCompleted >= expectedTasks) {
               break;
@@ -170,6 +181,13 @@
         }
 
         await invalidateAll();
+        liveFeed.reportManualSyncState({
+          syncing: false,
+          completed: lastCompleted,
+          expected: expectedTasks,
+          finishedStatus: lastCompleted >= expectedTasks ? 'success' : 'partial',
+          createdCount: lastCreated
+        });
         popoverOpen = true;
 
         if (lastRuns.length > 0) {
@@ -218,6 +236,13 @@
       const totalFound = directRuns.reduce((sum, r) => sum + r.jobsFound, 0);
       const totalCreated = directRuns.reduce((sum, r) => sum + r.jobsCreated, 0);
       await invalidateAll();
+      liveFeed.reportManualSyncState({
+        syncing: false,
+        completed: directRuns.length,
+        expected: Math.max(directRuns.length, plannedSources.length),
+        finishedStatus: directRuns.some((r) => r.status === 'error') ? 'partial' : 'success',
+        createdCount: totalCreated
+      });
       popoverOpen = true;
 
       updatePopover({
@@ -245,6 +270,9 @@
         runs: []
       });
     } finally {
+      if (liveFeed.isSyncing) {
+        liveFeed.reportManualSyncState({ syncing: false });
+      }
       setSyncing(false);
     }
   }
