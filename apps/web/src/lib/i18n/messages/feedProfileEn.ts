@@ -159,7 +159,9 @@ export const feedProfileEn: DeepWidenStrings<typeof feedProfileUk> = {
     savedFreshToday: 'Shortlisted · today',
     savedFreshDays: 'Shortlisted · {days}d',
     savedShortToday: 'today',
-    savedShortDays: '{days}d'
+    savedShortDays: '{days}d',
+    matchedSkillTip: '{tag} · matches your profile',
+    aboveMarketTip: '+{pct}% above feed median ({median})'
   },
   pagination: {
     navAria: 'Jobs pagination',

@@ -7,6 +7,7 @@
 
   interface Props {
     tags: string[];
+    matchedSkills?: string[];
     experienceYears: number | null;
     warnings?: string[];
     redFlags?: JobRedFlag[];
@@ -16,6 +17,7 @@
 
   let {
     tags,
+    matchedSkills = [],
     experienceYears,
     warnings = [],
     redFlags = [],
@@ -24,6 +26,26 @@
   }: Props = $props();
 
   const i18n = useI18n();
+
+  const matchedSet = $derived(
+    new Set(matchedSkills.map((skill) => skill.trim().toLowerCase()))
+  );
+
+  const orderedTags = $derived.by(() => {
+    if (matchedSet.size === 0) {
+      return tags.map((tag) => ({ tag, matched: false }));
+    }
+    const matched: Array<{ tag: string; matched: boolean }> = [];
+    const rest: Array<{ tag: string; matched: boolean }> = [];
+    for (const tag of tags) {
+      if (matchedSet.has(tag.trim().toLowerCase())) {
+        matched.push({ tag, matched: true });
+      } else {
+        rest.push({ tag, matched: false });
+      }
+    }
+    return [...matched, ...rest];
+  });
 
   const hasEnglishRedFlag = $derived(redFlags.some((f) => f.kind === 'language_en'));
 
@@ -43,20 +65,27 @@
     </Badge>
   {/if}
 
-  {#each tags as tag}
+  {#each orderedTags as item (item.tag)}
     {#if onTagClick}
       <button
         type="button"
-        onclick={() => onTagClick(tag)}
-        class="job-card-tags__item job-card-tags__item--interactive inline-flex items-center gap-1 rounded-md border border-border-subtle bg-muted px-2 py-0.5 text-[11px] font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 cursor-pointer"
+        onclick={() => onTagClick(item.tag)}
+        title={item.matched ? i18n.fmt(i18n.m.card.matchedSkillTip, { tag: item.tag }) : undefined}
+        class="job-card-tags__item job-card-tags__item--interactive inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 cursor-pointer {item.matched
+          ? 'job-card-tags__item--matched border-emerald-500/40 bg-emerald-500/10 text-emerald-700 hover:border-emerald-500/60 hover:bg-emerald-500/16 dark:text-emerald-300'
+          : 'border-border-subtle bg-muted text-secondary hover:border-border-strong hover:text-primary'}"
       >
-        <TechIcon {tag} size="xs" />
-        <span>{tag}</span>
+        <TechIcon tag={item.tag} size="xs" />
+        <span>{item.tag}</span>
       </button>
     {:else}
-      <Badge class="job-card-tags__item inline-flex items-center gap-1">
-        <TechIcon {tag} size="xs" />
-        <span>{tag}</span>
+      <Badge
+        class="job-card-tags__item inline-flex items-center gap-1 {item.matched
+          ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          : ''}"
+      >
+        <TechIcon tag={item.tag} size="xs" />
+        <span>{item.tag}</span>
       </Badge>
     {/if}
   {/each}

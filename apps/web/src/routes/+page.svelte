@@ -1188,6 +1188,7 @@
       {pendingPresetId}
       {isLast24hActive}
       savedCount={data.stats.trackerBreakdown.saved}
+      medianSalaryUsd={data.stats.medianSalaryUsd}
       {cleaningExpired}
       {focusedIndex}
       selectedJobId={previewJob?.id ?? null}

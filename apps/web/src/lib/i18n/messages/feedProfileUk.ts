@@ -153,7 +153,9 @@ export const feedProfileUk = {
     savedFreshToday: 'У шортлисті · сьогодні',
     savedFreshDays: 'У шортлисті · {days}д',
     savedShortToday: 'сьогодні',
-    savedShortDays: '{days}д'
+    savedShortDays: '{days}д',
+    matchedSkillTip: '{tag} · є у твоєму профілі',
+    aboveMarketTip: '+{pct}% до медіани стрічки ({median})'
   },
   pagination: {
     navAria: 'Пагінація вакансій',

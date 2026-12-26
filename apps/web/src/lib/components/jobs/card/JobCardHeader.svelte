@@ -1,9 +1,11 @@
 <script lang="ts">
   import type { FreshnessLevel, JobRecord } from '@jobfeed/shared';
-  import { Building2, Check, Clock, MapPin, StickyNote } from 'lucide-svelte';
+  import { Building2, Check, Clock, MapPin, StickyNote, TrendingUp } from 'lucide-svelte';
   import { useI18n } from '$lib/i18n';
   import { formatClockOrDate, formatRelativeDate } from '$lib/utils/format/formatDate';
   import { formatSalary } from '$lib/utils/format/formatSalary';
+  import { splitHighlightSegments } from '$lib/utils/format/highlightText';
+  import { computeAboveMarketSalary } from '$lib/utils/format/salaryContext';
   import Badge from '$lib/components/ui/badge/Badge.svelte';
   import SourceBadge from '$lib/components/ui/badge/SourceBadge.svelte';
   import AppliedElapsedBadge from './AppliedElapsedBadge.svelte';
@@ -12,15 +14,29 @@
   interface Props {
     job: JobRecord;
     freshness?: FreshnessLevel;
+    searchQuery?: string;
+    medianSalaryUsd?: number | null;
     onSelect: (job: JobRecord) => void;
     onMarkRead?: (jobId: number) => void;
   }
 
-  let { job, freshness = 'none', onSelect, onMarkRead }: Props = $props();
+  let {
+    job,
+    freshness = 'none',
+    searchQuery = '',
+    medianSalaryUsd = null,
+    onSelect,
+    onMarkRead
+  }: Props = $props();
 
   const i18n = useI18n();
 
   const salaryLabel = $derived(formatSalary(job.salaryMin, job.salaryMax, job.currency));
+  const aboveMarket = $derived(
+    computeAboveMarketSalary(job.salaryMin, job.salaryMax, job.currency, medianSalaryUsd)
+  );
+  const titleSegments = $derived(splitHighlightSegments(job.title, searchQuery));
+  const companySegments = $derived(splitHighlightSegments(job.company, searchQuery));
   const matchScore = $derived(job.relevance?.score ?? null);
   const matchTone = $derived(
     job.relevance?.tier === 'high'
@@ -93,7 +109,11 @@
       {/if}
       <span class="job-card-header__company inline-flex items-center gap-1 text-xs text-secondary">
         <Building2 class="job-card-header__company-icon h-3 w-3 text-text-muted" />
-        <span class="job-card-header__company-name font-medium text-primary/90">{job.company}</span>
+        <span class="job-card-header__company-name font-medium text-primary/90">
+          {#each companySegments as seg}
+            {#if seg.match}<mark class="rounded-[3px] bg-accent/22 px-0.5 text-primary">{seg.text}</mark>{:else}{seg.text}{/if}
+          {/each}
+        </span>
       </span>
       {#if job.location}
         <span class="job-card-header__location inline-flex items-center gap-1 text-xs text-text-muted">
@@ -108,13 +128,29 @@
       onclick={() => onSelect(job)}
       class="job-card-header__title block text-left text-[15px] font-semibold leading-snug text-primary transition-colors hover:text-accent focus-visible:outline-none focus-visible:underline cursor-pointer"
     >
-      {job.title}
+      {#each titleSegments as seg}
+        {#if seg.match}<mark class="rounded-[3px] bg-accent/22 px-0.5 text-primary">{seg.text}</mark>{:else}{seg.text}{/if}
+      {/each}
     </button>
   </div>
 
   <div class="job-card-header__aside flex shrink-0 flex-col items-end gap-1">
     {#if salaryLabel}
-      <Badge tone="salary" mono class="job-card-header__salary">{salaryLabel}</Badge>
+      <div class="flex items-center gap-1">
+        {#if aboveMarket}
+          <span
+            class="job-card-header__above-market inline-flex items-center gap-0.5 rounded-md border border-emerald-500/35 bg-emerald-500/12 px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-semibold text-emerald-600 dark:text-emerald-300"
+            title={i18n.fmt(i18n.m.card.aboveMarketTip, {
+              pct: aboveMarket.pctAbove,
+              median: aboveMarket.medianLabel
+            })}
+          >
+            <TrendingUp class="h-2.5 w-2.5 shrink-0" />
+            <span>+{aboveMarket.pctAbove}%</span>
+          </span>
+        {/if}
+        <Badge tone="salary" mono class="job-card-header__salary">{salaryLabel}</Badge>
+      </div>
     {/if}
     <span class="job-card-header__date inline-flex items-center gap-1 font-mono tabular-nums text-[11px] text-text-muted">
       <Clock class="job-card-header__date-icon h-3 w-3" />
