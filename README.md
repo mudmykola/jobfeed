@@ -173,7 +173,7 @@ pnpm scrape:local
    pnpm --filter @jobfeed/scraper-worker exec wrangler secret put SLACK_WEBHOOK_URL
    pnpm --filter @jobfeed/web exec wrangler secret put SLACK_WEBHOOK_URL
 
-   # Amplitude API Key (EU, first-party проксі /api/telemetry проти AdBlock)
+   # Amplitude API Key (first-party проксі /api/telemetry проти AdBlock)
    pnpm --filter @jobfeed/web exec wrangler secret put AMPLITUDE_API_KEY
    ```
 5. Задеплойте воркер і веб-додаток:
