@@ -115,7 +115,16 @@ export function buildHomeJsonLd(origin: string, activeJobsCount: number): Record
         name: AUTHOR_PROFILE.nameEn,
         alternateName: AUTHOR_PROFILE.nameUk,
         url: AUTHOR_PROFILE.websiteUrl,
+        image: `${base}/author-avatar.jpg`,
         jobTitle: 'Front-End & Full-Stack Engineer',
+        knowsAbout: [
+          'Vue.js',
+          'Nuxt',
+          'SvelteKit',
+          'TypeScript',
+          'Shopify',
+          'Cloudflare Workers'
+        ],
         sameAs: [
           AUTHOR_PROFILE.linkedinUrl,
           AUTHOR_PROFILE.githubUrl,
