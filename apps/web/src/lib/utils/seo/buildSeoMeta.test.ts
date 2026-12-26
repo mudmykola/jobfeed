@@ -26,6 +26,10 @@ describe('buildSeoMeta', () => {
     expect(meta.ogUrl).toBe('https://jobfeed.dev/');
     expect(meta.ogImage).toBe('https://jobfeed.dev/og-image.jpg');
     expect(meta.twitterCard).toBe('summary_large_image');
+    expect(meta.jsonLdScript).toContain('Person');
+    expect(meta.jsonLdScript).toContain('Mykola Mudd');
+    expect(meta.jsonLdScript).toContain('https://mykolamud.pp.ua/');
+    expect(meta.jsonLdScript).toContain('https://www.linkedin.com/in/mud-developer/');
     expect(meta.jsonLdScript).toContain('WebSite');
     expect(meta.jsonLdScript).toContain('WebApplication');
     expect(meta.jsonLdScript).toContain('140+');

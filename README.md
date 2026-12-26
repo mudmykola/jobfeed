@@ -196,3 +196,14 @@ pnpm scrape:local
 - Ендпоінт `POST /maintenance/gc` працює у безпечному режимі `dryRun=true` за замовчуванням і потребує явного `?dryRun=false` для мутацій; нічний Cron ніколи не видаляє `saved`, `applied`, `interview`, `offer`, `rejected`, `manual` та воркспейси з профілем.
 - Ідентифікатор анонімного простору (`jobfeed_ws`) зберігається у `HttpOnly`, `SameSite=Lax`, `Secure` cookie; на `GET`-запитах нові простори не створюються (захист D1 від бот-спаму).
 - Збереження URL джерел у `/sources` перевіряється через серверний allowlist HTTPS-доменів (захист від SSRF), а ручні посилання валідуються на безпечний протокол.
+
+---
+
+## Автор
+
+**Микола Мудь (Mykola Mudd)** — Front-End / Full-Stack Engineer (`Open to work`)
+
+- **CV / Портфоліо:** [mykolamud.pp.ua](https://mykolamud.pp.ua/)
+- **LinkedIn:** [linkedin.com/in/mud-developer](https://www.linkedin.com/in/mud-developer/)
+- **Telegram:** [@mud_web_dev](https://t.me/mud_web_dev)
+- **GitHub:** [github.com/mudmykola](https://github.com/mudmykola)

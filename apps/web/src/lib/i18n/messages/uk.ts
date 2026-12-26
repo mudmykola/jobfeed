@@ -253,6 +253,40 @@ export const ukMessages = {
     tourPrevBtn: 'Назад',
     tourNextBtn: 'Далі',
     tourFinishBtn: 'Готово'
+  },
+  author: {
+    footerAria: 'Інформація про автора та посилання',
+    builtBy: 'Створив',
+    name: 'Микола Мудь',
+    openToWork: 'Open to work',
+    openToWorkTitle: 'Відкритий до нових пропозицій · натисни, щоб дізнатися більше',
+    stackTagline: 'Svelte 5 · Cloudflare Edge',
+    modalAria: 'Про автора проєкту JobFeed',
+    closeModalAria: 'Закрити вікно про автора',
+    role: 'Front-End / Full-Stack Engineer',
+    skillsLine: 'Vue · Nuxt · SvelteKit · TypeScript · Shopify · Cloudflare',
+    storyHeading: 'Навіщо я створив JobFeed',
+    storyText:
+      'Зробив інструмент під власний пошук роботи: щоб в одному місці збирати IT-вакансії з Djinni, DOU, Happy Monday та LinkedIn, автоматично відсіювати шум щитами та бачити реальну воронку відгуків без Excel і реєстрацій.',
+    highlightsHeading: 'Під капотом проєкту',
+    highlightEdgeTitle: 'Cloudflare Edge · $0/міс',
+    highlightEdgeDesc: 'Workers, D1, KV, Queues і Cron-парсинг щогодини',
+    highlightCpuTitle: '10ms CPU Budget',
+    highlightCpuDesc: 'Write-time обчислення в D1 та zero-ICU скоринг',
+    highlightSyncTitle: 'Zero-Auth Workspaces',
+    highlightSyncDesc: 'Ізольовані простори з Magic-лінком без паролів',
+    highlightQualityTitle: 'Строга якість',
+    highlightQualityDesc: 'Svelte 5 Runes, strict TS та 134 автотести',
+    contactsHeading: 'Звʼязатися або переглянути CV',
+    cvBtn: 'CV / Портфоліо',
+    cvLinkAria: 'Відкрити CV та портфоліо mykolamud.pp.ua',
+    linkedinBtn: 'LinkedIn',
+    linkedinAria: 'Профіль LinkedIn',
+    telegramBtn: 'Telegram',
+    telegramAria: 'Написати в Telegram (@mud_web_dev)',
+    githubBtn: 'GitHub',
+    githubAria: 'Профіль GitHub (mudmykola)',
+    repoLink: 'Вихідний код JobFeed на GitHub'
   }
 } as const;
 

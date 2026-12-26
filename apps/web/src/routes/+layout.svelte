@@ -1,11 +1,12 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { afterNavigate } from '$app/navigation';
-  import { navigating } from '$app/state';
+  import { navigating, page } from '$app/state';
   import { initAnalytics, setAnalyticsUser, trackEvent } from '$lib/pulse/client';
   import { initClarity, setClarityTags, setClarityUser } from '$lib/pulse/session';
   import { initGa4, setGa4User } from '$lib/pulse/stream';
   import { sanitizePathForAnalytics } from '$lib/pulse/schema';
+  import AppFooter from '$lib/components/footer/AppFooter.svelte';
   import Header from '$lib/components/header/Header.svelte';
   import DashboardSkeleton from '$lib/components/jobs/skeleton/DashboardSkeleton.svelte';
   import SourcesSkeleton from '$lib/components/sources/skeleton/SourcesSkeleton.svelte';
@@ -92,6 +93,8 @@
 
   let targetRoutePath = $state<string>('/');
 
+  const isTrackerRoute = $derived(page.url.pathname.startsWith('/tracker'));
+
   $effect(() => {
     if (navigating.to?.url.pathname) {
       targetRoutePath = navigating.to.url.pathname;
@@ -99,9 +102,9 @@
   });
 </script>
 
-<div class="app-shell min-h-screen bg-canvas text-primary">
+<div class="app-shell flex min-h-screen flex-col bg-canvas text-primary">
   <Header profile={data.profile} workspace={data.workspace} />
-  <main class="app-shell__main mx-auto max-w-9xl px-4 py-5 sm:px-6 2xl:px-8">
+  <main class="app-shell__main mx-auto w-full max-w-9xl flex-1 px-4 py-5 sm:px-6 2xl:px-8">
     {#if routeSkeleton.visible}
       {#if targetRoutePath.startsWith('/tracker')}
         <TrackerSkeleton />
@@ -116,4 +119,5 @@
       </div>
     {/if}
   </main>
+  <AppFooter hideOnDesktop={isTrackerRoute} />
 </div>
