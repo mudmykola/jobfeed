@@ -9,6 +9,7 @@
   import Input from '$lib/components/ui/input/Input.svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
   import { useI18n } from '$lib/i18n';
+  import { trackEvent } from '$lib/analytics/amplitude';
 
   interface Props {
     open: boolean;
@@ -78,6 +79,10 @@
         return;
       }
 
+      trackEvent('manual_job_created', {
+        has_salary: Boolean(data.job.salaryMin || data.job.salaryMax),
+        status: data.job.status
+      });
       onCreated(data.job);
       onClose();
     } catch {

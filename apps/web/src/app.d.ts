@@ -10,6 +10,8 @@ declare global {
         SCRAPE_QUEUE?: Queue<ScrapeQueueMessage>;
         SLACK_WEBHOOK_URL?: string;
         WEB_APP_URL?: string;
+        AMPLITUDE_API_KEY?: string;
+        AMPLITUDE_SERVER_ZONE?: string;
       };
       ctx: ExecutionContext;
       caches: CacheStorage;

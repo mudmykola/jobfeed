@@ -18,6 +18,7 @@
     type StackPreset
   } from '@jobfeed/shared';
   import { ArrowUp } from 'lucide-svelte';
+  import { trackEvent } from '$lib/analytics/amplitude';
   import FiltersSidebar from '$lib/components/filters/FiltersSidebar.svelte';
   import JobDetailsDrawer from '$lib/components/jobs/details/JobDetailsDrawer.svelte';
   import JobDetailsPanel from '$lib/components/jobs/details/JobDetailsPanel.svelte';
@@ -477,6 +478,14 @@
     if (preset.kind === 'reset') {
       filterStore.state.sort = defaultSort;
     }
+    trackEvent('feed_filtered', {
+      trigger: preset.kind === 'reset' ? 'reset' : 'preset',
+      preset_id: preset.id,
+      has_search: Boolean(filterStore.state.q.trim()),
+      source_count: filterStore.state.sources.length,
+      tag_count: filterStore.state.tags.length,
+      day_selected: Boolean(filterStore.state.day)
+    });
     navigateWithFilters(true, false, preset.id);
   }
 
@@ -528,6 +537,13 @@
       filterStore.state.since = null;
       last24hSinceMs = null;
     }
+    trackEvent('feed_filtered', {
+      trigger: 'calendar',
+      has_search: Boolean(filterStore.state.q.trim()),
+      source_count: filterStore.state.sources.length,
+      tag_count: filterStore.state.tags.length,
+      day_selected: Boolean(day)
+    });
     navigateWithFilters(true, false);
   }
 
@@ -541,6 +557,12 @@
   function handleSelectJob(job: JobRecord) {
     previewJobId = job.id;
     visitWatermark.markRead(job.id);
+    trackEvent('job_opened', {
+      source: job.source,
+      match_score: job.relevance?.score ?? null,
+      had_salary: Boolean(job.salaryMin || job.salaryMax),
+      status: job.status
+    });
 
     const idx = data.jobs.items.findIndex((item) => item.id === job.id);
     if (idx >= 0) focusedIndex = idx;
@@ -766,6 +788,8 @@
 
     if (!pending) return;
     const { previousStatus, relatedJobIds } = pending;
+    const restoredJob = data.jobs.items.find((item) => item.id === jobId);
+    trackEvent('job_skip_undone', { source: restoredJob?.source ?? 'unknown' });
 
     void enqueueStatusWrite(async () => {
       try {
@@ -950,6 +974,11 @@
       );
 
       if (targetJob) {
+        trackEvent('job_saved', {
+          source: targetJob.source,
+          intent: targetJob.saveIntent ?? null,
+          match_score: targetJob.relevance?.score ?? null
+        });
         clearSaveToastTimer();
         saveToastPaused = false;
         saveToast = {
@@ -1038,6 +1067,11 @@
         token: ++skipToastSeq
       };
       startSkipToastCountdown(5000);
+      trackEvent('job_skipped', {
+        source: targetJob.source,
+        reason: null,
+        context: wasApplied ? 'post-apply' : 'pre-apply'
+      });
 
       setTimeout(() => {
         if (exitingJobIdsList.includes(jobId)) {
@@ -1070,6 +1104,7 @@
     }
 
     if (busyJobId !== null) return;
+    const statusTargetJob = visibleItems.find((item) => item.id === jobId) ?? drawerJob;
     busyJobId = jobId;
 
     try {
@@ -1080,6 +1115,14 @@
           body: JSON.stringify({ status })
         });
         if (response.ok) {
+          if (status === 'applied' && statusTargetJob) {
+            trackEvent('job_applied', {
+              source: statusTargetJob.source,
+              match_score: statusTargetJob.relevance?.score ?? null,
+              had_salary: Boolean(statusTargetJob.salaryMin || statusTargetJob.salaryMax),
+              from_shortlist: statusTargetJob.status === 'saved'
+            });
+          }
           if (drawerJob?.id === jobId) {
             drawerJob = { ...drawerJob, status };
           }

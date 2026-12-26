@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
   import { navigating } from '$app/state';
+  import { initAnalytics, setAnalyticsUser, trackEvent } from '$lib/analytics/amplitude';
+  import { sanitizePathForAnalytics } from '$lib/analytics/events';
   import Header from '$lib/components/header/Header.svelte';
   import DashboardSkeleton from '$lib/components/jobs/skeleton/DashboardSkeleton.svelte';
   import SourcesSkeleton from '$lib/components/sources/skeleton/SourcesSkeleton.svelte';
@@ -19,7 +22,33 @@
   let { data, children }: Props = $props();
 
   setI18nContext(() => data.locale);
-  setThemeContext(() => data.theme);
+  const themeController = setThemeContext(() => data.theme);
+
+  let lastTrackedPathname = '';
+
+  $effect(() => {
+    initAnalytics({
+      enabled: data.analyticsEnabled,
+      userId: data.workspace?.id ?? null
+    });
+  });
+
+  $effect(() => {
+    setAnalyticsUser(data.workspace?.id ?? null);
+  });
+
+  afterNavigate(({ to }) => {
+    const cleanPath = sanitizePathForAnalytics(to?.url.pathname ?? '/');
+    if (cleanPath === lastTrackedPathname) return;
+    lastTrackedPathname = cleanPath;
+    trackEvent('page_viewed', {
+      path: cleanPath,
+      locale: data.locale,
+      theme: themeController.mode,
+      has_profile: Boolean(data.profile),
+      has_workspace: Boolean(data.workspace)
+    });
+  });
 
   const isCrossRouteNav = $derived(
     Boolean(

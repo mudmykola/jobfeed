@@ -28,6 +28,7 @@
   import ManualJobModal from '$lib/components/tracker/ManualJobModal.svelte';
   import SeoHead from '$lib/components/seo/SeoHead.svelte';
   import TrackerBoard from '$lib/components/tracker/TrackerBoard.svelte';
+  import { trackEvent } from '$lib/analytics/amplitude';
   import BentoKpiRow from '$lib/components/tracker/bento/BentoKpiRow.svelte';
   import TrackerFunnelTab from '$lib/components/tracker/bento/TrackerFunnelTab.svelte';
   import TrackerOverviewTab from '$lib/components/tracker/bento/TrackerOverviewTab.svelte';
@@ -191,6 +192,7 @@
   function handleTabChange(nextTab: TrackerMainTab) {
     tabOverride = nextTab;
     syncUrlState({ tab: nextTab });
+    trackEvent('tracker_tab_viewed', { tab: nextTab, period });
   }
 
   function handlePeriodChange(nextPeriod: AnalyticsPeriod) {
@@ -442,6 +444,14 @@
 
     const snapshot = localJobs.map((j) => ({ ...j }));
     const targetJob = localJobs.find((j) => j.id === jobId) ?? selectedJob;
+
+    if (targetJob && targetJob.status !== nextStatus) {
+      trackEvent('tracker_stage_moved', {
+        from_status: targetJob.status,
+        to_status: nextStatus,
+        source: targetJob.source
+      });
+    }
 
     if (nextStatus === 'new' || nextStatus === 'hidden') {
       localJobs = localJobs.filter((j) => j.id !== jobId);
