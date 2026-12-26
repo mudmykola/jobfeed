@@ -13,7 +13,7 @@ declare global {
         AMPLITUDE_API_KEY?: string;
         AMPLITUDE_SERVER_ZONE?: string;
         CLARITY_PROJECT_ID?: string;
-        GTM_CONTAINER_ID?: string;
+        GA4_MEASUREMENT_ID?: string;
       };
       ctx: ExecutionContext;
       caches: CacheStorage;
