@@ -248,6 +248,21 @@
   }
 
   $effect(() => {
+    const handleExternalSync = () => {
+      if (syncing) {
+        popoverOpen = true;
+      } else {
+        void runSync();
+      }
+    };
+
+    window.addEventListener('jobfeed:trigger-sync', handleExternalSync);
+    return () => {
+      window.removeEventListener('jobfeed:trigger-sync', handleExternalSync);
+    };
+  });
+
+  $effect(() => {
     if (!popoverOpen) return;
 
     const handlePointerDown = (event: PointerEvent) => {

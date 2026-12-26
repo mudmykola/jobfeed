@@ -585,6 +585,13 @@
     navigateWithFilters(true, false, 'shortlist');
   }
 
+  function handleOpenSkipped() {
+    filterStore.state.status = 'hidden';
+    filterStore.state.since = null;
+    last24hSinceMs = null;
+    navigateWithFilters(true, true);
+  }
+
   function handleOpenShortlistFromToast() {
     clearSaveToastTimer();
     saveToast = null;
@@ -1189,6 +1196,9 @@
       {isLast24hActive}
       savedCount={data.stats.trackerBreakdown.saved}
       medianSalaryUsd={data.stats.medianSalaryUsd}
+      activeSourcesCount={data.activeSourcesCount}
+      sourcesCount={data.sourcesCount}
+      lastRunAt={data.stats.lastRunAt}
       {cleaningExpired}
       {focusedIndex}
       selectedJobId={previewJob?.id ?? null}
@@ -1216,6 +1226,7 @@
       onSortChange={handleSortChange}
       onPresetSelect={handlePresetSelect}
       onToggleShortlist={handleToggleShortlist}
+      onOpenSkipped={handleOpenSkipped}
       onCleanupExpiredSaved={handleCleanupExpiredSaved}
       onRemoveFilterChip={handleRemoveFilterChip}
       onToggleOnlyNew={handleToggleOnlyNew}
