@@ -38,7 +38,7 @@ export const load: LayoutServerLoad = async ({ cookies, platform, url }) => {
   const theme = resolveTheme(cookies.get(THEME_COOKIE_NAME));
   const analyticsEnabled = Boolean(platform?.env?.AMPLITUDE_API_KEY?.trim());
   const clarityProjectId = platform?.env?.CLARITY_PROJECT_ID?.trim() || null;
-  const gtmContainerId = platform?.env?.GTM_CONTAINER_ID?.trim() || null;
+  const ga4MeasurementId = platform?.env?.GA4_MEASUREMENT_ID?.trim() || null;
   return {
     profile,
     workspace: summary,
@@ -47,6 +47,6 @@ export const load: LayoutServerLoad = async ({ cookies, platform, url }) => {
     theme,
     analyticsEnabled,
     clarityProjectId,
-    gtmContainerId
+    ga4MeasurementId
   };
 };

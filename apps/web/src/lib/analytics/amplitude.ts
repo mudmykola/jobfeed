@@ -1,5 +1,5 @@
 import type { AnalyticsEventMap, AnalyticsEventName } from './events';
-import { pushGtmEvent } from './gtm';
+import { trackGa4Event } from './ga4';
 
 interface QueuedEvent {
   name: AnalyticsEventName;
@@ -97,8 +97,8 @@ export function trackEvent<K extends AnalyticsEventName>(
 ) {
   if (typeof window === 'undefined') return;
 
-  // Дублюємо всі продуктові події в GTM dataLayer (якщо GTM активний), щоб GA4 і Amplitude були 1-в-1
-  pushGtmEvent(name, props);
+  // Дублюємо всі продуктові події напряму в GA4 (якщо GA4 активний), щоб GA4 і Amplitude були 1-в-1
+  trackGa4Event(name, props);
 
   if (!isEnabled) return;
 

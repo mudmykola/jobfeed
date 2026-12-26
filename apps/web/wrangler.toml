@@ -12,7 +12,7 @@ routes = [
 WEB_APP_URL = "https://jobfeed.pp.ua"
 AMPLITUDE_SERVER_ZONE = "US"
 CLARITY_PROJECT_ID = "zz3qr93u0n"
-GTM_CONTAINER_ID = "GTM-5TNL7HJX"
+GA4_MEASUREMENT_ID = "G-FXRCN177PZ"
 
 [assets]
 binding = "ASSETS"
