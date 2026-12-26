@@ -11,6 +11,7 @@
     "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@amplitude/analytics-browser": "^2.55.3",
     "@jobfeed/db": "workspace:*",
     "@jobfeed/shared": "workspace:*",
     "chart.js": "^4.6.4",

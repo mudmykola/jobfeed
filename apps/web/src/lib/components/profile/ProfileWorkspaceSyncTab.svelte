@@ -15,6 +15,7 @@
   import Button from '$lib/components/ui/button/Button.svelte';
   import Input from '$lib/components/ui/input/Input.svelte';
   import { useI18n } from '$lib/i18n';
+  import { trackEvent } from '$lib/analytics/amplitude';
 
   interface Props {
     workspace: WorkspaceSummary | null;
@@ -51,11 +52,13 @@
 
   function handleCopyKey() {
     if (!workspace) return;
+    trackEvent('workspace_synced', { method: 'key_copy' });
     void copyText(workspace.syncKey, 'key');
   }
 
   function handleCopyMagicLink() {
     if (!workspace || typeof window === 'undefined') return;
+    trackEvent('workspace_synced', { method: 'magic_link_copy' });
     const magicUrl = `${window.location.origin}/?syncKey=${encodeURIComponent(workspace.syncKey)}`;
     void copyText(magicUrl, 'link');
   }
@@ -70,6 +73,7 @@
         return;
       }
       await invalidateAll();
+      trackEvent('workspace_synced', { method: 'create' });
       feedback = {
         tone: 'success',
         message: i18n.m.profile.sync.okCreate
@@ -101,6 +105,7 @@
       }
       linkKeyInput = '';
       await invalidateAll();
+      trackEvent('workspace_synced', { method: 'attach' });
       feedback = {
         tone: 'success',
         message: i18n.m.profile.sync.okAttach
@@ -118,6 +123,7 @@
       await fetch('/api/workspace', { method: 'DELETE' });
       revealKey = false;
       await invalidateAll();
+      trackEvent('workspace_synced', { method: 'disconnect' });
       feedback = {
         tone: 'success',
         message: i18n.m.profile.sync.okDisconnect

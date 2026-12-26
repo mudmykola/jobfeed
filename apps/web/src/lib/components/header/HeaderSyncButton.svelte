@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import { ChevronDown, RefreshCw } from 'lucide-svelte';
   import { useI18n } from '$lib/i18n';
+  import { trackEvent } from '$lib/analytics/amplitude';
   import SyncStatusPopover, {
     type SyncPlannedSource,
     type SyncPopoverState,
@@ -64,6 +65,7 @@
 
   async function runSync() {
     if (syncing) return;
+    trackEvent('feed_sync_triggered', { scope: 'all' });
     setSyncing(true);
     popoverOpen = true;
 

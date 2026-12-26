@@ -20,6 +20,7 @@
   import Input from '$lib/components/ui/input/Input.svelte';
   import Select from '$lib/components/ui/select/Select.svelte';
   import { useI18n } from '$lib/i18n';
+  import { trackEvent } from '$lib/analytics/amplitude';
   import ProfileShieldsPicker from './ProfileShieldsPicker.svelte';
   import ProfileSkillPicker from './ProfileSkillPicker.svelte';
   import ProfileWorkspaceSyncTab from './ProfileWorkspaceSyncTab.svelte';
@@ -155,6 +156,9 @@
       core: extracted.coreSkills.length,
       secondary: extracted.secondarySkills.length
     });
+    trackEvent('cv_parsed', {
+      extracted_skills_count: extracted.coreSkills.length + extracted.secondarySkills.length
+    });
     activeTab = 'custom';
   }
 
@@ -200,6 +204,22 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
+        });
+
+        const resolvedShields = resolveProfileShields(payload);
+        const activeShieldsCount = [
+          resolvedShields.gamblingScam,
+          resolvedShields.excludeLead,
+          resolvedShields.excludeJunior,
+          resolvedShields.languageMismatch
+        ].filter((m) => m !== 'off').length;
+
+        trackEvent('profile_saved', {
+          core_skills_count: coreSkills.length,
+          secondary_skills_count: secondarySkills.length,
+          active_shields_count: activeShieldsCount,
+          has_stop_words: stopWords.length > 0,
+          source: selectedPresetId ? 'preset' : cvNotice ? 'cv' : 'custom'
         });
       }
       await invalidateAll();

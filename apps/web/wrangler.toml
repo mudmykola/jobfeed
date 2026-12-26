@@ -10,6 +10,7 @@ routes = [
 
 [vars]
 WEB_APP_URL = "https://jobfeed.pp.ua"
+AMPLITUDE_SERVER_ZONE = "EU"
 
 [assets]
 binding = "ASSETS"

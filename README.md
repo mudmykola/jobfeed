@@ -172,6 +172,9 @@ pnpm scrape:local
    # Slack Incoming Webhook для алертів (5xx, Error 1102 Watchdog, парсери, GC)
    pnpm --filter @jobfeed/scraper-worker exec wrangler secret put SLACK_WEBHOOK_URL
    pnpm --filter @jobfeed/web exec wrangler secret put SLACK_WEBHOOK_URL
+
+   # Amplitude API Key (EU, first-party проксі /api/telemetry проти AdBlock)
+   pnpm --filter @jobfeed/web exec wrangler secret put AMPLITUDE_API_KEY
    ```
 5. Задеплойте воркер і веб-додаток:
    ```bash
@@ -188,7 +191,7 @@ pnpm scrape:local
    ```
 
 ### Безпека
-- Секрети (`INGEST_TOKEN`, `RSS2JSON_API_KEY`, `JSEARCH_API_KEY`, `SLACK_WEBHOOK_URL`) зберігаються виключно в **Cloudflare Secrets** (локально — у `.env`, виключеному через `.gitignore`).
+- Секрети (`INGEST_TOKEN`, `RSS2JSON_API_KEY`, `JSEARCH_API_KEY`, `SLACK_WEBHOOK_URL`, `AMPLITUDE_API_KEY`) зберігаються виключно в **Cloudflare Secrets** (локально — у `.env`, виключеному через `.gitignore`).
 - Усі мутуючі HTTP-ендпоінти `jobfeed-scraper-worker` (`/trigger`, `/scrape-now`, `/ingest`, `/maintenance/gc`, `/maintenance/watchdog`, `/maintenance/test-alert`) захищені constant-time перевіркою `Authorization: Bearer <INGEST_TOKEN>`.
 - Ендпоінт `POST /maintenance/gc` працює у безпечному режимі `dryRun=true` за замовчуванням і потребує явного `?dryRun=false` для мутацій; нічний Cron ніколи не видаляє `saved`, `applied`, `interview`, `offer`, `rejected`, `manual` та воркспейси з профілем.
 - Ідентифікатор анонімного простору (`jobfeed_ws`) зберігається у `HttpOnly`, `SameSite=Lax`, `Secure` cookie; на `GET`-запитах нові простори не створюються (захист D1 від бот-спаму).

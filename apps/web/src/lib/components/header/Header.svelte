@@ -15,6 +15,7 @@
   import LocaleFlagIcon from './LocaleFlagIcon.svelte';
   import { useI18n } from '$lib/i18n';
   import { useTheme } from '$lib/stores/theme.svelte';
+  import { trackEvent } from '$lib/analytics/amplitude';
 
   interface Props {
     profile: CandidateProfile | null;
@@ -65,11 +66,15 @@
   );
 
   function toggleLocale() {
-    i18n.setLocale(i18n.locale === 'uk' ? 'en' : 'uk');
+    const nextLocale = i18n.locale === 'uk' ? 'en' : 'uk';
+    i18n.setLocale(nextLocale);
+    trackEvent('locale_switched', { locale: nextLocale });
   }
 
   function toggleTheme() {
+    const nextTheme = theme.isDark ? 'light' : 'dark';
     theme.toggle();
+    trackEvent('theme_toggled', { theme: nextTheme });
   }
 </script>
 

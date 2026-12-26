@@ -36,11 +36,13 @@ export const load: LayoutServerLoad = async ({ cookies, platform, url }) => {
   const siteOrigin = normalizeSiteOrigin(platform?.env?.WEB_APP_URL || url.origin);
   const locale = resolveLocale(cookies.get(LOCALE_COOKIE_NAME));
   const theme = resolveTheme(cookies.get(THEME_COOKIE_NAME));
+  const analyticsEnabled = Boolean(platform?.env?.AMPLITUDE_API_KEY?.trim());
   return {
     profile,
     workspace: summary,
     siteOrigin,
     locale,
-    theme
+    theme,
+    analyticsEnabled
   };
 };
