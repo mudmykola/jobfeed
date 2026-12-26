@@ -31,6 +31,8 @@
   import SkipFeedbackToast, {
     type SkipToastState
   } from '$lib/components/jobs/list/SkipFeedbackToast.svelte';
+  import OnboardingSpotlightTour from '$lib/components/onboarding/OnboardingSpotlightTour.svelte';
+  import QuickStartChecklist from '$lib/components/onboarding/QuickStartChecklist.svelte';
   import SeoHead from '$lib/components/seo/SeoHead.svelte';
   import StatsGrid from '$lib/components/stats/StatsGrid.svelte';
   import { useI18n } from '$lib/i18n';
@@ -49,6 +51,77 @@
   const i18n = useI18n();
   const hasProfile = $derived(data.profile !== null);
   const defaultSort: JobSort = 'newest';
+
+  const ONBOARDING_DISMISSED_KEY = 'jobfeed_onboarding_dismissed';
+  const ONBOARDING_SYNC_VISITED_KEY = 'jobfeed_onboarding_sync_visited';
+
+  const isReturningUser = $derived(
+    hasProfile &&
+      data.workspace !== null &&
+      data.workspace.trackerCount + data.workspace.skippedCount > 0
+  );
+  const hasFirstFeedAction = $derived(
+    (data.workspace?.trackerCount ?? 0) + (data.workspace?.skippedCount ?? 0) > 0 ||
+      data.stats.savedCount > 0
+  );
+
+  let checklistDismissed = $state(false);
+  let checklistForcedOpen = $state(false);
+  let syncStepVisited = $state(false);
+  let spotlightTourOpen = $state(false);
+
+  const showQuickStart = $derived(
+    checklistForcedOpen || (!isReturningUser && !checklistDismissed)
+  );
+
+  $effect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      checklistDismissed = window.localStorage.getItem(ONBOARDING_DISMISSED_KEY) === '1';
+      syncStepVisited = window.localStorage.getItem(ONBOARDING_SYNC_VISITED_KEY) === '1';
+    } catch {
+      // Ignore storage access errors in private browsing modes
+    }
+  });
+
+  function openProfileTab(tab: 'presets' | 'cv' | 'custom' | 'sync') {
+    window.dispatchEvent(new CustomEvent('jobfeed:open-profile', { detail: { tab } }));
+  }
+
+  function handleOnboardingOpenSync() {
+    syncStepVisited = true;
+    try {
+      window.localStorage.setItem(ONBOARDING_SYNC_VISITED_KEY, '1');
+    } catch {
+      // Ignore storage write errors
+    }
+    openProfileTab('sync');
+  }
+
+  function handleOnboardingFocusFirstJob() {
+    const firstJob = visibleItems[0];
+    if (firstJob) {
+      focusedIndex = 0;
+      handleSelectJob(firstJob);
+      const cardEl = document.querySelector<HTMLElement>(`[data-job-id="${firstJob.id}"]`);
+      cardEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }
+
+  function handleDismissQuickStart() {
+    checklistDismissed = true;
+    checklistForcedOpen = false;
+    try {
+      window.localStorage.setItem(ONBOARDING_DISMISSED_KEY, '1');
+    } catch {
+      // Ignore storage write errors
+    }
+  }
+
+  function handleShowQuickStart() {
+    checklistForcedOpen = true;
+    scrollToFeedTop();
+  }
 
   function toStorePayload(filters: PageData['filters']) {
     return {
@@ -1029,6 +1102,7 @@
   }
 
   function handleGlobalKeydown(event: KeyboardEvent) {
+    if (spotlightTourOpen) return;
     const target = event.target as HTMLElement | null;
     const isTyping =
       target &&
@@ -1237,7 +1311,22 @@
       onPageSizeChange={handlePageSizeChange}
       onResetFilters={handleReset}
       onOpenShortcuts={() => (shortcutsOpen = true)}
-    />
+    >
+      {#snippet quickStartSlot()}
+        {#if showQuickStart}
+          <QuickStartChecklist
+            {hasProfile}
+            hasFirstAction={hasFirstFeedAction}
+            hasSyncVisited={syncStepVisited}
+            onOpenProfile={() => openProfileTab(hasProfile ? 'custom' : 'presets')}
+            onFocusFirstJob={handleOnboardingFocusFirstJob}
+            onOpenSync={handleOnboardingOpenSync}
+            onStartTour={() => (spotlightTourOpen = true)}
+            onDismiss={handleDismissQuickStart}
+          />
+        {/if}
+      {/snippet}
+    </JobsList>
 
     {#if feedSkeleton.visible}
       <JobDetailsSkeleton />
@@ -1276,6 +1365,14 @@
 <ShortcutsHelpModal
   open={shortcutsOpen}
   onClose={() => (shortcutsOpen = false)}
+  onStartTour={() => (spotlightTourOpen = true)}
+  onShowChecklist={handleShowQuickStart}
+/>
+
+<OnboardingSpotlightTour
+  open={spotlightTourOpen}
+  onClose={() => (spotlightTourOpen = false)}
+  onOpenProfile={() => openProfileTab(hasProfile ? 'custom' : 'presets')}
 />
 
 <SkipFeedbackToast

@@ -205,5 +205,38 @@ export const enMessages: MessageDict = {
       rejected_hr: 'Rejected',
       closed: 'Role closed'
     }
+  },
+  onboarding: {
+    checklistAria: 'Quick start in JobFeed',
+    title: 'Quick start in JobFeed',
+    allDoneTitle: 'All set — your feed is tailored to you',
+    startTourBtn: 'Screen tour',
+    showChecklistBtn: 'Start checklist',
+    helpSectionLabel: 'Getting started',
+    dismissBtn: 'Skip',
+    hideDoneBtn: 'Hide',
+    step1Title: 'Set your stack or CV',
+    step1Desc: 'Unlocks match %, skill highlights on cards, and auto-shields against noise.',
+    step1Btn: 'Configure stack',
+    step1DoneBtn: 'Edit profile',
+    step2Title: 'Triage your first job',
+    step2Desc: 'Save to Shortlist (S) for later or Skip (X) irrelevant roles — your feed remembers.',
+    step2Btn: 'Jump to first card',
+    step2DoneBtn: 'Open card',
+    step3Title: 'Save cloud access',
+    step3Desc: 'No passwords or sign-up — copy your Magic Link to open your space on any device.',
+    step3Btn: 'Get Magic Link',
+    step3DoneBtn: 'Open sync',
+    tourCloseAria: 'Close interactive tour',
+    tourStepCounter: 'Step {current} of {total}',
+    tourStep1Title: 'Your profile, stack & Shields',
+    tourStep1Desc: 'Paste your CV or pick a preset here. Cards will immediately show match % and highlight your skills, while Shields filter out noise automatically.',
+    tourStep2Title: 'Triage the feed in seconds',
+    tourStep2Desc: 'Click any card to read the full description on the right. Press Save (S) to shortlist for later, or Skip (X) to hide irrelevant roles.',
+    tourStep3Title: 'Manual refresh & Dashboard',
+    tourStep3Desc: 'Fresh jobs arrive hourly automatically, or click Sync to refresh right away. Check your funnel, analytics, and Kanban board in Dashboard.',
+    tourPrevBtn: 'Back',
+    tourNextBtn: 'Next',
+    tourFinishBtn: 'Done'
   }
 };

@@ -1,13 +1,15 @@
 <script lang="ts">
-  import { Keyboard, X } from 'lucide-svelte';
+  import { Compass, Keyboard, Sparkles, X } from 'lucide-svelte';
   import { useI18n } from '$lib/i18n';
 
   interface Props {
     open: boolean;
     onClose: () => void;
+    onStartTour?: () => void;
+    onShowChecklist?: () => void;
   }
 
-  let { open, onClose }: Props = $props();
+  let { open, onClose, onStartTour, onShowChecklist }: Props = $props();
   const i18n = useI18n();
 
   const shortcuts = $derived<ReadonlyArray<{ keys: string; label: string }>>([
@@ -36,6 +38,7 @@
 
     <div
       role="dialog"
+      tabindex="-1"
       aria-modal="true"
       aria-label={i18n.m.shortcuts.title}
       class="shortcuts-modal__dialog relative z-10 w-full max-w-md rounded-card border border-border-subtle bg-surface p-5 shadow-2xl"
@@ -65,6 +68,42 @@
           </li>
         {/each}
       </ul>
+
+      {#if onStartTour || onShowChecklist}
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
+          <span class="text-[11px] font-medium text-text-muted">
+            {i18n.m.onboarding.helpSectionLabel}
+          </span>
+          <div class="flex items-center gap-1.5">
+            {#if onShowChecklist}
+              <button
+                type="button"
+                onclick={() => {
+                  onClose();
+                  onShowChecklist();
+                }}
+                class="inline-flex h-7 items-center gap-1.5 rounded-control border border-border-subtle bg-canvas px-2.5 text-[11px] font-medium text-secondary transition-colors hover:border-border-strong hover:text-primary cursor-pointer"
+              >
+                <Sparkles class="h-3 w-3 text-accent" />
+                <span>{i18n.m.onboarding.showChecklistBtn}</span>
+              </button>
+            {/if}
+            {#if onStartTour}
+              <button
+                type="button"
+                onclick={() => {
+                  onClose();
+                  onStartTour();
+                }}
+                class="inline-flex h-7 items-center gap-1.5 rounded-control border border-accent/40 bg-accent/12 px-2.5 text-[11px] font-medium text-accent transition-colors hover:bg-accent/20 cursor-pointer"
+              >
+                <Compass class="h-3 w-3" />
+                <span>{i18n.m.onboarding.startTourBtn}</span>
+              </button>
+            {/if}
+          </div>
+        </div>
+      {/if}
     </div>
   </div>
 {/if}

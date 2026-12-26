@@ -24,16 +24,17 @@
   import ProfileSkillPicker from './ProfileSkillPicker.svelte';
   import ProfileWorkspaceSyncTab from './ProfileWorkspaceSyncTab.svelte';
 
-  type ProfileTab = 'presets' | 'cv' | 'custom' | 'sync';
+  export type ProfileTab = 'presets' | 'cv' | 'custom' | 'sync';
 
   interface Props {
     open: boolean;
     profile: CandidateProfile | null;
     workspace?: WorkspaceSummary | null;
+    initialTab?: ProfileTab | null;
     onClose: () => void;
   }
 
-  let { open, profile, workspace = null, onClose }: Props = $props();
+  let { open, profile, workspace = null, initialTab = null, onClose }: Props = $props();
   const i18n = useI18n();
 
   let activeTab = $state<ProfileTab>('presets');
@@ -73,7 +74,7 @@
           (preset.profile?.name && preset.profile.name === profile?.name)
       );
       selectedPresetId = matchedPreset?.id ?? null;
-      activeTab = profile ? 'custom' : 'presets';
+      activeTab = initialTab ?? (profile ? 'custom' : 'presets');
     }
   });
 
