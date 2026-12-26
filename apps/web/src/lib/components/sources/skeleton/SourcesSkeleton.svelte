@@ -1,8 +1,11 @@
 <script lang="ts">
   import Skeleton from '$lib/components/ui/skeleton/Skeleton.svelte';
+  import { useI18n } from '$lib/i18n';
+
+  const i18n = useI18n();
 </script>
 
-<div class="sources-skeleton space-y-5" role="status" aria-label="Завантаження джерел і логів парсингу">
+<div class="sources-skeleton space-y-5" role="status" aria-label={i18n.m.sources.loadingAria}>
   <!-- Header -->
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div class="flex items-center gap-2.5">

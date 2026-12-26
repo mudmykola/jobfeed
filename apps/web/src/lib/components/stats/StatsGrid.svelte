@@ -84,28 +84,28 @@
     switch (stats.lastRunStatus) {
       case 'success':
         return {
-          label: 'ok',
+          label: i18n.m.stats.statusOk,
           accent: '#10b981',
           badgeClass: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-500 dark:text-emerald-400',
           dotClass: 'bg-emerald-400 animate-pulse'
         };
       case 'partial':
         return {
-          label: 'partial',
+          label: i18n.m.stats.statusPartial,
           accent: '#f59e0b',
           badgeClass: 'border-amber-500/35 bg-amber-500/12 text-amber-500 dark:text-amber-400',
           dotClass: 'bg-amber-400'
         };
       case 'error':
         return {
-          label: 'error',
+          label: i18n.m.stats.statusError,
           accent: '#ef4444',
           badgeClass: 'border-red-500/35 bg-red-500/12 text-red-500 dark:text-red-400',
           dotClass: 'bg-red-400'
         };
       default:
         return {
-          label: 'ready',
+          label: i18n.m.stats.statusReady,
           accent: '#71717a',
           badgeClass: 'border-border-strong bg-canvas/80 text-secondary',
           dotClass: 'bg-text-muted'
@@ -233,7 +233,7 @@
             unit: i18n.plural(stats.salarySampleCount, i18n.m.common.plurals.jobsGen)
           })}
         >
-          <span class="text-[10px] text-text-muted">med</span>
+          <span class="text-[10px] text-text-muted">{i18n.m.stats.medianShort}</span>
           <span class="font-medium text-salary-text">{formatCompactUsd(stats.medianSalaryUsd)}</span>
         </span>
       {/if}
@@ -299,8 +299,8 @@
             applied: trackerFunnel.appliedPool
           })}
         >
-          <span class="text-[10px] opacity-75">conv</span>
           <span>{trackerFunnel.convRate}%</span>
+          <span class="font-sans text-[10px] opacity-80">{i18n.m.stats.convShort}</span>
         </span>
       {:else if trackerFunnel.activeTotal === 0}
         <span class="rounded-md border border-border-subtle bg-canvas/70 px-1.5 py-0.5 text-[10px] font-medium text-text-muted">
@@ -377,9 +377,9 @@
     {/snippet}
   </StatCard>
 
-  <!-- Card 4: Worker / D1 Freshness + Next Cron Countdown + D1 Telemetry Chip -->
+  <!-- Card 4: Sync Freshness + Next Auto-Refresh Countdown + Response Latency Chip -->
   <StatCard
-    label="Worker / D1"
+    label={i18n.m.stats.syncCardTitle}
     href="/sources"
     accentColor={workerStatusMeta.accent}
   >
@@ -430,11 +430,10 @@
         {i18n.fmt(i18n.m.stats.nextCronShort, { minutes: cronSchedule.minutesLeft })}
       </span>
       <span
-        class="stats-grid__latency-chip inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-medium {latencyChipClass}"
+        class="stats-grid__latency-chip inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-medium {latencyChipClass}"
         title={i18n.fmt(i18n.m.stats.d1LatencyTooltip, { ms: stats.dbLatencyMs })}
       >
-        <span>D1</span>
-        <span>{stats.dbLatencyMs}ms</span>
+        {i18n.fmt(i18n.m.stats.latencyMs, { ms: stats.dbLatencyMs })}
       </span>
     {/snippet}
   </StatCard>
