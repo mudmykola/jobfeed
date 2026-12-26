@@ -37,7 +37,7 @@
     if (nextConfig.options) {
       chartInstance.options = nextConfig.options;
     }
-    chartInstance.update();
+    chartInstance.update('none');
   });
 
   $effect(() => {

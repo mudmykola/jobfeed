@@ -261,45 +261,44 @@ export function computeTrackerAnalytics(
   };
 }
 
-export async function getTrackerAnalytics(
+const analyticsJobSelect = {
+  id: jobs.id,
+  source: jobs.source,
+  externalId: jobs.externalId,
+  title: jobs.title,
+  company: jobs.company,
+  salaryMin: jobs.salaryMin,
+  salaryMax: jobs.salaryMax,
+  currency: jobs.currency,
+  location: jobs.location,
+  experienceYears: jobs.experienceYears,
+  tags: jobs.tags,
+  descriptionSnippet: jobs.descriptionSnippet,
+  fullDescription: sql<string | null>`substr(${jobs.fullDescription}, 1, 650)`,
+  url: jobs.url,
+  status: jobs.status,
+  notes: jobs.notes,
+  contact: jobs.contact,
+  skipReason: jobs.skipReason,
+  skippedAt: jobs.skippedAt,
+  appliedAt: jobs.appliedAt,
+  firstResponseAt: jobs.firstResponseAt,
+  stageUpdatedAt: jobs.stageUpdatedAt,
+  publishedAt: jobs.publishedAt,
+  createdAt: jobs.createdAt,
+  extractedSkills: jobs.extractedSkills,
+  workFormat: jobs.workFormat,
+  redFlagMeta: jobs.redFlagMeta
+};
+
+/**
+ * Незалежний D1-запит ринкового пулу (до 500 останніх вакансій) — може запускатися
+ * паралельно з `getTrackerJobs()` через `Promise.all`, прибираючи 1 D1 waterfall round-trip.
+ */
+export async function getTrackerMarketPool(
   db: JobFeedDb,
-  trackerJobs: JobRecord[],
-  profile: CandidateProfile | null = null,
   workspaceId: string | null = null
-): Promise<TrackerAnalytics> {
-  // Обрізаємо full_description на рівні SQL до 900 символів (економія CPU Workers)
-  const analyticsJobSelect = {
-    id: jobs.id,
-    source: jobs.source,
-    externalId: jobs.externalId,
-    title: jobs.title,
-    company: jobs.company,
-    salaryMin: jobs.salaryMin,
-    salaryMax: jobs.salaryMax,
-    currency: jobs.currency,
-    location: jobs.location,
-    experienceYears: jobs.experienceYears,
-    tags: jobs.tags,
-    descriptionSnippet: jobs.descriptionSnippet,
-    fullDescription: sql<string | null>`substr(${jobs.fullDescription}, 1, 650)`,
-    url: jobs.url,
-    status: jobs.status,
-    notes: jobs.notes,
-    contact: jobs.contact,
-    skipReason: jobs.skipReason,
-    skippedAt: jobs.skippedAt,
-    appliedAt: jobs.appliedAt,
-    firstResponseAt: jobs.firstResponseAt,
-    stageUpdatedAt: jobs.stageUpdatedAt,
-    publishedAt: jobs.publishedAt,
-    createdAt: jobs.createdAt,
-    extractedSkills: jobs.extractedSkills,
-    workFormat: jobs.workFormat,
-    redFlagMeta: jobs.redFlagMeta
-  };
-
-  let poolJobs: JobRecord[];
-
+): Promise<JobRecord[]> {
   if (workspaceId) {
     const joinedRows = await db
       .select({ job: analyticsJobSelect, state: userJobStates })
@@ -312,7 +311,7 @@ export async function getTrackerAnalytics(
       .orderBy(desc(jobs.publishedAt))
       .limit(500);
 
-    poolJobs = joinedRows.map(({ job, state }) => ({
+    return joinedRows.map(({ job, state }) => ({
       ...job,
       tags: Array.isArray(job.tags) ? job.tags : [],
       status: state?.status ?? 'new',
@@ -326,30 +325,38 @@ export async function getTrackerAnalytics(
       firstResponseAt: state?.firstResponseAt ?? null,
       stageUpdatedAt: state?.stageUpdatedAt ?? null
     }));
-  } else {
-    const poolRows = await db
-      .select(analyticsJobSelect)
-      .from(jobs)
-      .where(ne(jobs.source, 'manual'))
-      .orderBy(desc(jobs.publishedAt))
-      .limit(500);
-
-    poolJobs = poolRows.map((row) => ({
-      ...row,
-      tags: Array.isArray(row.tags) ? row.tags : [],
-      status: 'new',
-      notes: null,
-      contact: null,
-      skipReason: null,
-      skippedAt: null,
-      savedAt: null,
-      saveIntent: null,
-      appliedAt: null,
-      firstResponseAt: null,
-      stageUpdatedAt: null
-    }));
   }
 
+  const poolRows = await db
+    .select(analyticsJobSelect)
+    .from(jobs)
+    .where(ne(jobs.source, 'manual'))
+    .orderBy(desc(jobs.publishedAt))
+    .limit(500);
+
+  return poolRows.map((row) => ({
+    ...row,
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    status: 'new',
+    notes: null,
+    contact: null,
+    skipReason: null,
+    skippedAt: null,
+    savedAt: null,
+    saveIntent: null,
+    appliedAt: null,
+    firstResponseAt: null,
+    stageUpdatedAt: null
+  }));
+}
+
+export async function getTrackerAnalytics(
+  db: JobFeedDb,
+  trackerJobs: JobRecord[],
+  profile: CandidateProfile | null = null,
+  workspaceId: string | null = null
+): Promise<TrackerAnalytics> {
+  const poolJobs = await getTrackerMarketPool(db, workspaceId);
   return computeTrackerAnalytics(trackerJobs, poolJobs, profile);
 }
 
@@ -365,7 +372,29 @@ export async function getDashboardSkipNudges(
   if (!workspaceId) return [];
 
   const hiddenRows = await db
-    .select({ job: jobs, state: userJobStates })
+    .select({
+      job: {
+        id: jobs.id,
+        source: jobs.source,
+        externalId: jobs.externalId,
+        title: jobs.title,
+        company: jobs.company,
+        salaryMin: jobs.salaryMin,
+        salaryMax: jobs.salaryMax,
+        currency: jobs.currency,
+        location: jobs.location,
+        experienceYears: jobs.experienceYears,
+        tags: jobs.tags,
+        descriptionSnippet: jobs.descriptionSnippet,
+        url: jobs.url,
+        publishedAt: jobs.publishedAt,
+        createdAt: jobs.createdAt,
+        extractedSkills: jobs.extractedSkills,
+        workFormat: jobs.workFormat,
+        redFlagMeta: jobs.redFlagMeta
+      },
+      state: userJobStates
+    })
     .from(userJobStates)
     .innerJoin(jobs, eq(userJobStates.jobId, jobs.id))
     .where(and(eq(userJobStates.workspaceId, workspaceId), eq(userJobStates.status, 'hidden')))
@@ -378,6 +407,7 @@ export async function getDashboardSkipNudges(
     const tags = Array.isArray(job.tags) ? job.tags : [];
     const record: JobRecord = {
       ...job,
+      fullDescription: null,
       tags,
       status: state.status,
       notes: state.notes,
