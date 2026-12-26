@@ -6,6 +6,7 @@ import {
   applyThemeToHtmlChunk,
   resolveTheme
 } from '$lib/stores/theme';
+import { resolveWorkersDevRedirect } from '$lib/utils/seo/buildSeoMeta';
 
 let cachedLocalD1: D1Database | null = null;
 
@@ -140,6 +141,23 @@ async function getDevLocalD1(): Promise<D1Database> {
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
+  if (event.request.method === 'GET' || event.request.method === 'HEAD') {
+    const redirectTarget = resolveWorkersDevRedirect(
+      event.url,
+      event.platform?.env?.WEB_APP_URL
+    );
+    if (redirectTarget) {
+      return new Response(null, {
+        status: 301,
+        headers: {
+          Location: redirectTarget,
+          'X-Robots-Tag': 'noindex, nofollow',
+          'Cache-Control': 'public, max-age=3600'
+        }
+      });
+    }
+  }
+
   if (import.meta.env.DEV && !event.platform?.env?.DB) {
     const localDb = await getDevLocalD1();
     event.platform = {

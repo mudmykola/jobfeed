@@ -10,7 +10,7 @@ enabled = true
 enabled = true
 
 [vars]
-WEB_APP_URL = "https://jobfeed-web.sonysmile999.workers.dev"
+WEB_APP_URL = "https://jobfeed.pp.ua"
 
 [triggers]
 # */15 * * * * -> зовнішній Cross-Worker Watchdog для jobfeed-web (проти Error 1102 / 5xx)

@@ -94,7 +94,7 @@ export default {
           message: 'Інтеграція зі Slack працює. Сповіщення про 5xx, Error 1102, падіння парсерів та GC активні.',
           fingerprint: 'manual:test-alert',
           bypassDedup: true,
-          actionUrl: env.WEB_APP_URL || 'https://jobfeed-web.sonysmile999.workers.dev',
+          actionUrl: env.WEB_APP_URL || 'https://jobfeed.pp.ua',
           actionLabel: 'Відкрити JobFeed'
         }
       });

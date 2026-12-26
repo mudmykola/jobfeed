@@ -4,6 +4,8 @@ import {
   buildHomeJsonLd,
   buildSeoMeta,
   hasNonCanonicalQuery,
+  normalizeSiteOrigin,
+  resolveWorkersDevRedirect,
   serializeJsonLd
 } from './buildSeoMeta.ts';
 
@@ -56,5 +58,21 @@ describe('buildSeoMeta', () => {
     const serialized = serializeJsonLd({ text: '</script><script>alert(1)</script>' });
     expect(serialized).not.toContain('</script>');
     expect(serialized).toContain('\\u003c/script>');
+  });
+
+  it('redirects legacy *.workers.dev requests to canonical custom domain preserving path and query', () => {
+    expect(normalizeSiteOrigin('')).toBe('https://jobfeed.pp.ua');
+    expect(
+      resolveWorkersDevRedirect(
+        new URL('https://jobfeed-web.sonysmile999.workers.dev/tracker?tab=board'),
+        'https://jobfeed.pp.ua'
+      )
+    ).toBe('https://jobfeed.pp.ua/tracker?tab=board');
+    expect(
+      resolveWorkersDevRedirect(new URL('https://jobfeed.pp.ua/tracker'), 'https://jobfeed.pp.ua')
+    ).toBeNull();
+    expect(
+      resolveWorkersDevRedirect(new URL('http://localhost:5173/'), 'https://jobfeed.pp.ua')
+    ).toBeNull();
   });
 });

@@ -33,7 +33,7 @@ export interface QueueHandlerEnv {
 
 const ZERO_JOBS_ALERT_THRESHOLD = 3;
 const ZERO_STREAK_TTL_SECONDS = 60 * 60 * 24;
-const DEFAULT_WEB_URL = 'https://jobfeed-web.sonysmile999.workers.dev';
+const DEFAULT_WEB_URL = 'https://jobfeed.pp.ua';
 
 function buildZeroStreakKey(source: string): string {
   return `alert:zero_streak:${source}`;

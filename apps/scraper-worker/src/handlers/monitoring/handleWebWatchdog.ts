@@ -6,7 +6,7 @@ import {
 
 export const WEB_WATCHDOG_CRON = '*/15 * * * *';
 
-const DEFAULT_WEB_APP_URL = 'https://jobfeed-web.sonysmile999.workers.dev';
+const DEFAULT_WEB_APP_URL = 'https://jobfeed.pp.ua';
 const PROBE_TIMEOUT_MS = 8000;
 
 // Тестовий профіль зі щитами для перевірки SSR-шляху на відсутність Cloudflare Error 1102 (CPU > 10ms)
