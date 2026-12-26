@@ -1,5 +1,6 @@
 import {
   batchUpdateJobStatus,
+  computeTrackerAnalytics,
   createDb,
   createManualJob,
   getAllSources,
@@ -7,8 +8,8 @@ import {
   getJobsList,
   getJobsStats,
   getSourcesOverview,
-  getTrackerAnalytics,
   getTrackerJobs,
+  getTrackerMarketPool,
   pruneOldScrapeRuns,
   toggleSource,
   updateJobStatus,
@@ -72,8 +73,11 @@ export async function loadTrackerPageData(
   workspaceId: string | null = null
 ): Promise<TrackerPagePayload> {
   const db = createDb(d1);
-  const trackerJobs = await getTrackerJobs(db, profile, workspaceId);
-  const analytics = await getTrackerAnalytics(db, trackerJobs, profile, workspaceId);
+  const [trackerJobs, poolJobs] = await Promise.all([
+    getTrackerJobs(db, profile, workspaceId),
+    getTrackerMarketPool(db, workspaceId)
+  ]);
+  const analytics = computeTrackerAnalytics(trackerJobs, poolJobs, profile);
   return { jobs: trackerJobs, analytics };
 }
 

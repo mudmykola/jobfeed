@@ -145,7 +145,7 @@
 
   const initialPayload = untrack(() => toStorePayload(data.filters));
   const filterStore = createJobsFilterState(initialPayload);
-  const visitWatermark = createVisitWatermark();
+  const visitWatermark = createVisitWatermark(untrack(() => data.initialWatermarkMs));
 
   let navSeq = 0;
   let lastSyncedFilterKey = JSON.stringify(initialPayload);

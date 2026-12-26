@@ -7,12 +7,18 @@ import {
   type UnseenSummary
 } from '@jobfeed/shared';
 
+export const WATERMARK_COOKIE_NAME = 'jobfeed_watermark';
 const LAST_SEEN_KEY = 'jobfeed_last_seen_at';
 const SESSION_WATERMARK_KEY = 'jobfeed_session_watermark';
 const READ_IDS_KEY = 'jobfeed_read_ids';
-const FIRST_VISIT_LOOKBACK_MS = 6 * 60 * 60 * 1000;
 const MAX_READ_IDS = 300;
 const UNDO_WINDOW_MS = 6_000;
+
+function writeWatermarkCookie(ms: number) {
+  if (typeof document === 'undefined' || !Number.isFinite(ms) || ms <= 0) return;
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${WATERMARK_COOKIE_NAME}=${Math.floor(ms)}; Path=/; Max-Age=2592000; SameSite=Lax${secure}`;
+}
 
 export interface MarkAllSeenUndoSnapshot {
   previousWatermarkMs: number;
@@ -48,9 +54,10 @@ function saveReadIds(ids: number[]) {
  * - Підтримує 2 рівні свіжості ('just-in' / 'new'), 6s Undo для «Прочитано»
  *   та крос-вкладкову синхронізацію через window `storage` event.
  */
-export function createVisitWatermark() {
-  let ready = $state(false);
-  let watermarkMs = $state(0);
+export function createVisitWatermark(initialWatermarkMs = 0) {
+  const hasSsrWatermark = Number.isFinite(initialWatermarkMs) && initialWatermarkMs > 0;
+  let ready = $state(hasSsrWatermark);
+  let watermarkMs = $state(hasSsrWatermark ? initialWatermarkMs : 0);
   let readIdsList = $state<number[]>([]);
   let undoSnapshot = $state<MarkAllSeenUndoSnapshot | null>(null);
   let undoTimer: ReturnType<typeof setTimeout> | null = null;
@@ -67,36 +74,36 @@ export function createVisitWatermark() {
   function init(): () => void {
     if (typeof window === 'undefined') return () => {};
 
-    if (!ready) {
-      const now = Date.now();
-      let frozenWatermark = 0;
+    const now = Date.now();
+    let frozenWatermark = hasSsrWatermark ? initialWatermarkMs : 0;
 
-      try {
-        const sessionRaw = sessionStorage.getItem(SESSION_WATERMARK_KEY);
-        const sessionVal = sessionRaw ? Number(sessionRaw) : NaN;
-        if (Number.isFinite(sessionVal) && sessionVal > 0) {
-          frozenWatermark = sessionVal;
-        } else {
-          const lastRaw = localStorage.getItem(LAST_SEEN_KEY);
-          const lastVal = lastRaw ? Number(lastRaw) : NaN;
-          frozenWatermark =
-            Number.isFinite(lastVal) && lastVal > 0
-              ? lastVal
-              : now - FIRST_VISIT_LOOKBACK_MS;
-          sessionStorage.setItem(SESSION_WATERMARK_KEY, String(frozenWatermark));
-        }
-
-        if (!localStorage.getItem(LAST_SEEN_KEY)) {
-          localStorage.setItem(LAST_SEEN_KEY, String(now));
-        }
-      } catch {
-        frozenWatermark = now - FIRST_VISIT_LOOKBACK_MS;
+    try {
+      const sessionRaw = sessionStorage.getItem(SESSION_WATERMARK_KEY);
+      const sessionVal = sessionRaw ? Number(sessionRaw) : NaN;
+      if (Number.isFinite(sessionVal) && sessionVal > 0) {
+        frozenWatermark = sessionVal;
+      } else if (frozenWatermark > 0) {
+        sessionStorage.setItem(SESSION_WATERMARK_KEY, String(frozenWatermark));
+      } else {
+        const lastRaw = localStorage.getItem(LAST_SEEN_KEY);
+        const lastVal = lastRaw ? Number(lastRaw) : NaN;
+        // На абсолютно першому візиті (гість / Googlebot) ставимо `now`,
+        // щоб уникнути пост-гідраційного CLS-стрибка банера JobsFreshBanner.
+        frozenWatermark = Number.isFinite(lastVal) && lastVal > 0 ? lastVal : now;
+        sessionStorage.setItem(SESSION_WATERMARK_KEY, String(frozenWatermark));
       }
 
-      watermarkMs = frozenWatermark;
-      readIdsList = loadReadIds();
-      ready = true;
+      if (!localStorage.getItem(LAST_SEEN_KEY)) {
+        localStorage.setItem(LAST_SEEN_KEY, String(now));
+      }
+    } catch {
+      frozenWatermark = frozenWatermark > 0 ? frozenWatermark : now;
     }
+
+    watermarkMs = frozenWatermark;
+    writeWatermarkCookie(frozenWatermark);
+    readIdsList = loadReadIds();
+    ready = true;
 
     const handleStorage = (event: StorageEvent) => {
       if (event.key === READ_IDS_KEY) {
@@ -154,6 +161,7 @@ export function createVisitWatermark() {
     const previousWatermarkMs = watermarkMs;
     const now = Date.now();
     watermarkMs = now;
+    writeWatermarkCookie(now);
 
     try {
       localStorage.setItem(LAST_SEEN_KEY, String(now));
@@ -180,6 +188,7 @@ export function createVisitWatermark() {
     clearUndoTimer();
     undoSnapshot = null;
     watermarkMs = restored;
+    writeWatermarkCookie(restored);
 
     try {
       localStorage.setItem(LAST_SEEN_KEY, String(restored));
@@ -196,8 +205,10 @@ export function createVisitWatermark() {
 
   function persistVisitEnd() {
     if (typeof window === 'undefined') return;
+    const now = Date.now();
+    writeWatermarkCookie(now);
     try {
-      localStorage.setItem(LAST_SEEN_KEY, String(Date.now()));
+      localStorage.setItem(LAST_SEEN_KEY, String(now));
     } catch {
       // ignore
     }

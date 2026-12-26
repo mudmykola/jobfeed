@@ -51,6 +51,15 @@
     md: 'h-5 w-5',
     lg: 'h-9 w-9 rounded-control'
   };
+
+  const sizePx: Record<SourceLogoSize, number> = {
+    xs: 16,
+    sm: 18,
+    md: 20,
+    lg: 28
+  };
+
+  const imgDimension = $derived(sizePx[size]);
 </script>
 
 {#snippet mark()}
@@ -58,7 +67,9 @@
     <img
       src={brandImage.src}
       alt=""
-      loading="lazy"
+      width={imgDimension}
+      height={imgDimension}
+      loading={size === 'lg' ? 'lazy' : 'eager'}
       decoding="async"
       draggable="false"
       class="h-full w-full rounded-full object-contain {brandImage.ringClass}"
