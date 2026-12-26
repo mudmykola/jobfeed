@@ -2,7 +2,6 @@
   import { goto, invalidateAll } from '$app/navigation';
   import { page } from '$app/state';
   import { ChevronDown, RefreshCw } from 'lucide-svelte';
-  import Button from '$lib/components/ui/button/Button.svelte';
   import { useI18n } from '$lib/i18n';
   import SyncStatusPopover, {
     type SyncPlannedSource,
@@ -22,6 +21,11 @@
   let popoverOpen = $state(false);
   let popoverState = $state<SyncPopoverState | null>(null);
   let stateToken = 0;
+
+  const progressRatio = $derived.by(() => {
+    if (!syncing || !popoverState || popoverState.expectedTasks <= 0) return 0;
+    return Math.min(1, Math.max(0.08, popoverState.completedTasks / popoverState.expectedTasks));
+  });
 
   function sleep(ms: number) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -269,30 +273,39 @@
 </script>
 
 <div bind:this={containerEl} class="header-sync-wrap relative">
-  <Button
-    variant="primary"
-    size="sm"
+  <button
+    type="button"
     aria-haspopup="dialog"
     aria-expanded={popoverOpen}
     title={syncing ? i18n.m.header.syncToggleTitle : undefined}
-    class="header-sync {syncing ? 'header-sync--loading' : ''}"
+    class="header-sync header-sync-cta group relative inline-flex h-8 items-center justify-center gap-1.5 overflow-hidden rounded-control px-3 text-xs font-semibold tracking-[-0.01em] text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 focus-visible:ring-offset-1 focus-visible:ring-offset-canvas {syncing ? 'header-sync--loading' : ''}"
     onclick={handleButtonClick}
   >
+    {#if syncing}
+      <span
+        class="header-sync-cta__progress pointer-events-none absolute inset-0 origin-left bg-white/18 transition-transform duration-300 ease-out"
+        style:transform={`scaleX(${progressRatio})`}
+        aria-hidden="true"
+      ></span>
+    {/if}
+
     <RefreshCw
-      class="header-sync__icon h-3.5 w-3.5 {syncing ? 'header-sync__icon--spinning animate-spin' : ''}"
+      class="header-sync__icon relative z-10 h-3.5 w-3.5 shrink-0 transition-transform duration-300 {syncing
+        ? 'header-sync__icon--spinning animate-spin'
+        : 'group-hover:rotate-45'}"
     />
-    <span class="header-sync__label">
+    <span class="header-sync__label relative z-10">
       {syncing ? i18n.m.header.syncingLabel : i18n.m.header.syncLabel}
     </span>
     {#if syncing && popoverState && popoverState.expectedTasks > 0}
-      <span class="rounded bg-white/18 px-1 py-0.2 font-mono tabular-nums text-[10px] leading-4">
+      <span class="relative z-10 rounded bg-white/20 px-1 py-0.2 font-mono tabular-nums text-[10px] leading-4">
         {Math.min(popoverState.completedTasks, popoverState.expectedTasks)}/{popoverState.expectedTasks}
       </span>
       <ChevronDown
-        class="h-3 w-3 opacity-80 transition-transform {popoverOpen ? 'rotate-180' : ''}"
+        class="relative z-10 h-3 w-3 opacity-85 transition-transform {popoverOpen ? 'rotate-180' : ''}"
       />
     {/if}
-  </Button>
+  </button>
 
   <SyncStatusPopover
     open={popoverOpen}

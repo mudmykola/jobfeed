@@ -12,6 +12,7 @@
   import HeaderNav from './HeaderNav.svelte';
   import HeaderSearch from './HeaderSearch.svelte';
   import HeaderSyncButton from './HeaderSyncButton.svelte';
+  import LocaleFlagIcon from './LocaleFlagIcon.svelte';
   import { useI18n } from '$lib/i18n';
 
   interface Props {
@@ -42,9 +43,18 @@
     return workspace ? i18n.m.header.myWorkspace : i18n.m.header.myProfile;
   });
 
-  const profileButtonTooltip = $derived(
-    workspace ? i18n.m.header.profileTooltipSynced : i18n.m.header.profileTooltipGuest
+  const profileButtonTooltip = $derived.by(() => {
+    const base = workspace ? i18n.m.header.profileTooltipSynced : i18n.m.header.profileTooltipGuest;
+    return profile || workspace ? `${profileButtonLabel} · ${base}` : base;
+  });
+
+  const localeToggleTitle = $derived(
+    i18n.locale === 'uk' ? i18n.m.header.langSwitchToEn : i18n.m.header.langSwitchToUk
   );
+
+  function toggleLocale() {
+    i18n.setLocale(i18n.locale === 'uk' ? 'en' : 'uk');
+  }
 
   function toggleTheme() {
     isDark = !isDark;
@@ -63,81 +73,74 @@
 
     <HeaderSearch />
 
-    <div class="app-header__actions order-2 flex items-center gap-2 md:order-3">
+    <div class="app-header__actions order-2 flex items-center gap-1.5 md:order-3">
+      <div
+        class="app-header__utility-dock inline-flex h-8 items-center overflow-hidden rounded-control border border-border-subtle bg-surface"
+      >
+        <button
+          type="button"
+          onclick={toggleLocale}
+          aria-label={localeToggleTitle}
+          title={localeToggleTitle}
+          class="app-header__lang inline-flex h-full w-8 items-center justify-center text-secondary transition-colors hover:bg-surface-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 cursor-pointer"
+        >
+          <LocaleFlagIcon locale={i18n.locale} />
+        </button>
+
+        <span class="h-3.5 w-px shrink-0 bg-border-subtle" aria-hidden="true"></span>
+
+        <button
+          type="button"
+          onclick={toggleTheme}
+          aria-label={isDark ? i18n.m.header.themeToLight : i18n.m.header.themeToDark}
+          title={isDark ? i18n.m.header.themeToLight : i18n.m.header.themeToDark}
+          class="app-header__theme-toggle inline-flex h-full w-8 items-center justify-center text-secondary transition-colors hover:bg-surface-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 cursor-pointer"
+        >
+          {#if isDark}
+            <Sun class="app-header__theme-icon h-3.5 w-3.5" />
+          {:else}
+            <Moon class="app-header__theme-icon h-3.5 w-3.5" />
+          {/if}
+        </button>
+      </div>
+
       <button
         type="button"
         aria-haspopup="dialog"
         aria-expanded={profileDrawerOpen}
+        aria-label={profileButtonLabel}
         title={profileButtonTooltip}
         onclick={() => (profileDrawerOpen = true)}
-        class="app-header__profile-btn {profile || workspace ? 'app-header__profile-btn--active border-emerald-500/40 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20' : 'border-border-subtle bg-surface text-secondary hover:bg-surface-hover hover:text-primary'} inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+        class="app-header__profile-btn {profile || workspace ? 'app-header__profile-btn--active' : ''} inline-flex h-8 items-center justify-center gap-1.5 rounded-control border border-border-subtle bg-surface text-xs font-medium text-secondary transition-colors hover:border-border-strong hover:bg-surface-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 cursor-pointer {activeShieldCount > 0 ? 'px-2' : 'w-8'}"
       >
-        {#if workspace}
-          <span
-            class="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.8)]"
-            aria-hidden="true"
-          ></span>
-        {/if}
+        <span class="relative inline-flex items-center justify-center">
+          {#if profile}
+            <UserCheck class="h-3.5 w-3.5 shrink-0 text-primary" />
+          {:else if workspace}
+            <Cloud class="h-3.5 w-3.5 shrink-0 text-primary" />
+          {:else}
+            <UserCog class="h-3.5 w-3.5 shrink-0" />
+          {/if}
 
-        {#if profile}
-          <UserCheck class="h-3.5 w-3.5 shrink-0" />
-        {:else if workspace}
-          <Cloud class="h-3.5 w-3.5 shrink-0" />
-        {:else}
-          <UserCog class="h-3.5 w-3.5 shrink-0" />
-        {/if}
-
-        <span class="max-w-[125px] truncate">{profileButtonLabel}</span>
+          {#if workspace}
+            <span
+              class="absolute -top-1 -right-1 h-1.5 w-1.5 rounded-full bg-emerald-400 ring-2 ring-surface"
+              aria-hidden="true"
+            ></span>
+          {/if}
+        </span>
 
         {#if activeShieldCount > 0}
-          <span class="hidden items-center gap-0.5 rounded bg-emerald-500/20 px-1 py-0.2 font-mono text-[10px] tabular-nums text-emerald-200 sm:inline-flex">
+          <span class="inline-flex items-center gap-0.5 rounded bg-emerald-500/12 px-1 py-0.5 font-mono text-[10px] leading-none tabular-nums text-emerald-600 dark:text-emerald-300">
             <Shield class="h-2.5 w-2.5" />
             {activeShieldCount}
           </span>
         {/if}
       </button>
 
+      <span class="mx-0.5 hidden h-4 w-px shrink-0 bg-border-subtle/80 sm:block" aria-hidden="true"></span>
+
       <HeaderSyncButton onSyncingChange={(next) => (isSyncing = next)} />
-
-      <div
-        class="app-header__lang inline-flex h-8 items-center rounded-control border border-border-subtle bg-surface p-0.5 text-[11px] font-medium"
-        role="group"
-        aria-label={i18n.m.header.langSwitchAria}
-      >
-        <button
-          type="button"
-          onclick={() => i18n.setLocale('uk')}
-          aria-pressed={i18n.locale === 'uk'}
-          class="inline-flex h-full items-center rounded-[5px] px-1.5 font-mono transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 {i18n.locale === 'uk'
-            ? 'bg-accent/18 text-accent font-semibold'
-            : 'text-text-muted hover:text-primary'}"
-        >
-          UK
-        </button>
-        <button
-          type="button"
-          onclick={() => i18n.setLocale('en')}
-          aria-pressed={i18n.locale === 'en'}
-          class="inline-flex h-full items-center rounded-[5px] px-1.5 font-mono transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 {i18n.locale === 'en'
-            ? 'bg-accent/18 text-accent font-semibold'
-            : 'text-text-muted hover:text-primary'}"
-        >
-          EN
-        </button>
-      </div>
-
-      <button
-        type="button"
-        onclick={toggleTheme}
-        aria-label={isDark ? i18n.m.header.themeToLight : i18n.m.header.themeToDark}
-        class="app-header__theme-toggle inline-flex h-8 w-8 items-center justify-center rounded-control border border-border-subtle bg-surface text-secondary transition-colors hover:bg-surface-hover hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 cursor-pointer"
-      >
-        {#if isDark}
-          <Sun class="app-header__theme-icon h-3.5 w-3.5" />
-        {:else}
-          <Moon class="app-header__theme-icon h-3.5 w-3.5" />
-        {/if}
-      </button>
     </div>
   </div>
 

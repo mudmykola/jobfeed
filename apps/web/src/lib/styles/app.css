@@ -574,6 +574,66 @@
   animation-play-state: paused;
 }
 
+/* Tactile Hero CTA for HeaderSyncButton */
+.header-sync-cta {
+  border: 1px solid rgba(96, 165, 250, 0.55);
+  background: linear-gradient(180deg, #4b8df8 0%, #2563eb 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 1px 2px rgba(0, 0, 0, 0.24),
+    0 0 16px -4px rgba(59, 130, 246, 0.58);
+  transition:
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    transform 120ms ease,
+    filter 180ms ease;
+}
+
+.header-sync-cta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 100%
+  );
+  transform: translateX(-160%);
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.header-sync-cta:hover {
+  border-color: rgba(147, 197, 253, 0.78);
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 2px 6px rgba(0, 0, 0, 0.3),
+    0 0 22px -2px rgba(59, 130, 246, 0.74);
+}
+
+.header-sync-cta:hover::after {
+  transform: translateX(260%);
+}
+
+.header-sync-cta:active {
+  transform: scale(0.98);
+}
+
+.header-sync-cta.header-sync--loading {
+  border-color: rgba(125, 211, 252, 0.65);
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.24),
+    0 0 20px -2px rgba(59, 130, 246, 0.72);
+}
+
+.header-sync-cta.header-sync--loading::after {
+  display: none;
+}
+
 /* ===== Premium Shimmer Skeleton, Laser Route Progress & Brand Loaders ===== */
 @keyframes ui-skeleton-shimmer {
   0% {
@@ -811,5 +871,9 @@
   .content-reveal,
   .content-reveal--lift {
     animation: none !important;
+  }
+
+  .header-sync-cta::after {
+    display: none !important;
   }
 }
