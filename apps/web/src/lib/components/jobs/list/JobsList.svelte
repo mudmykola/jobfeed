@@ -32,6 +32,7 @@
   import JobsCompactSection from './JobsCompactSection.svelte';
   import JobsEmptyState from './JobsEmptyState.svelte';
   import JobsFreshBanner from './JobsFreshBanner.svelte';
+  import JobsInboxZeroHub from './JobsInboxZeroHub.svelte';
   import JobsPagination from './JobsPagination.svelte';
   import JobsPresetsBar, { type FilterChipRemoveAction } from './JobsPresetsBar.svelte';
   import JobsShieldBanner from './JobsShieldBanner.svelte';
@@ -54,6 +55,9 @@
     isLast24hActive?: boolean;
     savedCount?: number;
     medianSalaryUsd?: number | null;
+    activeSourcesCount?: number;
+    sourcesCount?: number;
+    lastRunAt?: Date | null;
     cleaningExpired?: boolean;
     focusedIndex: number;
     selectedJobId?: number | null;
@@ -81,6 +85,7 @@
     onSortChange: (nextSort: JobSort) => void;
     onPresetSelect: (preset: StackPreset) => void;
     onToggleShortlist?: () => void;
+    onOpenSkipped?: () => void;
     onCleanupExpiredSaved?: (jobIds: number[]) => void;
     onRemoveFilterChip: (action: FilterChipRemoveAction) => void;
     onToggleOnlyNew?: () => void;
@@ -107,6 +112,9 @@
     isLast24hActive = false,
     savedCount = 0,
     medianSalaryUsd = null,
+    activeSourcesCount = 0,
+    sourcesCount = 0,
+    lastRunAt = null,
     cleaningExpired = false,
     focusedIndex,
     selectedJobId = null,
@@ -134,6 +142,7 @@
     onSortChange,
     onPresetSelect,
     onToggleShortlist,
+    onOpenSkipped,
     onCleanupExpiredSaved,
     onRemoveFilterChip,
     onToggleOnlyNew,
@@ -477,6 +486,22 @@
           {onSelect}
           {onStatusChange}
           onExternalOpen={onMarkJobRead}
+        />
+      {/if}
+
+      {#if showInboxZeroBanner}
+        <JobsInboxZeroHub
+          {activeSourcesCount}
+          {sourcesCount}
+          {lastRunAt}
+          {hasActiveFilters}
+          {shieldSummary}
+          {showShielded}
+          processedJobs={processedJobsInFeed}
+          {onToggleShowShielded}
+          {onResetFilters}
+          {onOpenSkipped}
+          onSelectJob={onSelect}
         />
       {/if}
     </div>
