@@ -4,7 +4,7 @@ import {
   isAllowedTelemetryOrigin,
   prepareAmplitudePayload,
   resolveAmplitudeEndpoint
-} from '$lib/server/analytics/telemetryProxy';
+} from '$lib/server/pulse/relay';
 
 export const POST: RequestHandler = async ({ request, url, platform }) => {
   const apiKey = platform?.env?.AMPLITUDE_API_KEY?.trim();

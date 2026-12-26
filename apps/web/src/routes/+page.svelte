@@ -18,7 +18,7 @@
     type StackPreset
   } from '@jobfeed/shared';
   import { ArrowUp } from 'lucide-svelte';
-  import { trackEvent } from '$lib/analytics/amplitude';
+  import { trackEvent } from '$lib/pulse/client';
   import FiltersSidebar from '$lib/components/filters/FiltersSidebar.svelte';
   import JobDetailsDrawer from '$lib/components/jobs/details/JobDetailsDrawer.svelte';
   import JobDetailsPanel from '$lib/components/jobs/details/JobDetailsPanel.svelte';

@@ -1,4 +1,4 @@
-import type { AnalyticsEventMap, AnalyticsEventName } from './events';
+import type { AnalyticsEventMap, AnalyticsEventName } from './schema';
 
 interface WindowWithGtag extends Window {
   dataLayer?: unknown[];

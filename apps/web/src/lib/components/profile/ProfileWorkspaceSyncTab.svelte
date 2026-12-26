@@ -15,7 +15,7 @@
   import Button from '$lib/components/ui/button/Button.svelte';
   import Input from '$lib/components/ui/input/Input.svelte';
   import { useI18n } from '$lib/i18n';
-  import { trackEvent } from '$lib/analytics/amplitude';
+  import { trackEvent } from '$lib/pulse/client';
 
   interface Props {
     workspace: WorkspaceSummary | null;

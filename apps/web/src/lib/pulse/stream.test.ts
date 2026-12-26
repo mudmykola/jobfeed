@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGa4Event, isValidGa4Id } from './ga4';
+import { buildGa4Event, isValidGa4Id } from './stream';
 
 describe('ga4 helpers', () => {
   it('validates GA4 Measurement IDs strictly', () => {

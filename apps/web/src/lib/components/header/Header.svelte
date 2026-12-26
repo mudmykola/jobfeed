@@ -15,7 +15,7 @@
   import LocaleFlagIcon from './LocaleFlagIcon.svelte';
   import { useI18n } from '$lib/i18n';
   import { useTheme } from '$lib/stores/theme.svelte';
-  import { trackEvent } from '$lib/analytics/amplitude';
+  import { trackEvent } from '$lib/pulse/client';
 
   interface Props {
     profile: CandidateProfile | null;

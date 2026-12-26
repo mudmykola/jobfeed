@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidClarityProjectId } from './clarity';
+import { isValidClarityProjectId } from './session';
 
 describe('clarity helpers', () => {
   it('accepts valid alphanumeric Clarity project IDs and rejects unsafe or empty values', () => {

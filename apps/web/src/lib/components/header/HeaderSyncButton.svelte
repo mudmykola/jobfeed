@@ -3,7 +3,7 @@
   import { page } from '$app/state';
   import { ChevronDown, RefreshCw } from 'lucide-svelte';
   import { useI18n } from '$lib/i18n';
-  import { trackEvent } from '$lib/analytics/amplitude';
+  import { trackEvent } from '$lib/pulse/client';
   import SyncStatusPopover, {
     type SyncPlannedSource,
     type SyncPopoverState,
