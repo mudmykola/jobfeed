@@ -134,8 +134,8 @@
     <div
       role="status"
       class="rounded-control border px-3 py-2 text-xs {feedback.tone === 'success'
-        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300'
-        : 'border-rose-500/40 bg-rose-500/10 text-rose-300'}"
+        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+        : 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'}"
     >
       {feedback.message}
     </div>
@@ -144,11 +144,11 @@
   {#if workspace}
     <div class="workspace-sync__status rounded-card border border-emerald-500/35 bg-emerald-500/8 p-3 space-y-2.5">
       <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-xs font-semibold text-emerald-300">
+        <div class="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
           <Cloud class="h-4 w-4 shrink-0" />
           <span>{i18n.m.profile.sync.statusTitle}</span>
         </div>
-        <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-200">
+        <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-700 dark:text-emerald-200">
           {i18n.m.profile.sync.noPasswordBadge}
         </span>
       </div>
@@ -206,7 +206,7 @@
         </code>
         <Button variant="secondary" size="sm" onclick={handleCopyKey}>
           {#if copiedKind === 'key'}
-            <Check class="h-3.5 w-3.5 text-emerald-400" />
+            <Check class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
             <span>{i18n.m.profile.sync.copied}</span>
           {:else}
             <Copy class="h-3.5 w-3.5" />
@@ -222,8 +222,8 @@
           class="inline-flex w-full items-center justify-center gap-1.5 rounded-control border border-accent/40 bg-accent/12 px-3 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent/20 cursor-pointer"
         >
           {#if copiedKind === 'link'}
-            <Check class="h-3.5 w-3.5 text-emerald-400" />
-            <span class="text-emerald-300">{i18n.m.profile.sync.magicLinkCopied}</span>
+            <Check class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+            <span class="text-emerald-700 dark:text-emerald-300">{i18n.m.profile.sync.magicLinkCopied}</span>
           {:else}
             <Smartphone class="h-3.5 w-3.5" />
             <span>{i18n.m.profile.sync.magicLinkBtn}</span>
@@ -284,7 +284,7 @@
         type="button"
         disabled={busyAction !== null}
         onclick={handleDisconnect}
-        class="inline-flex items-center gap-1.5 text-[11px] text-text-muted transition-colors hover:text-rose-300 cursor-pointer disabled:opacity-50"
+        class="inline-flex items-center gap-1.5 text-[11px] text-text-muted transition-colors hover:text-rose-600 dark:hover:text-rose-300 cursor-pointer disabled:opacity-50"
       >
         <LogOut class="h-3 w-3" />
         <span>{i18n.m.profile.sync.disconnectBtn}</span>

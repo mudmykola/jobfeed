@@ -1,34 +1,34 @@
 :root {
-  /* Light theme fallback */
-  --bg-canvas: #fafafa;
+  /* Light theme */
+  --bg-canvas: #f3f4f6;
   --bg-surface: #ffffff;
-  --bg-surface-hover: #f4f4f5;
-  --bg-muted: #f4f4f5;
+  --bg-surface-hover: #f8fafc;
+  --bg-muted: #f1f5f9;
 
   --text-primary: #09090b;
-  --text-secondary: #52525b;
-  --text-muted: #71717a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
 
-  --border-subtle: #e4e4e7;
-  --border-strong: #d4d4d8;
+  --border-subtle: #e2e5ea;
+  --border-strong: #cbd5e1;
 
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
-  --accent-soft: rgba(59, 130, 246, 0.12);
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.1);
 
-  --source-djinni: #0ea5e9;
-  --source-dou: #f97316;
-  --source-happymonday: #eab308;
+  --source-djinni: #0284c7;
+  --source-dou: #ea580c;
+  --source-happymonday: #ca8a04;
   --source-linkedin: #0a66c2;
-  --source-manual: #8b5cf6;
+  --source-manual: #7c3aed;
 
   --salary-bg: #dcfce7;
   --salary-text: #166534;
-  --salary-border: rgba(22, 101, 52, 0.2);
+  --salary-border: rgba(22, 101, 52, 0.24);
 
-  --status-success: #22c55e;
-  --status-warning: #f59e0b;
-  --status-danger: #ef4444;
+  --status-success: #059669;
+  --status-warning: #d97706;
+  --status-danger: #dc2626;
 
   /* Fresh / Unseen job card tokens (Light) */
   --fresh-accent: #059669;

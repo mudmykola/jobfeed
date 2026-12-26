@@ -712,7 +712,7 @@
                 type="button"
                 onclick={() => (onlyStale = !onlyStale)}
                 aria-pressed={onlyStale}
-                class="{onlyStale ? 'border-amber-500/60 bg-amber-500/15 text-amber-300' : 'border-border-subtle bg-surface text-secondary hover:text-primary'} inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors cursor-pointer"
+                class="{onlyStale ? 'border-amber-500/60 bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'border-border-subtle bg-surface text-secondary hover:text-primary'} inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors cursor-pointer"
               >
                 <BarChart3 class="h-3.5 w-3.5" />
                 <span>{i18n.fmt(i18n.m.tracker.staleBtn, { count: data.analytics.staleCount })}</span>

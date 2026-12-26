@@ -18,11 +18,11 @@
   const elapsed = $derived(computeAppliedElapsed(job, clock.nowMs));
 
   const tierStyles: Record<AppliedSlaTier, string> = {
-    fresh: 'border-sky-500/35 bg-sky-500/12 text-sky-400',
+    fresh: 'border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-400',
     normal: 'border-accent/35 bg-accent-soft text-accent',
-    followup: 'border-amber-500/40 bg-amber-500/12 text-amber-400',
-    ghosting: 'border-rose-500/45 bg-rose-500/15 text-rose-400',
-    responded: 'border-emerald-500/40 bg-emerald-500/12 text-emerald-400'
+    followup: 'border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-400',
+    ghosting: 'border-rose-500/45 bg-rose-500/15 text-rose-700 dark:text-rose-400',
+    responded: 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
   };
 
   const tooltip = $derived.by(() => {

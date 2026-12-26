@@ -52,7 +52,7 @@
     <div class="flex min-w-0 items-center gap-2">
       <span
         class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border {allDone
-          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400'
+          ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
           : 'border-accent/40 bg-accent/15 text-accent'}"
       >
         {#if allDone}
@@ -114,7 +114,7 @@
         <div class="flex items-center gap-2">
           <span
             class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10.5px] font-semibold {hasProfile
-              ? 'bg-emerald-500/20 text-emerald-400'
+              ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
               : 'bg-accent/15 text-accent'}"
           >
             {#if hasProfile}
@@ -157,7 +157,7 @@
         <div class="flex items-center gap-2">
           <span
             class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10.5px] font-semibold {hasFirstAction
-              ? 'bg-emerald-500/20 text-emerald-400'
+              ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
               : 'bg-accent/15 text-accent'}"
           >
             {#if hasFirstAction}
@@ -183,7 +183,7 @@
           : 'border-border-subtle bg-canvas/80 text-primary hover:border-border-strong hover:bg-surface-hover'}"
       >
         <span class="inline-flex items-center gap-1.5">
-          <MousePointerClick class="h-3 w-3 text-sky-400" />
+          <MousePointerClick class="h-3 w-3 text-sky-600 dark:text-sky-400" />
           <span>{hasFirstAction ? i18n.m.onboarding.step2DoneBtn : i18n.m.onboarding.step2Btn}</span>
         </span>
         <ArrowRight class="h-3 w-3" />
@@ -200,7 +200,7 @@
         <div class="flex items-center gap-2">
           <span
             class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10.5px] font-semibold {hasSyncVisited
-              ? 'bg-emerald-500/20 text-emerald-400'
+              ? 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-400'
               : 'bg-accent/15 text-accent'}"
           >
             {#if hasSyncVisited}
@@ -226,7 +226,7 @@
           : 'border-border-subtle bg-canvas/80 text-primary hover:border-border-strong hover:bg-surface-hover'}"
       >
         <span class="inline-flex items-center gap-1.5">
-          <Cloud class="h-3 w-3 text-emerald-400" />
+          <Cloud class="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
           <span>{hasSyncVisited ? i18n.m.onboarding.step3DoneBtn : i18n.m.onboarding.step3Btn}</span>
         </span>
         <ArrowRight class="h-3 w-3" />

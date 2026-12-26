@@ -22,16 +22,16 @@
   const aging = $derived(computeSavedAging(job, clock.nowMs));
 
   const intentStyles: Record<SaveIntent, string> = {
-    top: 'border-amber-500/45 bg-amber-500/15 text-amber-300',
-    tailor_cv: 'border-violet-500/40 bg-violet-500/14 text-violet-300',
-    research: 'border-sky-500/40 bg-sky-500/14 text-sky-300',
+    top: 'border-amber-500/45 bg-amber-500/15 text-amber-700 dark:text-amber-300',
+    tailor_cv: 'border-violet-500/40 bg-violet-500/14 text-violet-700 dark:text-violet-300',
+    research: 'border-sky-500/40 bg-sky-500/14 text-sky-700 dark:text-sky-300',
     later: 'border-border-strong bg-surface-hover/80 text-secondary'
   };
 
   const agingStyles: Record<SavedAgingTier, string> = {
-    fresh: 'border-sky-500/35 bg-sky-500/10 text-sky-300',
-    aging: 'border-amber-500/45 bg-amber-500/14 text-amber-300',
-    expiring: 'border-rose-500/45 bg-rose-500/15 text-rose-300'
+    fresh: 'border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300',
+    aging: 'border-amber-500/45 bg-amber-500/14 text-amber-700 dark:text-amber-300',
+    expiring: 'border-rose-500/45 bg-rose-500/15 text-rose-700 dark:text-rose-300'
   };
 
   const agingTooltip = $derived.by(() => {

@@ -172,10 +172,10 @@
 
   function getChipToneClass(tone?: 'default' | 'emerald' | 'sky' | 'accent'): string {
     if (tone === 'emerald') {
-      return 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300 hover:border-emerald-500/60';
+      return 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:border-emerald-500/60';
     }
     if (tone === 'sky') {
-      return 'border-sky-500/35 bg-sky-500/10 text-sky-300 hover:border-sky-500/60';
+      return 'border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300 hover:border-sky-500/60';
     }
     if (tone === 'accent') {
       return 'border-accent/40 bg-accent-soft text-accent hover:border-accent/70';
@@ -226,7 +226,7 @@
           preset,
           filterState
         )
-          ? 'jobs-list__preset--active border-emerald-500/50 bg-emerald-500/15 text-emerald-300 shadow-[0_0_14px_-8px_rgba(16,185,129,0.85)]'
+          ? 'jobs-list__preset--active border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 shadow-[0_0_14px_-8px_rgba(16,185,129,0.85)]'
           : 'border-border-subtle bg-surface text-secondary hover:border-border-strong hover:text-primary'}"
       >
         {#if pendingPresetId === preset.id}
@@ -251,8 +251,8 @@
         onclick={onToggleShortlist}
         title={i18n.m.shortlist.chipTitle}
         class="jobs-list__preset jobs-list__preset--shortlist inline-flex items-center gap-1.5 rounded-control border px-2.5 py-1 text-xs font-medium transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/60 {filterState.status === 'saved'
-          ? 'jobs-list__preset--active border-sky-500/60 bg-sky-500/18 text-sky-200 shadow-[0_0_14px_-8px_rgba(56,189,248,0.85)]'
-          : 'border-sky-500/30 bg-sky-500/8 text-sky-300 hover:border-sky-400/60 hover:bg-sky-500/14'}"
+          ? 'jobs-list__preset--active border-sky-500/60 bg-sky-500/18 text-sky-800 dark:text-sky-200 shadow-[0_0_14px_-8px_rgba(56,189,248,0.85)]'
+          : 'border-sky-500/30 bg-sky-500/8 text-sky-700 dark:text-sky-300 hover:border-sky-400/60 hover:bg-sky-500/14'}"
       >
         {#if pendingPresetId === 'shortlist'}
           <Loader2 class="h-3 w-3 animate-spin" aria-hidden="true" />
@@ -262,8 +262,8 @@
         <span>{i18n.m.shortlist.chipLabel}</span>
         <span
           class="rounded px-1 font-mono tabular-nums text-[10px] {filterState.status === 'saved'
-            ? 'bg-sky-400/25 text-sky-100'
-            : 'bg-sky-500/15 text-sky-300'}"
+            ? 'bg-sky-500/20 text-sky-900 dark:bg-sky-400/25 dark:text-sky-100'
+            : 'bg-sky-500/15 text-sky-700 dark:text-sky-300'}"
         >
           {savedCount}
         </span>

@@ -66,13 +66,13 @@
   <div class="bento-kpi rounded-card border border-border-subtle bg-surface px-3.5 py-2.5">
     <div class="flex items-center justify-between text-[11px] text-text-muted">
       <span>{i18n.m.tracker.kpi.reviewed}</span>
-      <CheckCircle2 class="h-3.5 w-3.5 text-sky-400" />
+      <CheckCircle2 class="h-3.5 w-3.5 text-sky-600 dark:text-sky-400" />
     </div>
     <div class="mt-1 flex items-baseline justify-between gap-2">
       <span class="font-mono tabular-nums text-xl font-semibold text-primary">
         {insights.totalReviewed}
       </span>
-      <span class="rounded bg-sky-500/12 px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium text-sky-400">
+      <span class="rounded bg-sky-500/12 px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium text-sky-700 dark:text-sky-400">
         {reviewedShare}%
       </span>
     </div>
@@ -80,7 +80,7 @@
       {i18n.m.tracker.kpi.ofDiscoveredPrefix}
       <span class="font-mono tabular-nums">{insights.totalDiscovered}</span>
       {i18n.m.tracker.kpi.ofDiscoveredSuffix}{#if insights.shortlist.currentSavedCount > 0}
-        <span> · {i18n.m.tracker.kpi.shortlistInline} <span class="font-mono tabular-nums text-sky-400">{insights.shortlist.currentSavedCount}</span></span>
+        <span> · {i18n.m.tracker.kpi.shortlistInline} <span class="font-mono tabular-nums text-sky-700 dark:text-sky-400">{insights.shortlist.currentSavedCount}</span></span>
       {/if}
     </p>
   </div>
@@ -101,7 +101,7 @@
     <p class="mt-0.5 truncate text-[10.5px] text-text-muted">
       {i18n.m.tracker.kpi.weeklyPrefix}
       <span class="font-mono tabular-nums text-secondary">{weeklyApplied}/{weeklyGoal}</span>{#if insights.shortlist.everSavedCount > 0}
-        <span> · {i18n.m.tracker.kpi.fromSavedPrefix} <span class="font-mono tabular-nums text-sky-400">{insights.shortlist.savedToAppliedRate}%</span></span>
+        <span> · {i18n.m.tracker.kpi.fromSavedPrefix} <span class="font-mono tabular-nums text-sky-700 dark:text-sky-400">{insights.shortlist.savedToAppliedRate}%</span></span>
       {/if}
     </p>
   </div>
@@ -113,27 +113,27 @@
   >
     <div class="flex items-center justify-between text-[11px] text-text-muted">
       <span>{i18n.m.tracker.kpi.interviews}</span>
-      <Sparkles class="h-3.5 w-3.5 text-amber-400" />
+      <Sparkles class="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
     </div>
     <div class="mt-1 flex items-baseline justify-between gap-2">
       <span class="font-mono tabular-nums text-xl font-semibold text-primary">
         {insights.totalInterviews}
       </span>
-      <span class="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium text-amber-400">
+      <span class="rounded bg-amber-500/15 px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium text-amber-700 dark:text-amber-400">
         {insights.interviewRate}%
       </span>
     </div>
     <p class="mt-0.5 truncate text-[10.5px] text-text-muted">
       {#if insights.medianResponseDays !== null}
         {i18n.m.tracker.kpi.replyPrefix}
-        <span class="font-mono tabular-nums text-emerald-400">~{insights.medianResponseDays}{i18n.m.tracker.kpi.daysShort}</span>
+        <span class="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">~{insights.medianResponseDays}{i18n.m.tracker.kpi.daysShort}</span>
       {:else if insights.avgActiveWaitDays !== null}
         {i18n.m.tracker.kpi.waitPrefix}
-        <span class="font-mono tabular-nums text-amber-400">~{insights.avgActiveWaitDays}{i18n.m.tracker.kpi.daysShort}</span>
+        <span class="font-mono tabular-nums text-amber-700 dark:text-amber-400">~{insights.avgActiveWaitDays}{i18n.m.tracker.kpi.daysShort}</span>
       {:else if insights.totalOffers > 0}
-        <span class="text-emerald-400">{i18n.fmt(i18n.m.tracker.kpi.offersCount, { count: insights.totalOffers })}</span>
+        <span class="text-emerald-700 dark:text-emerald-400">{i18n.fmt(i18n.m.tracker.kpi.offersCount, { count: insights.totalOffers })}</span>
       {:else if staleCount > 0}
-        <span class="text-amber-400">{i18n.fmt(i18n.m.tracker.kpi.staleCount, { count: staleCount })}</span>
+        <span class="text-amber-700 dark:text-amber-400">{i18n.fmt(i18n.m.tracker.kpi.staleCount, { count: staleCount })}</span>
       {:else}
         {i18n.m.tracker.kpi.conversionFromApplied}
       {/if}
@@ -147,19 +147,19 @@
   >
     <div class="flex items-center justify-between text-[11px] text-text-muted">
       <span>{i18n.m.tracker.kpi.skipRate}</span>
-      <Ban class="h-3.5 w-3.5 text-rose-400" />
+      <Ban class="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
     </div>
     <div class="mt-1 flex items-baseline justify-between gap-2">
       <span class="font-mono tabular-nums text-xl font-semibold text-primary">
         {insights.skipRate}%
       </span>
-      <span class="rounded bg-rose-500/12 px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium text-rose-400">
+      <span class="rounded bg-rose-500/12 px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium text-rose-700 dark:text-rose-400">
         {insights.totalSkipped}
       </span>
     </div>
     <p class="mt-0.5 truncate text-[10.5px] text-text-muted">
       {#if insights.ghostingRate > 0}
-        <span class="text-orange-400">{i18n.fmt(i18n.m.tracker.kpi.ghostingPrefix, { rate: insights.ghostingRate })}</span>
+        <span class="text-orange-700 dark:text-orange-400">{i18n.fmt(i18n.m.tracker.kpi.ghostingPrefix, { rate: insights.ghostingRate })}</span>
         {#if topReasonLocalized}
           <span> · {topReasonLocalized}</span>
         {/if}
@@ -174,14 +174,14 @@
   <div class="bento-kpi col-span-2 rounded-card border border-border-subtle bg-surface px-3.5 py-2.5 sm:col-span-1">
     <div class="flex items-center justify-between text-[11px] text-text-muted">
       <span>{i18n.m.tracker.kpi.medianSalary}</span>
-      <DollarSign class="h-3.5 w-3.5 text-emerald-400" />
+      <DollarSign class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
     </div>
     <div class="mt-1 flex items-baseline justify-between gap-2">
       <span class="font-mono tabular-nums text-xl font-semibold text-primary">
         {fmtUsd(insights.salaryComparison.appliedMedianUsd ?? insights.salaryComparison.savedMedianUsd)}
       </span>
       {#if insights.salaryComparison.appliedSamples > 0}
-        <span class="rounded bg-emerald-500/12 px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium text-emerald-400">
+        <span class="rounded bg-emerald-500/12 px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium text-emerald-700 dark:text-emerald-400">
           n={insights.salaryComparison.appliedSamples}
         </span>
       {/if}

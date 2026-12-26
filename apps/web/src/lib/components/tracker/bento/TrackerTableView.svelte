@@ -53,7 +53,7 @@
                 <div class="flex items-center gap-1.5 text-[11px] text-text-muted">
                   <span class="truncate">{job.company}</span>
                   {#if staleIds.has(job.id)}
-                    <span class="rounded bg-amber-500/15 px-1 text-[10px] text-amber-400">
+                    <span class="rounded bg-amber-500/15 px-1 text-[10px] text-amber-700 dark:text-amber-400">
                       {i18n.m.tracker.table.staleBadge}
                     </span>
                   {/if}
@@ -62,7 +62,7 @@
               <td class="px-3 py-2">
                 <SourceLogo source={job.source} size="sm" />
               </td>
-              <td class="whitespace-nowrap px-3 py-2 font-mono tabular-nums text-[11px] text-emerald-400">
+              <td class="whitespace-nowrap px-3 py-2 font-mono tabular-nums text-[11px] text-emerald-700 dark:text-emerald-400">
                 {formatSalary(job.salaryMin, job.salaryMax, job.currency) ?? '—'}
               </td>
               <td class="px-3 py-2">

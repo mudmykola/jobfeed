@@ -46,7 +46,7 @@
 <div class="profile-shields space-y-3 border-t border-border-subtle pt-4">
   <div class="space-y-0.5">
     <div class="flex items-center gap-1.5 text-xs font-medium text-primary">
-      <ShieldAlert class="h-3.5 w-3.5 text-rose-400" />
+      <ShieldAlert class="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
       <span>{i18n.m.profile.shields.title}</span>
     </div>
     <p class="text-[11px] text-text-muted">
@@ -60,13 +60,13 @@
         <div class="min-w-0 flex-1 space-y-0.5">
           <div class="flex items-center gap-1.5 text-xs font-medium text-primary">
             {#if key === 'gamblingScam'}
-              <ShieldAlert class="h-3.5 w-3.5 shrink-0 text-rose-400" />
+              <ShieldAlert class="h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
             {:else if key === 'excludeLead'}
-              <Crown class="h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <Crown class="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
             {:else if key === 'excludeJunior'}
-              <GraduationCap class="h-3.5 w-3.5 shrink-0 text-sky-400" />
+              <GraduationCap class="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
             {:else}
-              <Globe class="h-3.5 w-3.5 shrink-0 text-cyan-400" />
+              <Globe class="h-3.5 w-3.5 shrink-0 text-cyan-600 dark:text-cyan-400" />
             {/if}
             <span class="truncate">{i18n.m.profile.shields.items[key].title}</span>
           </div>
@@ -89,9 +89,9 @@
               onclick={() => setShieldMode(key, modeOpt.value)}
               class="rounded px-2 py-1 font-medium transition-colors cursor-pointer {shields[key] === modeOpt.value
                 ? modeOpt.value === 'hide'
-                  ? 'bg-rose-500/20 text-rose-300'
+                  ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300'
                   : modeOpt.value === 'warn'
-                    ? 'bg-amber-500/20 text-amber-300'
+                    ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300'
                     : 'bg-surface-hover text-primary'
                 : 'text-text-muted hover:text-primary'}"
             >
@@ -115,7 +115,7 @@
             aria-pressed={knownLanguages.includes(lang.code)}
             onclick={() => toggleKnownLanguage(lang.code)}
             class="inline-flex h-6 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors cursor-pointer {knownLanguages.includes(lang.code)
-              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+              ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
               : 'border-border-subtle bg-surface text-secondary hover:border-border-strong hover:text-primary'}"
           >
             <span class="font-mono text-[10px]">{lang.short}</span>

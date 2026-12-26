@@ -50,16 +50,16 @@
 
   const intentButtonTone: Record<SaveIntent, { idle: string; active: string }> = {
     top: {
-      idle: 'border-amber-500/30 bg-amber-500/8 text-amber-200 hover:border-amber-400 hover:bg-amber-500/18',
-      active: 'border-amber-400/70 bg-amber-500/25 text-amber-100'
+      idle: 'border-amber-500/30 bg-amber-500/8 text-amber-700 dark:text-amber-200 hover:border-amber-400 hover:bg-amber-500/18',
+      active: 'border-amber-500/60 bg-amber-500/20 text-amber-900 dark:border-amber-400/70 dark:bg-amber-500/25 dark:text-amber-100'
     },
     tailor_cv: {
-      idle: 'border-border-subtle bg-canvas/70 text-secondary hover:border-violet-400/60 hover:text-violet-200',
-      active: 'border-violet-400/70 bg-violet-500/20 text-violet-200'
+      idle: 'border-border-subtle bg-canvas/70 text-secondary hover:border-violet-400/60 hover:text-violet-700 dark:hover:text-violet-200',
+      active: 'border-violet-500/60 bg-violet-500/18 text-violet-800 dark:border-violet-400/70 dark:bg-violet-500/20 dark:text-violet-200'
     },
     research: {
-      idle: 'border-border-subtle bg-canvas/70 text-secondary hover:border-sky-400/60 hover:text-sky-200',
-      active: 'border-sky-400/70 bg-sky-500/20 text-sky-200'
+      idle: 'border-border-subtle bg-canvas/70 text-secondary hover:border-sky-400/60 hover:text-sky-700 dark:hover:text-sky-200',
+      active: 'border-sky-500/60 bg-sky-500/18 text-sky-800 dark:border-sky-400/70 dark:bg-sky-500/20 dark:text-sky-200'
     },
     later: {
       idle: 'border-border-subtle bg-canvas/70 text-secondary hover:border-border-strong hover:text-primary',
@@ -79,7 +79,7 @@
     <div class="save-toast__body space-y-2 px-3.5 py-2.5">
       <div class="save-toast__header flex items-center justify-between gap-2">
         <div class="save-toast__summary flex min-w-0 items-center gap-2 text-xs">
-          <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-sky-500/18 text-sky-400">
+          <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-sky-500/18 text-sky-700 dark:text-sky-400">
             <BookmarkCheck class="h-3.5 w-3.5" />
           </span>
           <span class="truncate text-secondary">
@@ -94,7 +94,7 @@
             type="button"
             onclick={onOpenShortlist}
             title={i18n.m.shortlist.toastOpenTitle}
-            class="save-toast__open inline-flex h-7 items-center gap-1 rounded-control border border-sky-500/40 bg-sky-500/15 px-2.5 text-[11px] font-medium text-sky-200 transition-colors hover:bg-sky-500/25 cursor-pointer"
+            class="save-toast__open inline-flex h-7 items-center gap-1 rounded-control border border-sky-500/40 bg-sky-500/15 px-2.5 text-[11px] font-medium text-sky-700 dark:text-sky-200 transition-colors hover:bg-sky-500/25 cursor-pointer"
           >
             <span>{i18n.fmt(i18n.m.shortlist.toastOpenBtn, { count: Math.max(1, savedCount) })}</span>
             <ArrowRight class="h-3 w-3" />

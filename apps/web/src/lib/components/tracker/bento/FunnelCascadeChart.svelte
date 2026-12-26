@@ -4,6 +4,7 @@
   import ChartCanvas from '$lib/components/ui/chart/ChartCanvas.svelte';
   import { buildTooltipConfig, readChartTheme } from '$lib/components/ui/chart/chartSetup';
   import { useI18n } from '$lib/i18n';
+  import { useTheme } from '$lib/stores/theme.svelte';
 
   interface Props {
     stages: FunnelStageStat[];
@@ -12,6 +13,7 @@
 
   let { stages, compact = false }: Props = $props();
   const i18n = useI18n();
+  const appTheme = useTheme();
 
   const STAGE_COLORS: Record<string, string> = {
     discovered: '#71717a',
@@ -22,7 +24,7 @@
   };
 
   const chartConfig = $derived.by<ChartConfiguration>(() => {
-    const theme = readChartTheme();
+    const theme = readChartTheme(appTheme.mode);
     const stageLabels = i18n.m.tracker.funnelStages;
     const ch = i18n.m.tracker.charts;
     const fmt = i18n.fmt;
@@ -81,7 +83,7 @@
           x: {
             beginAtZero: true,
             grid: {
-              color: 'rgba(63, 63, 70, 0.35)'
+              color: theme.gridLine
             },
             border: { display: false },
             ticks: {

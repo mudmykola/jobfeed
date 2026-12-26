@@ -124,10 +124,10 @@
           <div class="flex items-center justify-between gap-2 rounded-control border border-rose-500/35 bg-rose-500/10 px-2.5 py-2 text-[11px]">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 text-primary">
-                <Flame class="h-3 w-3 shrink-0 text-rose-400" />
+                <Flame class="h-3 w-3 shrink-0 text-rose-600 dark:text-rose-400" />
                 <span class="truncate font-medium">{ghostJob.company}</span>
               </div>
-              <p class="mt-0.5 truncate text-[10px] text-rose-300/90">
+              <p class="mt-0.5 truncate text-[10px] text-rose-700 dark:text-rose-300/90">
                 {i18n.fmt(i18n.m.tracker.overview.silence10d, { title: ghostJob.title })}
               </p>
             </div>
@@ -135,7 +135,7 @@
               <button
                 type="button"
                 onclick={() => onQuickGhostClose(ghostJob)}
-                class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-rose-400/50 bg-rose-500/20 px-2 text-[10px] font-medium text-rose-200 transition-colors hover:bg-rose-500/30 cursor-pointer"
+                class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-rose-500/45 bg-rose-500/15 px-2 text-[10px] font-medium text-rose-800 dark:border-rose-400/50 dark:bg-rose-500/20 dark:text-rose-200 transition-colors hover:bg-rose-500/30 cursor-pointer"
               >
                 <Ban class="h-2.5 w-2.5" />
                 <span>{i18n.m.tracker.overview.ghostBtn}</span>
@@ -151,13 +151,13 @@
             class="flex w-full items-center justify-between gap-2 rounded-control border border-amber-500/35 bg-amber-500/10 px-2.5 py-2 text-left text-xs transition-colors hover:bg-amber-500/15 cursor-pointer"
           >
             <span class="flex items-center gap-2 text-primary">
-              <AlertTriangle class="h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <AlertTriangle class="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
               <span>
                 <strong class="font-mono tabular-nums">{staleCount}</strong>
                 {i18n.m.tracker.overview.staleNoReply}
               </span>
             </span>
-            <ArrowRight class="h-3.5 w-3.5 shrink-0 text-amber-400" />
+            <ArrowRight class="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
           </button>
         {/if}
 
@@ -169,13 +169,13 @@
               class="min-w-0 flex-1 text-left cursor-pointer"
             >
               <div class="flex items-center gap-1.5 text-primary">
-                <Bookmark class="h-3 w-3 shrink-0 text-rose-400" />
+                <Bookmark class="h-3 w-3 shrink-0 text-rose-600 dark:text-rose-400" />
                 <span class="truncate font-medium">
                   <strong class="font-mono tabular-nums">{expiringSavedJobs.length}</strong>
                   {i18n.m.tracker.overview.expiringShortlist}
                 </span>
               </div>
-              <p class="mt-0.5 truncate text-[10px] text-rose-300/90">
+              <p class="mt-0.5 truncate text-[10px] text-rose-700 dark:text-rose-300/90">
                 {i18n.m.tracker.overview.expiringHint}
               </p>
             </button>
@@ -184,7 +184,7 @@
                 type="button"
                 disabled={cleaningExpired}
                 onclick={() => onCleanupExpiredSaved(expiringSavedJobs.map((j) => j.id))}
-                class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-rose-400/50 bg-rose-500/20 px-2 text-[10px] font-medium text-rose-100 transition-colors hover:bg-rose-500/30 disabled:opacity-50 cursor-pointer"
+                class="inline-flex h-6 shrink-0 items-center gap-1 rounded-control border border-rose-500/45 bg-rose-500/15 px-2 text-[10px] font-medium text-rose-800 dark:border-rose-400/50 dark:bg-rose-500/20 dark:text-rose-100 transition-colors hover:bg-rose-500/30 disabled:opacity-50 cursor-pointer"
               >
                 <Trash2 class="h-2.5 w-2.5" />
                 <span>{i18n.m.tracker.overview.cleanBtn}</span>
@@ -198,13 +198,13 @@
             class="flex w-full items-center justify-between gap-2 rounded-control border border-sky-500/35 bg-sky-500/10 px-2.5 py-2 text-left text-xs transition-colors hover:bg-sky-500/15 cursor-pointer"
           >
             <span class="flex items-center gap-2 text-primary">
-              <Bookmark class="h-3.5 w-3.5 shrink-0 text-sky-400" />
+              <Bookmark class="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
               <span>
                 <strong class="font-mono tabular-nums">{insights.shortlist.agingWarningCount}</strong>
                 {i18n.m.tracker.overview.agingShortlist}
               </span>
             </span>
-            <ArrowRight class="h-3.5 w-3.5 shrink-0 text-sky-400" />
+            <ArrowRight class="h-3.5 w-3.5 shrink-0 text-sky-600 dark:text-sky-400" />
           </button>
         {/if}
 
@@ -212,7 +212,7 @@
           <div class="flex items-center justify-between gap-2 rounded-control border border-border-subtle bg-canvas/70 px-2.5 py-2 text-[11px]">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 text-primary">
-                <FilterX class="h-3 w-3 shrink-0 text-rose-400" />
+                <FilterX class="h-3 w-3 shrink-0 text-rose-600 dark:text-rose-400" />
                 <span class="truncate font-medium">{nudge.value}</span>
                 <span class="font-mono tabular-nums text-[10px] text-text-muted">
                   ×{nudge.count}

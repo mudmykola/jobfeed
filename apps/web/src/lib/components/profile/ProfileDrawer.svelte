@@ -273,7 +273,7 @@
         onclick={() => (activeTab = 'sync')}
         class="profile-drawer__tab {activeTab === 'sync' ? 'profile-drawer__tab--active bg-surface text-primary shadow-sm' : 'text-secondary hover:text-primary'} inline-flex h-8 items-center justify-center gap-1 rounded-md text-[11.5px] font-medium transition-colors cursor-pointer"
       >
-        <Cloud class="h-3.5 w-3.5 shrink-0 {workspace ? 'text-emerald-400' : ''}" />
+        <Cloud class="h-3.5 w-3.5 shrink-0 {workspace ? 'text-emerald-600 dark:text-emerald-400' : ''}" />
         <span>{i18n.m.profile.tabSync}</span>
       </button>
     </div>
@@ -281,7 +281,7 @@
     {#if cvNotice}
       <div
         role="status"
-        class="profile-drawer__notice rounded-control border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300"
+        class="profile-drawer__notice rounded-control border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300"
       >
         ✓ {cvNotice}
       </div>
@@ -306,7 +306,7 @@
               {#if preset.profile}
                 <div class="flex flex-wrap gap-1 pt-0.5">
                   {#each preset.profile.coreSkills as skill}
-                    <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                    <span class="rounded bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] text-emerald-700 dark:text-emerald-300">
                       ★ {skill}
                     </span>
                   {/each}
@@ -397,7 +397,7 @@
 
         <div class="profile-drawer__field space-y-1.5 border-t border-border-subtle pt-4">
           <label for="profile-stopwords" class="flex items-center gap-1.5 text-xs font-medium text-secondary">
-            <EyeOff class="h-3.5 w-3.5 text-rose-400" />
+            <EyeOff class="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
             <span>{i18n.m.profile.stopWordsLabel}</span>
           </label>
           <p class="text-[11px] text-text-muted">
@@ -419,7 +419,7 @@
                   class="inline-flex h-6 items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/10 px-2 text-[11px] font-medium text-primary transition-colors hover:border-rose-400 hover:bg-rose-500/20 cursor-pointer"
                 >
                   <span>{word}</span>
-                  <X class="h-3 w-3 text-rose-300" />
+                  <X class="h-3 w-3 text-rose-600 dark:text-rose-300" />
                 </button>
               {/each}
             </div>

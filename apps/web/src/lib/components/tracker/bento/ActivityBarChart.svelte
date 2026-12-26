@@ -4,6 +4,7 @@
   import ChartCanvas from '$lib/components/ui/chart/ChartCanvas.svelte';
   import { buildTooltipConfig, readChartTheme } from '$lib/components/ui/chart/chartSetup';
   import { useI18n } from '$lib/i18n';
+  import { useTheme } from '$lib/stores/theme.svelte';
 
   interface Props {
     points: DailyActivityPoint[];
@@ -11,13 +12,14 @@
 
   let { points }: Props = $props();
   const i18n = useI18n();
+  const appTheme = useTheme();
 
   let chartMode = $state<'bar' | 'line'>('bar');
 
   const totalActions = $derived(points.reduce((acc, p) => acc + p.total, 0));
 
   const chartConfig = $derived.by<ChartConfiguration>(() => {
-    const theme = readChartTheme();
+    const theme = readChartTheme(appTheme.mode);
     const list = points;
     const labels = list.map((p) => p.label);
     const ch = i18n.m.tracker.charts;
@@ -62,7 +64,7 @@
           beginAtZero: true,
           suggestedMax: 3,
           grid: {
-            color: 'rgba(63, 63, 70, 0.35)'
+            color: theme.gridLine
           },
           border: { display: false },
           ticks: {

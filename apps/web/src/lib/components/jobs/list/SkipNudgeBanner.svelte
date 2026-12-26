@@ -21,7 +21,7 @@
     aria-label={i18n.m.skipNudge.regionAria}
   >
     <div class="skip-nudge-banner__text flex min-w-0 items-center gap-2 text-secondary">
-      <FilterX class="h-3.5 w-3.5 shrink-0 text-amber-400" />
+      <FilterX class="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
       <span>
         {i18n.m.skipNudge.skippedPrefix}
         <strong class="font-mono tabular-nums text-primary">{nudge.count}</strong>
@@ -40,7 +40,7 @@
         disabled={busy}
         onclick={() => onAccept(nudge)}
         title={i18n.m.skipNudge.acceptTitle}
-        class="skip-nudge-banner__accept inline-flex h-7 items-center gap-1.5 rounded-control border border-amber-500/45 bg-amber-500/15 px-2.5 text-[11px] font-medium text-amber-200 transition-colors hover:bg-amber-500/25 disabled:opacity-50 cursor-pointer"
+        class="skip-nudge-banner__accept inline-flex h-7 items-center gap-1.5 rounded-control border border-amber-500/45 bg-amber-500/15 px-2.5 text-[11px] font-medium text-amber-800 dark:text-amber-200 transition-colors hover:bg-amber-500/25 disabled:opacity-50 cursor-pointer"
       >
         <EyeOff class="h-3 w-3" />
         <span>{i18n.fmt(i18n.m.skipNudge.acceptBtn, { value: nudge.value })}</span>

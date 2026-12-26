@@ -4,6 +4,7 @@
   import type { Chart, ChartConfiguration } from 'chart.js';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
   import { useI18n } from '$lib/i18n';
+  import { useTheme } from '$lib/stores/theme.svelte';
 
   interface ChartCanvasProps {
     config: ChartConfiguration;
@@ -29,6 +30,7 @@
   }: Props = $props();
 
   const i18n = useI18n();
+  const appTheme = useTheme();
 
   const SOURCE_HEX: Record<SourceSlug, { solid: string; dim: string }> = {
     djinni: { solid: '#0ea5e9', dim: 'rgba(14, 165, 233, 0.22)' },
@@ -39,9 +41,15 @@
   };
 
   let ChartCanvasComp = $state<Component<ChartCanvasProps> | null>(null);
-  let surfaceHex = $state('#121215');
+  let readChartThemeFn = $state<((mode?: 'dark' | 'light') => { surface: string }) | null>(null);
   let chartRef: Chart | null = null;
   let hoveredSlug = $state<SourceSlug | null>(null);
+
+  const surfaceHex = $derived.by(() => {
+    const mode = appTheme.mode;
+    if (readChartThemeFn) return readChartThemeFn(mode).surface;
+    return mode === 'dark' ? '#121215' : '#ffffff';
+  });
 
   $effect(() => {
     let alive = true;
@@ -50,7 +58,7 @@
       import('$lib/components/ui/chart/chartSetup')
     ]).then(([canvasMod, setupMod]) => {
       if (!alive) return;
-      surfaceHex = setupMod.readChartTheme().surface;
+      readChartThemeFn = setupMod.readChartTheme;
       ChartCanvasComp = canvasMod.default as unknown as Component<ChartCanvasProps>;
     });
     return () => {

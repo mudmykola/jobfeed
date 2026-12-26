@@ -8,6 +8,7 @@
     readChartTheme
   } from '$lib/components/ui/chart/chartSetup';
   import { useI18n } from '$lib/i18n';
+  import { useTheme } from '$lib/stores/theme.svelte';
 
   interface Props {
     stacks: MarketInsights['stacks'];
@@ -15,11 +16,12 @@
 
   let { stacks }: Props = $props();
   const i18n = useI18n();
+  const appTheme = useTheme();
 
   const topStacks = $derived(stacks.slice(0, 10));
 
   const chartConfig = $derived.by<ChartConfiguration>(() => {
-    const theme = readChartTheme();
+    const theme = readChartTheme(appTheme.mode);
     const list = topStacks;
     const ch = i18n.m.tracker.charts;
     const fmt = i18n.fmt;
@@ -74,7 +76,7 @@
             beginAtZero: true,
             suggestedMax: 50,
             grid: {
-              color: 'rgba(63, 63, 70, 0.35)'
+              color: theme.gridLine
             },
             border: { display: false },
             ticks: {

@@ -28,7 +28,7 @@
     ghost:
       'bg-transparent text-secondary border border-transparent hover:bg-surface-hover hover:text-primary',
     danger:
-      'bg-red-500/10 text-red-400 border border-red-500/30 hover:bg-red-500/20'
+      'bg-red-500/10 text-red-700 dark:text-red-400 border border-red-500/30 hover:bg-red-500/20'
   };
 
   const sizeClasses: Record<Size, string> = {

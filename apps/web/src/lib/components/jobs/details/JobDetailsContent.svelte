@@ -179,7 +179,7 @@
           class="job-details__notes-input w-full rounded-control border border-border-subtle bg-surface p-2 text-xs text-primary placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
         ></textarea>
         <div class="job-details__notes-footer flex items-center justify-between">
-          <span class="job-details__saved-hint text-[11px] text-emerald-400">
+          <span class="job-details__saved-hint text-[11px] text-emerald-700 dark:text-emerald-400">
             {savedFeedback ? i18n.m.details.savedInD1 : ''}
           </span>
           <Button variant="secondary" size="sm" disabled={savingDetails} onclick={handleSaveDetails}>

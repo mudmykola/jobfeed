@@ -410,7 +410,7 @@
           <button
             type="button"
             onclick={handleQuickRemote}
-            class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-300 transition-colors hover:border-emerald-500/55 hover:bg-emerald-500/18 cursor-pointer"
+            class="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 transition-colors hover:border-emerald-500/55 hover:bg-emerald-500/18 cursor-pointer"
           >
             <Globe2 class="h-3 w-3" />
             <span>{i18n.m.header.searchRemoteOnly}</span>

@@ -52,12 +52,12 @@
 
   function getStatusClass(status: ScrapeRunStatus): string {
     if (status === 'success') {
-      return 'border-emerald-500/35 bg-emerald-500/12 text-emerald-400';
+      return 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400';
     }
     if (status === 'partial') {
-      return 'border-amber-500/35 bg-amber-500/12 text-amber-400';
+      return 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-400';
     }
-    return 'border-red-500/35 bg-red-500/12 text-red-400';
+    return 'border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-400';
   }
 
   function formatDuration(ms: number): string {
@@ -180,10 +180,10 @@
 
               <span
                 class="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono tabular-nums text-[10px] {cycle.errorTasks === 0
-                  ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-400'
+                  ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
                   : cycle.successTasks > 0
-                    ? 'border-amber-500/35 bg-amber-500/12 text-amber-400'
-                    : 'border-red-500/35 bg-red-500/12 text-red-400'}"
+                    ? 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-400'
+                    : 'border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-400'}"
               >
                 {cycle.successTasks}/{cycle.totalTasks} ok
               </span>
@@ -204,7 +204,7 @@
               <span>
                 <span class="text-secondary">{cycle.jobsFound}</span>
                 <span class="text-text-muted"> / </span>
-                <span class={cycle.jobsCreated > 0 ? 'font-semibold text-emerald-400' : 'text-text-muted'}>
+                <span class={cycle.jobsCreated > 0 ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'text-text-muted'}>
                   +{cycle.jobsCreated}
                 </span>
               </span>
@@ -231,8 +231,8 @@
                       </span>
                       <span
                         class="font-mono tabular-nums text-[10px] {src.errors > 0
-                          ? 'text-red-400'
-                          : 'text-emerald-400'}"
+                          ? 'text-red-700 dark:text-red-400'
+                          : 'text-emerald-700 dark:text-emerald-400'}"
                       >
                         {src.ok}/{src.tasks} ok
                       </span>
@@ -242,7 +242,7 @@
                       <span>{formatDuration(src.durationMs)}</span>
                     </div>
                     {#if src.lastError}
-                      <p class="truncate font-mono text-[10px] text-red-300" title={src.lastError}>
+                      <p class="truncate font-mono text-[10px] text-red-700 dark:text-red-300" title={src.lastError}>
                         {src.lastError}
                       </p>
                     {/if}
@@ -272,14 +272,14 @@
                           </span>
                         </td>
                         <td class="whitespace-nowrap px-2.5 py-1.5 text-right font-mono tabular-nums">
-                          {run.jobsFound} / <span class={run.jobsCreated > 0 ? 'text-emerald-400' : 'text-text-muted'}>+{run.jobsCreated}</span>
+                          {run.jobsFound} / <span class={run.jobsCreated > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-text-muted'}>+{run.jobsCreated}</span>
                         </td>
                         <td class="whitespace-nowrap px-2.5 py-1.5 text-right font-mono tabular-nums text-text-muted">
                           {formatDuration(run.durationMs)}
                         </td>
                         <td class="max-w-sm px-2.5 py-1.5 font-mono">
                           {#if run.errorMessage}
-                            <span class="block truncate text-red-300" title={run.errorMessage}>
+                            <span class="block truncate text-red-700 dark:text-red-300" title={run.errorMessage}>
                               {run.errorMessage}
                             </span>
                           {:else}
@@ -339,7 +339,7 @@
               <td class="whitespace-nowrap px-3.5 py-2 text-right font-mono tabular-nums text-[11px]">
                 <span class="text-primary">{run.jobsFound}</span>
                 <span class="text-text-muted"> / </span>
-                <span class={run.jobsCreated > 0 ? 'font-semibold text-emerald-400' : 'text-text-muted'}>
+                <span class={run.jobsCreated > 0 ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'text-text-muted'}>
                   +{run.jobsCreated}
                 </span>
               </td>
@@ -348,7 +348,7 @@
               </td>
               <td class="max-w-md px-3.5 py-2 font-mono text-[11px]">
                 {#if run.errorMessage}
-                  <span class="block truncate text-red-300" title={run.errorMessage}>
+                  <span class="block truncate text-red-700 dark:text-red-300" title={run.errorMessage}>
                     {run.errorMessage}
                   </span>
                 {:else}

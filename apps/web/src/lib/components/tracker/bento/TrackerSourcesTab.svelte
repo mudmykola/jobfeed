@@ -77,32 +77,32 @@
                 </div>
               </td>
               <td class="py-2 text-right font-mono tabular-nums text-secondary">{row.total}</td>
-              <td class="py-2 text-right font-mono tabular-nums text-emerald-400">
+              <td class="py-2 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                 {row.signalRate}%
                 <span class="text-[10px] text-text-muted">({row.relevantCount})</span>
               </td>
-              <td class="py-2 text-right font-mono tabular-nums text-rose-400">
+              <td class="py-2 text-right font-mono tabular-nums text-rose-700 dark:text-rose-400">
                 {row.noiseRate}%
                 <span class="text-[10px] text-text-muted">({row.skippedCount})</span>
               </td>
               <td class="py-2 text-right font-mono tabular-nums">
                 {#if (row.shieldedCount ?? 0) > 0}
-                  <span class="text-amber-300">{row.shieldedCount}</span>
+                  <span class="text-amber-700 dark:text-amber-300">{row.shieldedCount}</span>
                 {:else}
                   <span class="text-text-muted">0</span>
                 {/if}
               </td>
               <td class="py-2 text-right font-mono tabular-nums text-accent">{row.applied}</td>
-              <td class="py-2 text-right font-mono tabular-nums text-amber-400">{row.interviews}</td>
+              <td class="py-2 text-right font-mono tabular-nums text-amber-700 dark:text-amber-400">{row.interviews}</td>
               <td class="py-2 text-right font-mono tabular-nums">
                 {#if row.ghostingRate > 0}
-                  <span class="text-orange-400">{row.ghostingRate}%</span>
+                  <span class="text-orange-700 dark:text-orange-400">{row.ghostingRate}%</span>
                 {:else}
                   <span class="text-text-muted">0%</span>
                 {/if}
                 <span class="text-text-muted"> / </span>
                 {#if row.medianResponseDays !== null}
-                  <span class="text-emerald-400">{row.medianResponseDays}{i18n.m.tracker.kpi.daysShort}</span>
+                  <span class="text-emerald-700 dark:text-emerald-400">{row.medianResponseDays}{i18n.m.tracker.kpi.daysShort}</span>
                 {:else}
                   <span class="text-text-muted">—</span>
                 {/if}

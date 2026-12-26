@@ -190,11 +190,11 @@
           {#if syncState.phase === 'loading'}
             <BrandLoader variant="orbit" size="sm" label={i18n.m.ui.syncingSources} />
           {:else if syncState.phase === 'success'}
-            <CheckCircle2 class="h-4 w-4 text-emerald-400" />
+            <CheckCircle2 class="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
           {:else if syncState.phase === 'partial'}
-            <Clock class="h-4 w-4 text-amber-400" />
+            <Clock class="h-4 w-4 text-amber-600 dark:text-amber-400" />
           {:else}
-            <AlertTriangle class="h-4 w-4 text-red-400" />
+            <AlertTriangle class="h-4 w-4 text-red-600 dark:text-red-400" />
           {/if}
         </span>
 
@@ -212,7 +212,7 @@
         {#if syncState.expectedTasks > 0 && syncState.phase !== 'error'}
           <span
             class="rounded-md border border-border-subtle bg-canvas px-1.5 py-0.5 font-mono tabular-nums text-[10.5px] font-medium {syncState.phase === 'success'
-              ? 'text-emerald-400'
+              ? 'text-emerald-700 dark:text-emerald-400'
               : 'text-secondary'}"
           >
             {Math.min(syncState.completedTasks, syncState.expectedTasks)}/{syncState.expectedTasks}
@@ -262,7 +262,7 @@
 
               <div class="flex shrink-0 items-center gap-2 font-mono tabular-nums text-[11px]">
                 {#if row.rowStatus === 'cooldown' && row.cooldownUntil}
-                  <span class="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.2 text-[10px] text-amber-300">
+                  <span class="inline-flex items-center gap-1 rounded border border-amber-500/35 bg-amber-500/10 px-1.5 py-0.2 text-[10px] text-amber-700 dark:text-amber-300">
                     <PauseCircle class="h-2.5 w-2.5 shrink-0" />
                     <span>
                       {i18n.fmt(i18n.m.header.syncRowCooldown, {
@@ -276,7 +276,7 @@
                     onclick={() => toggleErrorDetail(row.source)}
                     title={i18n.m.header.syncRowErrorDetails}
                     aria-expanded={expandedErrorSource === row.source}
-                    class="inline-flex items-center gap-1 rounded border border-red-500/35 bg-red-500/12 px-1.5 py-0.2 text-[10px] font-medium text-red-300 transition-colors hover:bg-red-500/20 cursor-pointer"
+                    class="inline-flex items-center gap-1 rounded border border-red-500/35 bg-red-500/12 px-1.5 py-0.2 text-[10px] font-medium text-red-700 dark:text-red-300 transition-colors hover:bg-red-500/20 cursor-pointer"
                   >
                     <AlertTriangle class="h-2.5 w-2.5 shrink-0" />
                     <span>{i18n.m.ui.errorWord}</span>
@@ -289,24 +289,24 @@
                 {:else if row.rowStatus === 'done' && row.run}
                   <span class="text-secondary">{row.run.jobsFound}</span>
                   {#if row.run.jobsCreated > 0}
-                    <span class="rounded bg-emerald-500/15 px-1 py-0.2 text-[10px] font-semibold text-emerald-400">
+                    <span class="rounded bg-emerald-500/15 px-1 py-0.2 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
                       +{row.run.jobsCreated}
                     </span>
                   {/if}
                   {#if formatDuration(row.run.durationMs)}
                     <span class="text-[10px] text-text-muted">{formatDuration(row.run.durationMs)}</span>
                   {/if}
-                  <Check class="h-3.5 w-3.5 text-emerald-400" />
+                  <Check class="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 {:else if row.rowStatus === 'pacing'}
                   {#if row.run && row.run.jobsFound > 0}
                     <span class="text-secondary">{row.run.jobsFound}</span>
                     {#if row.run.jobsCreated > 0}
-                      <span class="text-[10px] font-semibold text-emerald-400">
+                      <span class="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
                         +{row.run.jobsCreated}
                       </span>
                     {/if}
                   {/if}
-                  <span class="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.2 font-sans text-[10px] text-amber-300">
+                  <span class="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.2 font-sans text-[10px] text-amber-700 dark:text-amber-300">
                     <Clock class="h-2.5 w-2.5" />
                     <span>{i18n.m.header.syncRowPacing}</span>
                   </span>
@@ -320,7 +320,7 @@
             </div>
 
             {#if row.rowStatus === 'error' && row.run?.errorMessage && expandedErrorSource === row.source}
-              <p class="mt-1.5 rounded border border-red-500/25 bg-red-500/8 px-2 py-1 font-mono text-[10px] leading-snug text-red-200/90 break-words">
+              <p class="mt-1.5 rounded border border-red-500/25 bg-red-500/8 px-2 py-1 font-mono text-[10px] leading-snug text-red-700 dark:text-red-200/90 break-words">
                 {row.run.errorMessage}
               </p>
             {/if}
@@ -335,7 +335,7 @@
         <button
           type="button"
           onclick={onShowNew}
-          class="inline-flex h-6 items-center gap-1 rounded-control border border-emerald-500/45 bg-emerald-500/15 px-2 font-medium text-emerald-300 transition-colors hover:bg-emerald-500/25 cursor-pointer"
+          class="inline-flex h-6 items-center gap-1 rounded-control border border-emerald-500/45 bg-emerald-500/15 px-2 font-medium text-emerald-700 dark:text-emerald-300 transition-colors hover:bg-emerald-500/25 cursor-pointer"
         >
           <Sparkles class="h-3 w-3" />
           <span>{i18n.fmt(i18n.m.header.syncShowNewBtn, { count: syncState.totalCreated })}</span>

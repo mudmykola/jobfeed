@@ -30,22 +30,22 @@
     if (health24h.lastRunStatus === 'error') {
       return {
         label: 'error',
-        badge: 'border-red-500/35 bg-red-500/12 text-red-400',
-        dot: 'bg-red-400'
+        badge: 'border-red-500/35 bg-red-500/12 text-red-700 dark:text-red-400',
+        dot: 'bg-red-500 dark:bg-red-400'
       };
     }
     if (health24h.lastRunStatus === 'partial') {
       return {
         label: 'partial',
-        badge: 'border-amber-500/35 bg-amber-500/12 text-amber-400',
-        dot: 'bg-amber-400'
+        badge: 'border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-400',
+        dot: 'bg-amber-500 dark:bg-amber-400'
       };
     }
     if (health24h.lastRunStatus === 'success') {
       return {
         label: 'ok',
-        badge: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-400',
-        dot: 'bg-emerald-400 animate-pulse'
+        badge: 'border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-400',
+        dot: 'bg-emerald-500 dark:bg-emerald-400 animate-pulse'
       };
     }
     return {
@@ -83,7 +83,7 @@
     class="sources-health__item flex flex-col justify-between gap-1 rounded-control border-border-subtle/70 px-1 text-left transition-colors hover:bg-surface-hover cursor-pointer lg:border-r lg:pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
   >
     <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-secondary">
-      <Clock class="h-3 w-3 text-sky-400" aria-hidden="true" />
+      <Clock class="h-3 w-3 text-sky-600 dark:text-sky-400" aria-hidden="true" />
       {i18n.m.sources.lastRun}
     </span>
     <div class="flex items-center justify-between gap-2">
@@ -105,7 +105,7 @@
   <div class="sources-health__item flex flex-col justify-between gap-1 border-border-subtle/70 lg:border-r lg:pr-3">
     <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-secondary">
       <CheckCircle2
-        class="h-3 w-3 {health24h.errorRuns > 0 ? 'text-amber-400' : 'text-emerald-400'}"
+        class="h-3 w-3 {health24h.errorRuns > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}"
         aria-hidden="true"
       />
       {i18n.m.sources.successRate24h}
@@ -113,10 +113,10 @@
     <div class="flex items-baseline justify-between gap-2 font-mono tabular-nums text-xs">
       <span
         class="text-sm font-semibold {health24h.successRate >= 85
-          ? 'text-emerald-400'
+          ? 'text-emerald-700 dark:text-emerald-400'
           : health24h.successRate >= 50
-            ? 'text-amber-400'
-            : 'text-red-400'}"
+            ? 'text-amber-700 dark:text-amber-400'
+            : 'text-red-700 dark:text-red-400'}"
       >
         {health24h.totalRuns > 0 ? `${health24h.successRate}%` : '—'}
       </span>

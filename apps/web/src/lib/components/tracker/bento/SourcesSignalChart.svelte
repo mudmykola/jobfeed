@@ -4,6 +4,7 @@
   import ChartCanvas from '$lib/components/ui/chart/ChartCanvas.svelte';
   import { buildTooltipConfig, readChartTheme } from '$lib/components/ui/chart/chartSetup';
   import { useI18n } from '$lib/i18n';
+  import { useTheme } from '$lib/stores/theme.svelte';
 
   interface Props {
     sources: SourceQualityStat[];
@@ -11,6 +12,7 @@
 
   let { sources }: Props = $props();
   const i18n = useI18n();
+  const appTheme = useTheme();
 
   const rows = $derived(
     sources.slice(0, 4).map((item) => ({
@@ -20,7 +22,7 @@
   );
 
   const chartConfig = $derived.by<ChartConfiguration>(() => {
-    const theme = readChartTheme();
+    const theme = readChartTheme(appTheme.mode);
     const list = rows;
     const ov = i18n.m.tracker.overview;
     const ch = i18n.m.tracker.charts;
@@ -81,7 +83,7 @@
             min: 0,
             max: 100,
             grid: {
-              color: 'rgba(63, 63, 70, 0.35)'
+              color: theme.gridLine
             },
             border: { display: false },
             ticks: {

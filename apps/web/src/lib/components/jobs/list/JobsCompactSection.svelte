@@ -98,7 +98,7 @@
     >
       <span
         class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border {variant === 'saved'
-          ? 'border-sky-500/30 bg-sky-500/12 text-sky-400'
+          ? 'border-sky-500/30 bg-sky-500/12 text-sky-700 dark:text-sky-400'
           : 'border-border-subtle bg-surface text-text-muted'}"
       >
         {#if variant === 'saved'}
@@ -117,7 +117,7 @@
       </span>
 
       {#if variant === 'saved' && savedMeta.topCount > 0}
-        <span class="hidden items-center gap-0.5 rounded-md border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-medium text-amber-400 sm:inline-flex">
+        <span class="hidden items-center gap-0.5 rounded-md border border-amber-500/35 bg-amber-500/12 px-1.5 py-0.5 font-mono tabular-nums text-[10px] font-medium text-amber-700 dark:text-amber-400 sm:inline-flex">
           <Flame class="h-2.5 w-2.5" />
           {savedMeta.topCount}
         </span>
@@ -151,7 +151,7 @@
         <button
           type="button"
           onclick={onOpenFullShortlist}
-          class="inline-flex h-6 items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 text-[11px] font-medium text-sky-400 transition-colors hover:bg-sky-500/20 cursor-pointer"
+          class="inline-flex h-6 items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/10 px-2 text-[11px] font-medium text-sky-700 dark:text-sky-400 transition-colors hover:bg-sky-500/20 cursor-pointer"
         >
           <span>{i18n.m.feed.compactOpenShortlist}</span>
           <ArrowRight class="h-3 w-3" />
