@@ -281,7 +281,7 @@ export const ukMessages = {
     linkedinBtn: 'LinkedIn',
     linkedinAria: 'Профіль LinkedIn (in/mud-developer)',
     telegramBtn: 'Telegram',
-    telegramAria: 'Написати в Telegram (@mud_web_dev)',
+    telegramAria: 'Написати в Telegram (@mudwebdev)',
     githubBtn: 'GitHub',
     githubAria: 'Профіль GitHub (mudmykola)',
     repoLink: 'Вихідний код (mudmykola/jobfeed)'

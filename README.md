@@ -205,5 +205,5 @@ pnpm scrape:local
 
 - **CV / Портфоліо:** [mykolamud.pp.ua](https://mykolamud.pp.ua/)
 - **LinkedIn:** [linkedin.com/in/mud-developer](https://www.linkedin.com/in/mud-developer/)
-- **Telegram:** [@mud_web_dev](https://t.me/mud_web_dev)
+- **Telegram:** [@mudwebdev](https://t.me/mudwebdev)
 - **GitHub:** [github.com/mudmykola](https://github.com/mudmykola)
