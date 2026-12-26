@@ -201,16 +201,50 @@
 /* Interactive Linear/Raycast KPI cards in StatsGrid */
 .stat-card {
   position: relative;
+  overflow: hidden;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--stat-accent, var(--accent)) 55%, transparent) 28%,
+    color-mix(in srgb, var(--stat-accent, var(--accent)) 18%, transparent) 74%,
+    transparent 100%
+  );
+  opacity: 0.45;
+  transition: opacity 180ms ease;
+}
+
+.stat-card--interactive:hover::before {
+  opacity: 1;
 }
 
 .stat-card__icon {
-  color: var(--stat-accent, var(--accent-primary));
+  color: var(--stat-accent, var(--accent));
+}
+
+.stat-card__icon-wrap {
+  color: var(--stat-accent, var(--accent));
+  background-color: color-mix(in srgb, var(--stat-accent, var(--accent)) 13%, transparent);
+  border-color: color-mix(in srgb, var(--stat-accent, var(--accent)) 28%, transparent);
 }
 
 .stat-card--interactive:hover {
-  border-color: color-mix(in srgb, var(--stat-accent, var(--accent-primary)) 48%, var(--border-strong));
-  background-color: color-mix(in srgb, var(--stat-accent, var(--accent-primary)) 6%, var(--bg-surface));
-  box-shadow: 0 6px 20px -14px color-mix(in srgb, var(--stat-accent, var(--accent-primary)) 75%, transparent);
+  border-color: color-mix(in srgb, var(--stat-accent, var(--accent)) 45%, var(--border-strong));
+  background-image: radial-gradient(
+    130% 100% at 0% 0%,
+    color-mix(in srgb, var(--stat-accent, var(--accent)) 9%, transparent),
+    transparent 62%
+  );
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--stat-accent, var(--accent)) 18%, transparent),
+    0 8px 22px -16px color-mix(in srgb, var(--stat-accent, var(--accent)) 80%, transparent);
 }
 
 .stats-grid__source-pill {
@@ -238,24 +272,24 @@
 
 /* Custom Brand Header Logo (Glass + Signal Radar Micro-Interactions) */
 .header-logo__mark {
-  border-color: color-mix(in srgb, var(--accent-primary) 38%, var(--border-subtle));
+  border-color: color-mix(in srgb, var(--accent) 38%, var(--border-subtle));
   background:
-    radial-gradient(120% 120% at 18% 12%, color-mix(in srgb, var(--accent-primary) 22%, transparent), transparent 62%),
+    radial-gradient(120% 120% at 18% 12%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 62%),
     var(--bg-surface);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 4px 14px -8px color-mix(in srgb, var(--accent-primary) 75%, transparent);
+    0 4px 14px -8px color-mix(in srgb, var(--accent) 75%, transparent);
 }
 
 .header-logo:hover .header-logo__mark,
 .header-logo--syncing .header-logo__mark {
-  border-color: color-mix(in srgb, var(--accent-primary) 65%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
   background:
-    radial-gradient(120% 120% at 18% 12%, color-mix(in srgb, var(--accent-primary) 32%, transparent), transparent 65%),
+    radial-gradient(120% 120% at 18% 12%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 65%),
     var(--bg-surface-hover);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
-    0 0 18px -6px color-mix(in srgb, var(--accent-primary) 85%, transparent);
+    0 0 18px -6px color-mix(in srgb, var(--accent) 85%, transparent);
 }
 
 .header-logo__bar {
