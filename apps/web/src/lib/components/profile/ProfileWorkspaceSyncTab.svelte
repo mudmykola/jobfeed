@@ -206,7 +206,7 @@
         </button>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2" data-clarity-mask="true">
         <code class="flex-1 rounded-control border border-border-subtle bg-surface px-2.5 py-1.5 font-mono text-xs tracking-wider text-primary select-all">
           {revealKey ? workspace.syncKey : maskedKey}
         </code>
@@ -266,7 +266,7 @@
       <Link2 class="h-3.5 w-3.5 text-secondary" />
       <span>{workspace ? i18n.m.profile.sync.attachTitleSwitch : i18n.m.profile.sync.attachTitleExisting}</span>
     </label>
-    <div class="flex items-center gap-2">
+    <div class="flex items-center gap-2" data-clarity-mask="true">
       <Input
         id="workspace-sync-key-input"
         bind:value={linkKeyInput}

@@ -353,6 +353,7 @@
         <textarea
           id="profile-cv-text"
           rows="9"
+          data-clarity-mask="true"
           bind:value={cvText}
           aria-label={i18n.m.profile.cvTextareaAria}
           placeholder={i18n.m.profile.cvPlaceholder}
@@ -423,12 +424,14 @@
           <p class="text-[11px] text-text-muted">
             {i18n.m.profile.stopWordsHint}
           </p>
-          <Input
-            id="profile-stopwords"
-            bind:value={stopWordsInput}
-            placeholder={i18n.m.profile.stopWordsPlaceholder}
-            class="h-8 text-xs"
-          />
+          <div data-clarity-mask="true">
+            <Input
+              id="profile-stopwords"
+              bind:value={stopWordsInput}
+              placeholder={i18n.m.profile.stopWordsPlaceholder}
+              class="h-8 text-xs"
+            />
+          </div>
           {#if parsedStopWords.length > 0}
             <div class="flex flex-wrap gap-1.5 pt-1">
               {#each parsedStopWords as word (word)}

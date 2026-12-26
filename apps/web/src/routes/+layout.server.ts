@@ -37,12 +37,14 @@ export const load: LayoutServerLoad = async ({ cookies, platform, url }) => {
   const locale = resolveLocale(cookies.get(LOCALE_COOKIE_NAME));
   const theme = resolveTheme(cookies.get(THEME_COOKIE_NAME));
   const analyticsEnabled = Boolean(platform?.env?.AMPLITUDE_API_KEY?.trim());
+  const clarityProjectId = platform?.env?.CLARITY_PROJECT_ID?.trim() || null;
   return {
     profile,
     workspace: summary,
     siteOrigin,
     locale,
     theme,
-    analyticsEnabled
+    analyticsEnabled,
+    clarityProjectId
   };
 };

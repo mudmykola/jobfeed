@@ -142,7 +142,7 @@
     </div>
 
     {#if onSaveDetails}
-      <div class="job-details__contact space-y-1.5">
+      <div class="job-details__contact space-y-1.5" data-clarity-mask="true">
         <div class="flex items-center justify-between gap-2">
           <label for="{uid}-contact" class="job-details__label block text-xs font-medium text-secondary">
             {i18n.m.details.contactLabel}
@@ -167,7 +167,7 @@
         />
       </div>
 
-      <div class="job-details__notes space-y-1.5">
+      <div class="job-details__notes space-y-1.5" data-clarity-mask="true">
         <label for="{uid}-notes" class="job-details__label block text-xs font-medium text-secondary">
           {i18n.m.details.notesLabel}
         </label>

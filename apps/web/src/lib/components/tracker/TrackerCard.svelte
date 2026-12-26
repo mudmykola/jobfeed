@@ -129,7 +129,7 @@
   </div>
 
   {#if job.contact}
-    <div class="tracker-card__contact flex items-center gap-1.5 text-[11px]">
+    <div class="tracker-card__contact flex items-center gap-1.5 text-[11px]" data-clarity-mask="true">
       <MessageSquare class="h-3 w-3 shrink-0 text-accent" />
       {#if contactHref}
         <a
@@ -147,7 +147,7 @@
   {/if}
 
   {#if job.notes}
-    <p class="tracker-card__note flex items-start gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-800 dark:text-amber-200/90 line-clamp-2">
+    <p class="tracker-card__note flex items-start gap-1.5 rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-800 dark:text-amber-200/90 line-clamp-2" data-clarity-mask="true">
       <StickyNote class="mt-0.5 h-3 w-3 shrink-0 text-amber-600 dark:text-amber-400" />
       <span>{job.notes}</span>
     </p>

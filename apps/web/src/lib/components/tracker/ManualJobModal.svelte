@@ -158,7 +158,7 @@
       </div>
     </div>
 
-    <div class="space-y-1">
+    <div class="space-y-1" data-clarity-mask="true">
       <label for="manual-contact" class="block text-xs font-medium text-secondary">
         {i18n.m.tracker.manual.contactLabel}
       </label>
@@ -190,7 +190,7 @@
       <Input id="manual-tags" bind:value={tagsInput} placeholder="Vue, Nuxt, Shopify, TypeScript" />
     </div>
 
-    <div class="space-y-1">
+    <div class="space-y-1" data-clarity-mask="true">
       <label for="manual-notes" class="block text-xs font-medium text-secondary">
         {i18n.m.tracker.manual.notesLabel}
       </label>
