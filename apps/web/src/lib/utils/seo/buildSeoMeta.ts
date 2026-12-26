@@ -1,3 +1,5 @@
+import { AUTHOR_PROFILE } from '../../config/authorProfile.ts';
+
 export interface SeoMetaInput {
   origin: string;
   pathname: string;
@@ -108,10 +110,24 @@ export function buildHomeJsonLd(origin: string, activeJobsCount: number): Record
     '@context': 'https://schema.org',
     '@graph': [
       {
+        '@type': 'Person',
+        '@id': `${base}/#author`,
+        name: AUTHOR_PROFILE.nameEn,
+        alternateName: AUTHOR_PROFILE.nameUk,
+        url: AUTHOR_PROFILE.websiteUrl,
+        jobTitle: 'Front-End & Full-Stack Engineer',
+        sameAs: [
+          AUTHOR_PROFILE.linkedinUrl,
+          AUTHOR_PROFILE.githubUrl,
+          AUTHOR_PROFILE.telegramUrl
+        ]
+      },
+      {
         '@type': 'WebSite',
         '@id': `${base}/#website`,
         url: `${base}/`,
         name: 'JobFeed',
+        author: { '@id': `${base}/#author` },
         description:
           'Агрегатор IT-вакансій із Djinni, DOU, Happy Monday та LinkedIn із динамічним скорингом під профіль кандидата, Шортлистом і Bento-аналітикою.',
         inLanguage: 'uk',
@@ -132,6 +148,8 @@ export function buildHomeJsonLd(origin: string, activeJobsCount: number): Record
         applicationCategory: 'BusinessApplication',
         operatingSystem: 'Web',
         inLanguage: 'uk',
+        author: { '@id': `${base}/#author` },
+        creator: { '@id': `${base}/#author` },
         description:
           activeJobsCount > 0
             ? `Розумна стрічка та Bento-дашборд IT-вакансій (${activeJobsCount}+ активних позицій із Djinni, DOU, Happy Monday та LinkedIn).`

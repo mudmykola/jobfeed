@@ -78,6 +78,13 @@ export interface AnalyticsEventMap {
   locale_switched: {
     locale: 'uk' | 'en';
   };
+  author_modal_opened: {
+    source: 'footer';
+  };
+  author_link_clicked: {
+    target: 'cv' | 'linkedin' | 'telegram' | 'github' | 'repo';
+    surface: 'footer' | 'modal';
+  };
 }
 
 export type AnalyticsEventName = keyof AnalyticsEventMap;
