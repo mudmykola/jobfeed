@@ -280,7 +280,7 @@ export const enMessages: MessageDict = {
     linkedinBtn: 'LinkedIn',
     linkedinAria: 'LinkedIn profile (in/mud-developer)',
     telegramBtn: 'Telegram',
-    telegramAria: 'Message on Telegram (@mud_web_dev)',
+    telegramAria: 'Message on Telegram (@mudwebdev)',
     githubBtn: 'GitHub',
     githubAria: 'GitHub profile (mudmykola)',
     repoLink: 'Source code (mudmykola/jobfeed)'

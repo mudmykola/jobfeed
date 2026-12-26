@@ -31,6 +31,7 @@ describe('buildSeoMeta', () => {
     expect(meta.jsonLdScript).toContain('https://mykolamud.pp.ua/');
     expect(meta.jsonLdScript).toContain('https://jobfeed.dev/author-avatar.jpg');
     expect(meta.jsonLdScript).toContain('https://www.linkedin.com/in/mud-developer/');
+    expect(meta.jsonLdScript).toContain('https://t.me/mudwebdev');
     expect(meta.jsonLdScript).toContain('WebSite');
     expect(meta.jsonLdScript).toContain('WebApplication');
     expect(meta.jsonLdScript).toContain('140+');
