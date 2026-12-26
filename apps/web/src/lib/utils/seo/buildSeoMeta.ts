@@ -50,8 +50,33 @@ const FILTER_OR_PRIVATE_PARAMS = new Set([
 
 export function normalizeSiteOrigin(rawOrigin: string): string {
   const trimmed = rawOrigin.trim();
-  if (!trimmed) return 'https://jobfeed-web.sonysmile999.workers.dev';
+  if (!trimmed) return 'https://jobfeed.pp.ua';
   return trimmed.replace(/\/+$/, '');
+}
+
+/**
+ * Якщо користувач або бот зайшов через старий `*.workers.dev` URL,
+ * повертає канонічний URL на основному домені для 301-редіректу (зі збереженням path + query).
+ */
+export function resolveWorkersDevRedirect(
+  url: URL,
+  canonicalOrigin?: string | null
+): string | null {
+  if (!url.hostname.toLowerCase().endsWith('.workers.dev')) {
+    return null;
+  }
+
+  const targetOrigin = normalizeSiteOrigin(canonicalOrigin ?? '');
+  try {
+    const parsedTarget = new URL(targetOrigin);
+    if (parsedTarget.hostname.toLowerCase() === url.hostname.toLowerCase()) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+
+  return `${targetOrigin}${url.pathname}${url.search}`;
 }
 
 export function buildCanonicalUrl(origin: string, pathname: string): string {
