@@ -1413,7 +1413,7 @@
     type="button"
     onclick={scrollToFeedTop}
     aria-label={i18n.m.ui.scrollTopAria}
-    class="dashboard-page__scroll-top fixed bottom-5 right-5 z-30 inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-surface/95 px-3.5 text-xs font-medium text-primary shadow-lg backdrop-blur-sm transition-all hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 2xl:right-8 cursor-pointer"
+    class="dashboard-page__scroll-top fixed bottom-[4.25rem] right-5 z-30 inline-flex h-9 items-center gap-1.5 rounded-full border border-border-strong bg-surface/95 px-3.5 text-xs font-medium text-primary shadow-lg backdrop-blur-sm transition-all hover:border-accent hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60 2xl:right-8 cursor-pointer"
   >
     <ArrowUp class="h-3.5 w-3.5" />
     <span>{i18n.m.ui.scrollTop}</span>
