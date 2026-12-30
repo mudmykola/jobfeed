@@ -52,6 +52,11 @@
   const salaryLabel = $derived(formatSalary(job.salaryMin, job.salaryMax, job.currency));
   const elapsedInfo = $derived(computeAppliedElapsed(job, clock.nowMs));
   const savedAging = $derived(computeSavedAging(job, clock.nowMs));
+  const quickCloseTitle = $derived(
+    elapsedInfo?.isGhostCandidate
+      ? i18n.m.tracker.board.ghostCloseTitle
+      : i18n.m.tracker.board.followupCloseTitle
+  );
 
   const contactHref = $derived.by(() => {
     const raw = job.contact?.trim();
@@ -94,22 +99,6 @@
       {/if}
       <AppliedElapsedBadge {job} compact />
       <SavedIntentBadge {job} compact />
-      {#if elapsedInfo?.canCloseAsGhost && onQuickGhostClose}
-        <button
-          type="button"
-          disabled={busy}
-          onclick={() => onQuickGhostClose(job)}
-          title={elapsedInfo.isGhostCandidate
-            ? i18n.m.tracker.board.ghostCloseTitle
-            : i18n.m.tracker.board.followupCloseTitle}
-          class="inline-flex h-5 items-center gap-1 rounded-md border px-1.5 text-[10px] font-medium transition-colors cursor-pointer {elapsedInfo.isGhostCandidate
-            ? 'border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25'
-            : 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25'}"
-        >
-          <Ban class="h-2.5 w-2.5" />
-          <span>{elapsedInfo.isGhostCandidate ? i18n.m.tracker.overview.ghostBtn : i18n.m.tracker.board.followupCloseBtn}</span>
-        </button>
-      {/if}
     </div>
     <GripVertical class="tracker-card__drag-handle h-3.5 w-3.5 shrink-0 text-text-muted" />
   </div>
@@ -163,7 +152,7 @@
       {formatRelativeDate(job.stageUpdatedAt ?? job.appliedAt ?? job.publishedAt, i18n.locale)}
     </span>
 
-    <div class="tracker-card__controls flex items-center gap-1.5">
+    <div class="tracker-card__controls flex shrink-0 items-center gap-1.5">
       {#if job.status === 'saved'}
         <a
           href={job.url}
@@ -176,6 +165,21 @@
           <Send class="h-2.5 w-2.5" />
           <span>{i18n.m.shortlist.apply}</span>
         </a>
+      {/if}
+
+      {#if elapsedInfo?.canCloseAsGhost && onQuickGhostClose}
+        <button
+          type="button"
+          disabled={busy}
+          onclick={() => onQuickGhostClose(job)}
+          aria-label={quickCloseTitle}
+          title={quickCloseTitle}
+          class="inline-flex h-6 w-6 items-center justify-center rounded-md border transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent cursor-pointer {elapsedInfo.isGhostCandidate
+            ? 'border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25'
+            : 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25'}"
+        >
+          <Ban class="h-3 w-3" aria-hidden="true" />
+        </button>
       {/if}
 
       <select
