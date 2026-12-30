@@ -8,51 +8,100 @@
 
   interface Props {
     points: MonthlySummaryPoint[];
+    mode?: 'activity' | 'flow';
   }
 
-  let { points }: Props = $props();
+  let { points, mode = 'activity' }: Props = $props();
   const i18n = useI18n();
   const appTheme = useTheme();
+
+  function salaryGradientFill(
+    chartCtx: { chart: { ctx: CanvasRenderingContext2D; chartArea?: { top: number; bottom: number } } },
+    amberHex: string
+  ): CanvasGradient | string {
+    const { ctx, chartArea } = chartCtx.chart;
+    if (!chartArea) return 'transparent';
+    const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+    const isLight = !appTheme.mode || appTheme.mode === 'light';
+    gradient.addColorStop(0, isLight ? 'rgba(217, 119, 6, 0.22)' : 'rgba(251, 191, 36, 0.22)');
+    gradient.addColorStop(1, 'rgba(251, 191, 36, 0.0)');
+    return gradient;
+  }
 
   const chartConfig = $derived.by<ChartConfiguration>(() => {
     const theme = readChartTheme(appTheme.mode);
     const s = i18n.m.tracker.summary;
+
+    const barDatasets =
+      mode === 'activity'
+        ? [
+            {
+              type: 'bar' as const,
+              label: s.monthlyApplied,
+              data: points.map((p) => p.applied),
+              backgroundColor: theme.accent,
+              borderRadius: 4,
+              barPercentage: 0.68,
+              yAxisID: 'y',
+              order: 2
+            },
+            {
+              type: 'bar' as const,
+              label: s.monthlyInterviews,
+              data: points.map((p) => p.interviews),
+              backgroundColor: theme.emerald,
+              borderRadius: 4,
+              barPercentage: 0.68,
+              yAxisID: 'y',
+              order: 2
+            }
+          ]
+        : [
+            {
+              type: 'bar' as const,
+              label: s.monthlyDiscovered,
+              data: points.map((p) => p.discovered),
+              backgroundColor: theme.sky,
+              borderRadius: 4,
+              barPercentage: 0.68,
+              yAxisID: 'y',
+              order: 2
+            },
+            {
+              type: 'bar' as const,
+              label: s.monthlySkipped,
+              data: points.map((p) => p.skipped),
+              backgroundColor: theme.isDark ? 'rgba(161, 161, 170, 0.35)' : 'rgba(100, 116, 139, 0.35)',
+              borderRadius: 4,
+              barPercentage: 0.68,
+              yAxisID: 'y',
+              order: 2
+            }
+          ];
 
     return {
       type: 'bar',
       data: {
         labels: points.map((p) => p.label),
         datasets: [
-          {
-            type: 'bar',
-            label: s.monthlyApplied,
-            data: points.map((p) => p.applied),
-            backgroundColor: theme.accent,
-            borderRadius: 4,
-            barPercentage: 0.68,
-            yAxisID: 'y'
-          },
-          {
-            type: 'bar',
-            label: s.monthlyInterviews,
-            data: points.map((p) => p.interviews),
-            backgroundColor: theme.emerald,
-            borderRadius: 4,
-            barPercentage: 0.68,
-            yAxisID: 'y'
-          },
+          ...barDatasets,
           {
             type: 'line',
             label: s.monthlySalary,
             data: points.map((p) => p.medianSalaryUsd),
             borderColor: theme.amber,
-            backgroundColor: theme.amber,
+            backgroundColor: (ctx) => salaryGradientFill(ctx, theme.amber),
+            fill: 'start',
             borderWidth: 2,
-            tension: 0.32,
+            tension: 0.34,
             spanGaps: true,
-            pointRadius: 2.5,
-            pointHoverRadius: 4.5,
-            yAxisID: 'y1'
+            pointRadius: (ctx) => (ctx.raw !== null && ctx.raw !== undefined ? 3.5 : 0),
+            pointHoverRadius: 5.5,
+            pointBackgroundColor: theme.amber,
+            pointBorderColor: theme.surface,
+            pointBorderWidth: 1.5,
+            yAxisID: 'y1',
+            order: 1
           }
         ]
       },
