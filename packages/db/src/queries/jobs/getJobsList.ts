@@ -169,9 +169,44 @@ function normalizeDedupeToken(value: string): string {
     .trim();
 }
 
+const COMPANY_LEGAL_SUFFIXES = new Set([
+  'inc',
+  'llc',
+  'ltd',
+  'gmbh',
+  'corp',
+  'co',
+  'lp',
+  'llp',
+  'sro',
+  'tov',
+  'тов',
+  'fop',
+  'фоп',
+  'ukraine',
+  'ua'
+]);
+
+function normalizeCompanyDedupeKey(rawCompany: string): string {
+  const tokens = normalizeDedupeToken(rawCompany).split(' ').filter(Boolean);
+  const cleaned = tokens.filter((t) => !COMPANY_LEGAL_SUFFIXES.has(t));
+  return (cleaned.length > 0 ? cleaned : tokens).join(' ');
+}
+
+function normalizeTitleDedupeKey(rawTitle: string): string {
+  return normalizeDedupeToken(rawTitle)
+    .replace(/\bvue js\b|\bvuejs\b/g, 'vue')
+    .replace(/\bnode js\b|\bnodejs\b/g, 'node')
+    .replace(/\bnext js\b|\bnextjs\b/g, 'next')
+    .replace(/\bnuxt js\b|\bnuxtjs\b/g, 'nuxt')
+    .replace(/\breact js\b|\breactjs\b/g, 'react')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function buildCrossSourceKey(job: JobRecord): string {
-  const company = normalizeDedupeToken(job.company).split(' ')[0] ?? '';
-  const title = normalizeDedupeToken(job.title);
+  const company = normalizeCompanyDedupeKey(job.company);
+  const title = normalizeTitleDedupeKey(job.title);
   if (!company || title.length < 6) return `id:${job.id}`;
   return `${company}::${title}`;
 }

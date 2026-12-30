@@ -111,7 +111,7 @@ export async function handleQueueBatch(
         uniqueJobs.length > 0 &&
         !(payload.source === 'linkedin' && linkedInStrategy !== 'guest');
 
-      const enrichedJobs = shouldEnrich
+      const enrichment = shouldEnrich
         ? await enrichNewJobsWithDetails(
             uniqueJobs,
             (job) => (parser.getDetailFetchUrl ? parser.getDetailFetchUrl(job) : job.url),
@@ -121,8 +121,9 @@ export async function handleQueueBatch(
               delayMs: payload.source === 'linkedin' ? 2000 : 0
             }
           )
-        : uniqueJobs;
+        : { jobs: uniqueJobs, rateLimitError: null };
 
+      const enrichedJobs = enrichment.jobs;
       const durationMs = Date.now() - startedAt;
       const saved = await saveParsedJobs({
         d1: env.DB,
@@ -130,10 +131,18 @@ export async function handleQueueBatch(
         jobsFound: parsedJobs.length,
         newJobs: enrichedJobs,
         durationMs,
-        status: 'success'
+        status: enrichment.rateLimitError ? 'partial' : 'success',
+        errorMessage: enrichment.rateLimitError
+          ? 'HTTP 429 під час дотягування деталей вакансій'
+          : undefined
       });
 
-      await clearSourceCooldown(db, payload.source);
+      if (enrichment.rateLimitError) {
+        const cooldownMs = computeCooldownDurationMs(enrichment.rateLimitError);
+        await setSourceCooldown(db, payload.source, new Date(Date.now() + cooldownMs));
+      } else {
+        await clearSourceCooldown(db, payload.source);
+      }
       await markJobsSeenInKv(env.JOBFEED_DEDUP_KV, enrichedJobs);
       await broadcastScrapeRunEvent(env.FEED_REALTIME_HUB, {
         type: 'scrape_run',
@@ -327,15 +336,15 @@ async function enrichNewJobsWithDetails(
   resolveDetailUrl: (job: NormalizedJob) => string,
   enrich: (job: NormalizedJob, detailHtml: string) => NormalizedJob,
   options: { maxEnrichments?: number; delayMs?: number } = {}
-): Promise<NormalizedJob[]> {
+): Promise<{ jobs: NormalizedJob[]; rateLimitError: HttpFetchError | null }> {
   const maxEnrichments = options.maxEnrichments ?? 10;
   const delayMs = options.delayMs ?? 0;
   const results: NormalizedJob[] = [];
   let fetchedCount = 0;
-  let rateLimited = false;
+  let rateLimitError: HttpFetchError | null = null;
 
   for (const job of jobs) {
-    if (rateLimited || job.fullDescription || fetchedCount >= maxEnrichments) {
+    if (rateLimitError || job.fullDescription || fetchedCount >= maxEnrichments) {
       results.push(job);
       continue;
     }
@@ -352,11 +361,11 @@ async function enrichNewJobsWithDetails(
     } catch (error) {
       // Якщо джерело повернуло 429 — припиняємо дотягування решти деталей у цьому батчі
       if (error instanceof HttpFetchError && error.status === 429) {
-        rateLimited = true;
+        rateLimitError = error;
       }
       results.push(job);
     }
   }
 
-  return results;
+  return { jobs: results, rateLimitError };
 }

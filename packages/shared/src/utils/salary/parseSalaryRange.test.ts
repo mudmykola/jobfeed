@@ -60,4 +60,30 @@ describe('parseSalaryRange', () => {
     expect(parseSalaryRange('За домовленістю')).toBeNull();
     expect(parseSalaryRange('2000 - 3000')).toBeNull();
   });
+
+  it('normalizes annual and hourly rates to monthly equivalents', () => {
+    expect(parseSalaryRange('$60,000 - $72,000/yr')).toEqual({
+      min: 5000,
+      max: 6000,
+      currency: 'USD'
+    });
+    expect(parseSalaryRange('$30/hr')).toEqual({
+      min: 4800,
+      max: 4800,
+      currency: 'USD'
+    });
+  });
+
+  it('ignores trailing bonus clauses when parsing base salary', () => {
+    expect(parseSalaryRange('$3000 + $500 bonus')).toEqual({
+      min: 3000,
+      max: 3000,
+      currency: 'USD'
+    });
+    expect(parseSalaryRange('$3000 + $500')).toEqual({
+      min: 3000,
+      max: null,
+      currency: 'USD'
+    });
+  });
 });
