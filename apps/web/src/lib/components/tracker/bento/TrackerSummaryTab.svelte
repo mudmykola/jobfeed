@@ -68,6 +68,28 @@
     return `$${val.toLocaleString('en-US')}`;
   }
 
+  function formatMarketDelta(
+    bandMedian: number | null | undefined,
+    marketMedian: number | null | undefined
+  ): { text: string; positive: boolean } | null {
+    if (
+      bandMedian === null ||
+      bandMedian === undefined ||
+      marketMedian === null ||
+      marketMedian === undefined ||
+      marketMedian <= 0
+    ) {
+      return null;
+    }
+    const diff = bandMedian - marketMedian;
+    const pct = Math.round((diff / marketMedian) * 100);
+    const sign = diff >= 0 ? '+' : '';
+    return {
+      text: `${sign}${pct}%`,
+      positive: diff >= 0
+    };
+  }
+
   function companyBarValue(comp: (typeof activeCompanies)[number]): number {
     if (companyTab === 'salary') return comp.medianSalaryUsd ?? 0;
     if (companyTab === 'active') return comp.totalJobs;
@@ -88,6 +110,13 @@
     if (companyTab === 'convert') return summary.companies.bestConversion;
     return summary.companies.mostIgnored;
   });
+
+  const appliedDelta = $derived(
+    formatMarketDelta(summary?.salary.applied.median, summary?.salary.market.median)
+  );
+  const interviewsDelta = $derived(
+    formatMarketDelta(summary?.salary.interviews.median, summary?.salary.market.median)
+  );
 
   const yearOptions = $derived.by<AnnualSummaryYear[]>(() => {
     const years = summary?.availableYears ?? [new Date().getUTCFullYear()];
@@ -247,8 +276,15 @@
                 <span>{i18n.m.tracker.summary.salaryApplied}</span>
                 <span class="font-mono tabular-nums">n={summary.salary.applied.count}</span>
               </div>
-              <div class="font-mono tabular-nums text-xs font-semibold text-accent">
-                {fmtUsd(summary.salary.applied.median)}
+              <div class="flex items-baseline gap-1.5">
+                <span class="font-mono tabular-nums text-xs font-semibold text-accent">
+                  {fmtUsd(summary.salary.applied.median)}
+                </span>
+                {#if appliedDelta}
+                  <span class="font-mono text-[10px] {appliedDelta.positive ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}">
+                    {appliedDelta.text}
+                  </span>
+                {/if}
               </div>
             </div>
 
@@ -257,8 +293,15 @@
                 <span>{i18n.m.tracker.summary.salaryInterviews}</span>
                 <span class="font-mono tabular-nums">n={summary.salary.interviews.count}</span>
               </div>
-              <div class="font-mono tabular-nums text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                {fmtUsd(summary.salary.interviews.median)}
+              <div class="flex items-baseline gap-1.5">
+                <span class="font-mono tabular-nums text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                  {fmtUsd(summary.salary.interviews.median)}
+                </span>
+                {#if interviewsDelta}
+                  <span class="font-mono text-[10px] {interviewsDelta.positive ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'}">
+                    {interviewsDelta.text}
+                  </span>
+                {/if}
               </div>
             </div>
           </div>
