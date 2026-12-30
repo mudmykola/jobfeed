@@ -43,6 +43,11 @@
   --fresh-badge-border: rgba(5, 150, 105, 0.32);
   --fresh-badge-text: #047857;
   --fresh-banner-bg: rgba(16, 185, 129, 0.08);
+
+  /* Scrollbars (WCAG >= 3:1 against surface & canvas) */
+  --scrollbar-thumb: #7c8594;
+  --scrollbar-thumb-hover: #475569;
+  --scrollbar-track: transparent;
 }
 
 .dark {
@@ -89,4 +94,23 @@
   --fresh-badge-border: rgba(52, 211, 153, 0.36);
   --fresh-badge-text: #6ee7b7;
   --fresh-banner-bg: rgba(16, 185, 129, 0.09);
+
+  /* Scrollbars (WCAG >= 3:1 against dark surface & canvas) */
+  --scrollbar-thumb: #6e6e78;
+  --scrollbar-thumb-hover: #a1a1aa;
+  --scrollbar-track: transparent;
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --scrollbar-thumb: #09090b;
+    --scrollbar-thumb-hover: #000000;
+    --scrollbar-track: #f1f5f9;
+  }
+
+  .dark {
+    --scrollbar-thumb: #fafafa;
+    --scrollbar-thumb-hover: #ffffff;
+    --scrollbar-track: #09090b;
+  }
 }
