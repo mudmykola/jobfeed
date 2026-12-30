@@ -553,3 +553,83 @@ export interface TrackerAnalytics {
   marketPulse: MarketPulseAnalytics;
   marketPoints: MarketJobPoint[];
 }
+
+export type AnnualSummaryYear = 'all' | number;
+
+export interface AnnualSalaryBand {
+  p25: number | null;
+  median: number | null;
+  p75: number | null;
+  count: number;
+}
+
+export interface MonthlySummaryPoint {
+  monthKey: string;
+  label: string;
+  discovered: number;
+  applied: number;
+  interviews: number;
+  skipped: number;
+  medianSalaryUsd: number | null;
+}
+
+export interface AnnualStackStat {
+  skill: string;
+  marketCount: number;
+  appliedCount: number;
+  interviewCount: number;
+  interviewRatePct: number;
+  medianSalaryUsd: number | null;
+  isUserCore: boolean;
+}
+
+export interface AnnualCompanyStat {
+  company: string;
+  totalJobs: number;
+  appliedCount: number;
+  interviewCount: number;
+  offerCount: number;
+  ghostedOrToxicCount: number;
+  medianSalaryUsd: number | null;
+}
+
+export interface AnnualSummaryRollupPoint {
+  periodMonth: string;
+  metricKey: string;
+  count: number;
+}
+
+export interface AnnualSummaryPayload {
+  year: AnnualSummaryYear;
+  availableYears: number[];
+  totals: {
+    discovered: number;
+    reviewed: number;
+    saved: number;
+    applied: number;
+    interviews: number;
+    offers: number;
+    rejected: number;
+    preSkipped: number;
+    archivedSkips: number;
+    responseRatePct: number;
+    ghostingRatePct: number;
+  };
+  monthly: MonthlySummaryPoint[];
+  salary: {
+    market: AnnualSalaryBand;
+    applied: AnnualSalaryBand;
+    interviews: AnnualSalaryBand;
+    topPayingStacks: Array<{ skill: string; medianUsd: number; count: number }>;
+  };
+  stacks: {
+    topDemanded: AnnualStackStat[];
+    topGaps: Array<{ skill: string; marketCount: number; medianSalaryUsd: number | null }>;
+  };
+  companies: {
+    mostActive: AnnualCompanyStat[];
+    highestPaying: AnnualCompanyStat[];
+    bestConversion: AnnualCompanyStat[];
+    mostIgnored: AnnualCompanyStat[];
+  };
+}

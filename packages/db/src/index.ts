@@ -2,6 +2,7 @@ export * from './client/createDb.ts';
 export * from './schema/index.ts';
 export * from './queries/jobs/getJobsList.ts';
 export * from './queries/jobs/getTrackerAnalytics.ts';
+export * from './queries/jobs/getTrackerAnnualSummary.ts';
 export * from './queries/jobs/createManualJob.ts';
 export * from './queries/jobs/upsertJobs.ts';
 export * from './queries/jobs/updateJobStatus.ts';
