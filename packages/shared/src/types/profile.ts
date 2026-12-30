@@ -71,6 +71,54 @@ export interface ProfilePreset {
   profile: CandidateProfile | null;
 }
 
+export interface TrackerUiPrefs {
+  activityMode?: 'bar' | 'line';
+  skipDonutMode?: 'pre' | 'post';
+  summaryMonthlyMode?: 'activity' | 'flow';
+  summarySalaryMode?: 'bands' | 'stacks';
+  summaryStackTab?: 'demanded' | 'gaps';
+  summaryCompanyTab?: 'salary' | 'active' | 'convert' | 'ignored';
+  tableSortCol?: 'updated' | 'salary' | 'stage' | 'score';
+  tableSortDir?: 'asc' | 'desc';
+}
+
+export function sanitizeTrackerUiPrefs(raw: unknown): TrackerUiPrefs {
+  if (!raw || typeof raw !== 'object') return {};
+  const obj = raw as Record<string, unknown>;
+  const out: TrackerUiPrefs = {};
+  if (obj.activityMode === 'bar' || obj.activityMode === 'line') out.activityMode = obj.activityMode;
+  if (obj.skipDonutMode === 'pre' || obj.skipDonutMode === 'post') out.skipDonutMode = obj.skipDonutMode;
+  if (obj.summaryMonthlyMode === 'activity' || obj.summaryMonthlyMode === 'flow') {
+    out.summaryMonthlyMode = obj.summaryMonthlyMode;
+  }
+  if (obj.summarySalaryMode === 'bands' || obj.summarySalaryMode === 'stacks') {
+    out.summarySalaryMode = obj.summarySalaryMode;
+  }
+  if (obj.summaryStackTab === 'demanded' || obj.summaryStackTab === 'gaps') {
+    out.summaryStackTab = obj.summaryStackTab;
+  }
+  if (
+    obj.summaryCompanyTab === 'salary' ||
+    obj.summaryCompanyTab === 'active' ||
+    obj.summaryCompanyTab === 'convert' ||
+    obj.summaryCompanyTab === 'ignored'
+  ) {
+    out.summaryCompanyTab = obj.summaryCompanyTab;
+  }
+  if (
+    obj.tableSortCol === 'updated' ||
+    obj.tableSortCol === 'salary' ||
+    obj.tableSortCol === 'stage' ||
+    obj.tableSortCol === 'score'
+  ) {
+    out.tableSortCol = obj.tableSortCol;
+  }
+  if (obj.tableSortDir === 'asc' || obj.tableSortDir === 'desc') {
+    out.tableSortDir = obj.tableSortDir;
+  }
+  return out;
+}
+
 export interface WorkspaceSummary {
   id: string;
   syncKey: string;

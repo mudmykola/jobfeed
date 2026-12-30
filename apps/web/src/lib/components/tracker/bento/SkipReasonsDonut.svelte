@@ -6,6 +6,7 @@
   import { buildTooltipConfig, readChartTheme } from '$lib/components/ui/chart/chartSetup';
   import { useI18n } from '$lib/i18n';
   import { useTheme } from '$lib/stores/theme.svelte';
+  import { trackerPrefs } from '$lib/stores/trackerPrefs.svelte';
 
   interface Props {
     preApplyReasons: SkipReasonStat[];
@@ -36,13 +37,13 @@
   const MAX_VISIBLE_COLLAPSED = 5;
   const TOP_N_WHEN_GROUPED = 4;
 
-  let modeOverride = $state<'pre' | 'post' | null>(null);
   let expanded = $state(false);
   let hoveredIndex = $state<number | null>(null);
   let chartRef: Chart | null = null;
 
   const mode = $derived<'pre' | 'post'>(
-    modeOverride ?? (totalPreApply === 0 && totalPostApply > 0 ? 'post' : 'pre')
+    trackerPrefs.current.skipDonutMode ??
+      (totalPreApply === 0 && totalPostApply > 0 ? 'post' : 'pre')
   );
 
   const activeReasons = $derived(mode === 'post' ? postApplyReasons : preApplyReasons);
@@ -192,7 +193,7 @@
   }
 
   function switchMode(nextMode: 'pre' | 'post') {
-    modeOverride = nextMode;
+    trackerPrefs.update({ skipDonutMode: nextMode });
     expanded = false;
     hoveredIndex = null;
   }

@@ -5,6 +5,7 @@
   import { buildTooltipConfig, readChartTheme } from '$lib/components/ui/chart/chartSetup';
   import { useI18n } from '$lib/i18n';
   import { useTheme } from '$lib/stores/theme.svelte';
+  import { trackerPrefs } from '$lib/stores/trackerPrefs.svelte';
 
   interface Props {
     points: DailyActivityPoint[];
@@ -14,7 +15,7 @@
   const i18n = useI18n();
   const appTheme = useTheme();
 
-  let chartMode = $state<'bar' | 'line'>('bar');
+  const chartMode = $derived<'bar' | 'line'>(trackerPrefs.current.activityMode ?? 'bar');
 
   const totalActions = $derived(points.reduce((acc, p) => acc + p.total, 0));
 
@@ -192,7 +193,7 @@
         <button
           type="button"
           aria-pressed={chartMode === 'bar'}
-          onclick={() => (chartMode = 'bar')}
+          onclick={() => trackerPrefs.update({ activityMode: 'bar' })}
           class="{chartMode === 'bar' ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
         >
           {i18n.m.tracker.charts.activityBars}
@@ -200,7 +201,7 @@
         <button
           type="button"
           aria-pressed={chartMode === 'line'}
-          onclick={() => (chartMode = 'line')}
+          onclick={() => trackerPrefs.update({ activityMode: 'line' })}
           class="{chartMode === 'line' ? 'bg-surface-hover text-primary font-semibold' : 'text-text-muted hover:text-primary'} rounded px-1.5 py-0.5 transition-colors cursor-pointer"
         >
           {i18n.m.tracker.charts.activityLine}

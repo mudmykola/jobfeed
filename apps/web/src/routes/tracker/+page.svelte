@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { beforeNavigate, invalidateAll, replaceState } from '$app/navigation';
   import {
     computeMarketInsights,
@@ -40,6 +41,7 @@
   import TrackerTableView from '$lib/components/tracker/bento/TrackerTableView.svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
   import { useI18n } from '$lib/i18n';
+  import { trackerPrefs } from '$lib/stores/trackerPrefs.svelte';
   import type { PageData } from './$types';
   import type { TrackerMainTab } from './+page.server';
 
@@ -49,6 +51,11 @@
 
   let { data }: Props = $props();
   const i18n = useI18n();
+  trackerPrefs.hydrate(untrack(() => data.initialTrackerPrefs));
+
+  $effect(() => {
+    trackerPrefs.hydrate(untrack(() => data.initialTrackerPrefs));
+  });
 
   let localJobs = $state<JobRecord[]>([]);
   let selectedJob = $state<JobRecord | null>(null);

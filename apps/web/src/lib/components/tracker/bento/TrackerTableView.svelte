@@ -15,6 +15,7 @@
   import AppliedElapsedBadge from '$lib/components/jobs/card/AppliedElapsedBadge.svelte';
   import SourceLogo from '$lib/components/ui/source/SourceLogo.svelte';
   import { useI18n } from '$lib/i18n';
+  import { trackerPrefs } from '$lib/stores/trackerPrefs.svelte';
   import { formatRelativeDate } from '$lib/utils/format/formatDate';
   import { formatSalary } from '$lib/utils/format/formatSalary';
 
@@ -31,8 +32,8 @@
 
   type SortCol = 'updated' | 'salary' | 'stage' | 'score';
   let stageFilter = $state<'all' | TrackerStatus>('all');
-  let sortCol = $state<SortCol>('updated');
-  let sortDir = $state<'asc' | 'desc'>('desc');
+  const sortCol = $derived<SortCol>(trackerPrefs.current.tableSortCol ?? 'updated');
+  const sortDir = $derived<'asc' | 'desc'>(trackerPrefs.current.tableSortDir ?? 'desc');
 
   const STAGE_ORDER: Record<string, number> = {
     offer: 5,
@@ -44,11 +45,14 @@
 
   function toggleSort(col: SortCol) {
     if (sortCol === col) {
-      sortDir = sortDir === 'desc' ? 'asc' : 'desc';
+      trackerPrefs.update({ tableSortDir: sortDir === 'desc' ? 'asc' : 'desc' });
     } else {
-      sortCol = col;
-      sortDir = 'desc';
+      trackerPrefs.update({ tableSortCol: col, tableSortDir: 'desc' });
     }
+  }
+
+  function countByStatus(st: TrackerStatus): number {
+    return jobs.filter((j) => j.status === st).length;
   }
 
   function comparableSalary(job: JobRecord): number {
@@ -167,7 +171,6 @@
         {i18n.m.tracker.table.filterAll} ({jobs.length})
       </button>
       {#each TRACKER_STATUSES as st (st)}
-        {@const count = jobs.filter((j) => j.status === st).length}
         <button
           type="button"
           onclick={() => (stageFilter = st)}
@@ -175,7 +178,7 @@
             ? 'bg-accent font-semibold text-white'
             : 'border border-border-subtle bg-canvas text-text-muted hover:text-primary'}"
         >
-          {i18n.m.statuses[st]} ({count})
+          {i18n.m.statuses[st]} ({countByStatus(st)})
         </button>
       {/each}
     </div>

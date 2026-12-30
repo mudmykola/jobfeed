@@ -8,6 +8,7 @@
   import BrandLoader from '$lib/components/ui/loader/BrandLoader.svelte';
   import TechIcon from '$lib/components/ui/tech/TechIcon.svelte';
   import { useI18n } from '$lib/i18n';
+  import { trackerPrefs } from '$lib/stores/trackerPrefs.svelte';
   import MonthlySummaryChart from './MonthlySummaryChart.svelte';
   import SalaryBandsChart from './SalaryBandsChart.svelte';
 
@@ -31,10 +32,10 @@
 
   const i18n = useI18n();
 
-  let companyTab = $state<'salary' | 'active' | 'convert' | 'ignored'>('salary');
-  let stackTab = $state<'demanded' | 'gaps'>('demanded');
-  let monthlyMode = $state<'activity' | 'flow'>('activity');
-  let salaryChartMode = $state<'bands' | 'stacks'>('bands');
+  const companyTab = $derived(trackerPrefs.current.summaryCompanyTab ?? 'salary');
+  const stackTab = $derived(trackerPrefs.current.summaryStackTab ?? 'demanded');
+  const monthlyMode = $derived(trackerPrefs.current.summaryMonthlyMode ?? 'activity');
+  const salaryChartMode = $derived(trackerPrefs.current.summarySalaryMode ?? 'bands');
 
   function pctWidth(value: number | null | undefined, max: number): string {
     if (!value || max <= 0) return '0%';
@@ -181,7 +182,7 @@
             <div class="inline-flex rounded-control border border-border-subtle bg-canvas p-0.5 text-[10px]">
               <button
                 type="button"
-                onclick={() => (monthlyMode = 'activity')}
+                onclick={() => trackerPrefs.update({ summaryMonthlyMode: 'activity' })}
                 class="rounded px-1.5 py-0.5 cursor-pointer {monthlyMode === 'activity'
                   ? 'bg-surface-hover font-semibold text-primary'
                   : 'text-text-muted hover:text-primary'}"
@@ -190,7 +191,7 @@
               </button>
               <button
                 type="button"
-                onclick={() => (monthlyMode = 'flow')}
+                onclick={() => trackerPrefs.update({ summaryMonthlyMode: 'flow' })}
                 class="rounded px-1.5 py-0.5 cursor-pointer {monthlyMode === 'flow'
                   ? 'bg-surface-hover font-semibold text-primary'
                   : 'text-text-muted hover:text-primary'}"
@@ -211,7 +212,7 @@
             <div class="inline-flex rounded-control border border-border-subtle bg-canvas p-0.5 text-[10px]">
               <button
                 type="button"
-                onclick={() => (salaryChartMode = 'bands')}
+                onclick={() => trackerPrefs.update({ summarySalaryMode: 'bands' })}
                 class="rounded px-1.5 py-0.5 cursor-pointer {salaryChartMode === 'bands'
                   ? 'bg-surface-hover font-semibold text-primary'
                   : 'text-text-muted hover:text-primary'}"
@@ -220,7 +221,7 @@
               </button>
               <button
                 type="button"
-                onclick={() => (salaryChartMode = 'stacks')}
+                onclick={() => trackerPrefs.update({ summarySalaryMode: 'stacks' })}
                 class="rounded px-1.5 py-0.5 cursor-pointer {salaryChartMode === 'stacks'
                   ? 'bg-surface-hover font-semibold text-primary'
                   : 'text-text-muted hover:text-primary'}"
@@ -278,7 +279,7 @@
             <div class="inline-flex rounded-control border border-border-subtle bg-canvas p-0.5 text-[10px]">
               <button
                 type="button"
-                onclick={() => (stackTab = 'demanded')}
+                onclick={() => trackerPrefs.update({ summaryStackTab: 'demanded' })}
                 class="rounded px-1.5 py-0.5 cursor-pointer {stackTab === 'demanded'
                   ? 'bg-surface-hover font-semibold text-primary'
                   : 'text-text-muted hover:text-primary'}"
@@ -287,7 +288,7 @@
               </button>
               <button
                 type="button"
-                onclick={() => (stackTab = 'gaps')}
+                onclick={() => trackerPrefs.update({ summaryStackTab: 'gaps' })}
                 class="rounded px-1.5 py-0.5 cursor-pointer {stackTab === 'gaps'
                   ? 'bg-surface-hover font-semibold text-primary'
                   : 'text-text-muted hover:text-primary'}"
@@ -362,7 +363,7 @@
             <div class="inline-flex rounded-control border border-border-subtle bg-canvas p-0.5 text-[10px]">
               <button
                 type="button"
-                onclick={() => (companyTab = 'salary')}
+                onclick={() => trackerPrefs.update({ summaryCompanyTab: 'salary' })}
                 class="rounded px-1.5 py-0.5 cursor-pointer {companyTab === 'salary'
                   ? 'bg-surface-hover font-semibold text-primary'
                   : 'text-text-muted hover:text-primary'}"
@@ -371,7 +372,7 @@
               </button>
               <button
                 type="button"
-                onclick={() => (companyTab = 'active')}
+                onclick={() => trackerPrefs.update({ summaryCompanyTab: 'active' })}
                 class="rounded px-1.5 py-0.5 cursor-pointer {companyTab === 'active'
                   ? 'bg-surface-hover font-semibold text-primary'
                   : 'text-text-muted hover:text-primary'}"
@@ -380,7 +381,7 @@
               </button>
               <button
                 type="button"
-                onclick={() => (companyTab = 'convert')}
+                onclick={() => trackerPrefs.update({ summaryCompanyTab: 'convert' })}
                 class="rounded px-1.5 py-0.5 cursor-pointer {companyTab === 'convert'
                   ? 'bg-surface-hover font-semibold text-primary'
                   : 'text-text-muted hover:text-primary'}"
@@ -389,7 +390,7 @@
               </button>
               <button
                 type="button"
-                onclick={() => (companyTab = 'ignored')}
+                onclick={() => trackerPrefs.update({ summaryCompanyTab: 'ignored' })}
                 class="rounded px-1.5 py-0.5 cursor-pointer {companyTab === 'ignored'
                   ? 'bg-surface-hover font-semibold text-primary'
                   : 'text-text-muted hover:text-primary'}"
