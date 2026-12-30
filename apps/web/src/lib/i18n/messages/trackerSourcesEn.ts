@@ -152,6 +152,8 @@ export const trackerSourcesEn: DeepWidenStrings<typeof trackerSourcesUk> = {
       cleanExpiredTitle: 'Clear expiring saved jobs (≥7d) from shortlist',
       cleanExpiredBtn: '≥7d ({count})',
       ghostCloseTitle: 'Move to Rejected with reason “Ghosted / no reply”',
+      followupCloseTitle: 'No reply for ≥5d — close as ghosted',
+      followupCloseBtn: 'Ghosted · Close',
       applyOpenTitle: 'Open original job and move to Applied',
       moveStageAria: 'Move stage',
       removeOption: '← Remove',

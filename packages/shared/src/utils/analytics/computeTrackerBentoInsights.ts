@@ -403,21 +403,25 @@ export function computeTrackerBentoInsights(
 
   for (const p of filtered) {
     const isReviewed = REVIEWED_STATUSES.has(p.status);
-    const isSubmitted = SUBMITTED_STATUSES.has(p.status);
-    const isRelevant = p.status === 'saved' || isSubmitted;
+    const isNativeSubmitted = SUBMITTED_STATUSES.has(p.status);
     const isInterview = p.status === 'interview' || p.status === 'offer';
     const hadApplied =
       Boolean(p.appliedAtMs) ||
-      isSubmitted ||
+      isNativeSubmitted ||
       (p.skipReason ? POST_APPLY_REASON_SET.has(p.skipReason) : false);
+    const isClosedPostApply =
+      hadApplied && (p.status === 'hidden' || p.status === 'rejected');
+    const isPreApplySkip = !hadApplied && p.status === 'hidden';
+    const isSubmitted = isNativeSubmitted || isClosedPostApply;
+    const isRelevant = p.status === 'saved' || isSubmitted;
 
     if (isReviewed) totalReviewed += 1;
-    if (p.status === 'hidden') totalSkipped += 1;
+    if (isPreApplySkip) totalSkipped += 1;
     if (p.status === 'saved') totalSaved += 1;
     if (isSubmitted) totalApplied += 1;
     if (isInterview) totalInterviews += 1;
     if (p.status === 'offer') totalOffers += 1;
-    if (p.status === 'rejected') totalRejected += 1;
+    if (isClosedPostApply) totalRejected += 1;
     if (hadApplied) totalEverApplied += 1;
 
     // Shortlist (saved) lifecycle metrics
@@ -479,7 +483,7 @@ export function computeTrackerBentoInsights(
     if (p.salaryUsd !== null && p.salaryUsd > 0) {
       if (isSubmitted) appliedSalaries.push(p.salaryUsd);
       else if (p.status === 'saved') savedSalaries.push(p.salaryUsd);
-      else if (p.status === 'hidden') skippedSalaries.push(p.salaryUsd);
+      else if (isPreApplySkip) skippedSalaries.push(p.salaryUsd);
     }
 
     // Source quality
@@ -501,7 +505,7 @@ export function computeTrackerBentoInsights(
     src.total += 1;
     if (isReviewed) src.reviewed += 1;
     if (isRelevant) src.relevantCount += 1;
-    if (p.status === 'hidden') src.skippedCount += 1;
+    if (isPreApplySkip) src.skippedCount += 1;
     if (p.status === 'saved') src.saved += 1;
     if (isSubmitted) src.applied += 1;
     if (hadApplied) src.everApplied += 1;
@@ -521,19 +525,15 @@ export function computeTrackerBentoInsights(
     const bucket = classifyRoleBucket(p);
     const roleEntry = roleAcc.get(bucket.id)!;
     roleEntry.total += 1;
-    if (p.status === 'hidden') roleEntry.skipped += 1;
+    if (isPreApplySkip) roleEntry.skipped += 1;
     if (isSubmitted) roleEntry.applied += 1;
     if (isInterview) roleEntry.interviews += 1;
-    if (p.salaryUsd !== null && p.salaryUsd > 0 && p.status !== 'hidden') {
+    if (p.salaryUsd !== null && p.salaryUsd > 0 && !isPreApplySkip) {
       roleEntry.salaries.push(p.salaryUsd);
     }
 
     // Skip & Post-apply outcome reasons
-    const isClosedPostApply =
-      hadApplied && (p.status === 'hidden' || p.status === 'rejected');
-    const isPreApplySkip = !hadApplied && p.status === 'hidden';
-
-    if (p.status === 'hidden') {
+    if (isPreApplySkip) {
       const rKey: SkipReason | 'unspecified' = p.skipReason ?? 'unspecified';
       allReasonMap.set(rKey, (allReasonMap.get(rKey) ?? 0) + 1);
     }

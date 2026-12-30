@@ -4,6 +4,7 @@
   import { navigating } from '$app/state';
   import {
     applyPresetToFilters,
+    computeAppliedElapsed,
     resolveProfileShields,
     type CandidateProfile,
     type JobRecord,
@@ -1053,6 +1054,11 @@
         targetJob.status === 'offer' ||
         Boolean(targetJob.appliedAt);
 
+      const elapsedInfo = wasApplied ? computeAppliedElapsed(targetJob) : null;
+      const targetStatus: JobStatus = wasApplied ? 'rejected' : 'hidden';
+      const defaultReason: SkipReason | null =
+        wasApplied && elapsedInfo?.canCloseAsGhost ? 'ghosting' : null;
+
       const relatedJobIds = Array.from(
         new Set(
           (targetJob.duplicateSources ?? [])
@@ -1069,9 +1075,10 @@
         title: targetJob.title,
         company: targetJob.company,
         previousStatus: targetJob.status,
-        targetStatus: 'hidden',
+        targetStatus,
         context: wasApplied ? 'post-apply' : 'pre-apply',
-        selectedReason: null,
+        ...(wasApplied ? { actionVerb: i18n.m.details.postApplyCloseVerb } : {}),
+        selectedReason: defaultReason,
         companyMuted: false,
         durationMs: 5000,
         token: ++skipToastSeq
@@ -1079,7 +1086,7 @@
       startSkipToastCountdown(5000);
       trackEvent('job_skipped', {
         source: targetJob.source,
-        reason: null,
+        reason: defaultReason,
         context: wasApplied ? 'post-apply' : 'pre-apply'
       });
 
@@ -1097,7 +1104,8 @@
             headers: { 'Content-Type': 'application/json' },
             keepalive: true,
             body: JSON.stringify({
-              status: 'hidden',
+              status: targetStatus,
+              ...(defaultReason ? { skipReason: defaultReason } : {}),
               ...(relatedJobIds.length > 0 ? { relatedJobIds } : {})
             })
           });
@@ -1411,6 +1419,7 @@
         job={previewJob}
         busy={previewJob !== null && busyJobId === previewJob.id}
         onStatusChange={handleStatusChange}
+        onQuickGhostClose={(job) => void handleStatusChange(job.id, 'hidden')}
         onSaveDetails={handleSaveDetails}
         onExpandDrawer={(job) => (drawerJob = job)}
       />
@@ -1456,6 +1465,7 @@
   busy={drawerJob !== null && busyJobId === drawerJob.id}
   onClose={() => (drawerJob = null)}
   onStatusChange={handleStatusChange}
+  onQuickGhostClose={(job) => void handleStatusChange(job.id, 'hidden')}
   onSaveDetails={handleSaveDetails}
 />
 

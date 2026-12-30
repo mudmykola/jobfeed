@@ -8,6 +8,7 @@ export interface AppliedElapsedInfo {
   days: number;
   hours: number;
   responseDays: number | null;
+  canCloseAsGhost: boolean;
   isGhostCandidate: boolean;
   appliedAtMs: number;
 }
@@ -80,6 +81,7 @@ export function computeAppliedElapsed(
         days,
         hours,
         responseDays: Math.round((respMs / DAY_MS) * 10) / 10,
+        canCloseAsGhost: false,
         isGhostCandidate: false,
         appliedAtMs
       };
@@ -91,6 +93,7 @@ export function computeAppliedElapsed(
       days,
       hours,
       responseDays: null,
+      canCloseAsGhost: false,
       isGhostCandidate: false,
       appliedAtMs
     };
@@ -105,6 +108,7 @@ export function computeAppliedElapsed(
         days,
         hours,
         responseDays: null,
+        canCloseAsGhost: true,
         isGhostCandidate: true,
         appliedAtMs
       };
@@ -116,6 +120,7 @@ export function computeAppliedElapsed(
         days,
         hours,
         responseDays: null,
+        canCloseAsGhost: true,
         isGhostCandidate: false,
         appliedAtMs
       };
@@ -127,6 +132,7 @@ export function computeAppliedElapsed(
         days,
         hours,
         responseDays: null,
+        canCloseAsGhost: false,
         isGhostCandidate: false,
         appliedAtMs
       };
@@ -137,6 +143,7 @@ export function computeAppliedElapsed(
       days,
       hours,
       responseDays: null,
+      canCloseAsGhost: false,
       isGhostCandidate: false,
       appliedAtMs
     };
@@ -151,6 +158,7 @@ export function computeAppliedElapsed(
       days,
       hours,
       responseDays: Math.round((respMs / DAY_MS) * 10) / 10,
+      canCloseAsGhost: false,
       isGhostCandidate: false,
       appliedAtMs
     };
@@ -162,6 +170,7 @@ export function computeAppliedElapsed(
     days,
     hours,
     responseDays: null,
+    canCloseAsGhost: false,
     isGhostCandidate: false,
     appliedAtMs
   };

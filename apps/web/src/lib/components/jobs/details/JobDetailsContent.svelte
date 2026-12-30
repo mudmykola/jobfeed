@@ -1,10 +1,11 @@
 <script lang="ts">
   import {
+    computeAppliedElapsed,
     TRACKER_STATUSES,
     type JobRecord,
     type JobStatus
   } from '@jobfeed/shared';
-  import { Building2, Clock, MapPin, MessageSquare, Save } from 'lucide-svelte';
+  import { Ban, Building2, Clock, MapPin, MessageSquare, Save } from 'lucide-svelte';
   import { useI18n } from '$lib/i18n';
   import { formatRelativeDate } from '$lib/utils/format/formatDate';
   import { formatSalary } from '$lib/utils/format/formatSalary';
@@ -20,6 +21,7 @@
     busy?: boolean;
     compact?: boolean;
     onStatusChange: (jobId: number, status: JobStatus) => void;
+    onQuickGhostClose?: (job: JobRecord) => void;
     onSaveDetails?: (
       jobId: number,
       payload: { notes: string; contact: string }
@@ -31,6 +33,7 @@
     busy = false,
     compact = false,
     onStatusChange,
+    onQuickGhostClose,
     onSaveDetails
   }: Props = $props();
 
@@ -51,6 +54,7 @@
   const salaryLabel = $derived(
     formatSalary(job.salaryMin, job.salaryMax, job.currency)
   );
+  const elapsedInfo = $derived(computeAppliedElapsed(job));
 
   const sourceLinks = $derived(
     job.duplicateSources && job.duplicateSources.length > 0
@@ -127,18 +131,34 @@
       <label for="{uid}-status" class="job-details__label text-xs font-medium text-secondary">
         {i18n.m.details.trackerStage}
       </label>
-      <Select
-        id="{uid}-status"
-        value={job.status}
-        disabled={busy}
-        onchange={(e) =>
-          onStatusChange(job.id, (e.currentTarget as HTMLSelectElement).value as JobStatus)}
-        class="job-details__status-select h-8 w-44 text-xs"
-      >
-        {#each allStatuses as st}
-          <option value={st}>{i18n.m.statuses[st]}</option>
-        {/each}
-      </Select>
+      <div class="flex flex-wrap items-center gap-2">
+        {#if elapsedInfo?.canCloseAsGhost && onQuickGhostClose}
+          <button
+            type="button"
+            disabled={busy}
+            onclick={() => onQuickGhostClose(job)}
+            title={i18n.m.details.closeGhostTitle}
+            class="inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors disabled:opacity-50 cursor-pointer {elapsedInfo.isGhostCandidate
+              ? 'border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25'
+              : 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25'}"
+          >
+            <Ban class="h-3.5 w-3.5 shrink-0" />
+            <span>{i18n.fmt(i18n.m.details.closeGhostBtn, { days: elapsedInfo.days })}</span>
+          </button>
+        {/if}
+        <Select
+          id="{uid}-status"
+          value={job.status}
+          disabled={busy}
+          onchange={(e) =>
+            onStatusChange(job.id, (e.currentTarget as HTMLSelectElement).value as JobStatus)}
+          class="job-details__status-select h-8 w-44 text-xs"
+        >
+          {#each allStatuses as st}
+            <option value={st}>{i18n.m.statuses[st]}</option>
+          {/each}
+        </Select>
+      </div>
     </div>
 
     {#if onSaveDetails}

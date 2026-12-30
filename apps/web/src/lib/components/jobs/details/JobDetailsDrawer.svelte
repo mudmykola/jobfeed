@@ -10,13 +10,14 @@
     busy?: boolean;
     onClose: () => void;
     onStatusChange: (jobId: number, status: JobStatus) => void;
+    onQuickGhostClose?: (job: JobRecord) => void;
     onSaveDetails?: (
       jobId: number,
       payload: { notes: string; contact: string }
     ) => Promise<void> | void;
   }
 
-  let { job, busy = false, onClose, onStatusChange, onSaveDetails }: Props = $props();
+  let { job, busy = false, onClose, onStatusChange, onQuickGhostClose, onSaveDetails }: Props = $props();
   const i18n = useI18n();
 
   const sourceLinks = $derived(
@@ -40,6 +41,7 @@
       {job}
       {busy}
       {onStatusChange}
+      {onQuickGhostClose}
       {onSaveDetails}
     />
   {/if}

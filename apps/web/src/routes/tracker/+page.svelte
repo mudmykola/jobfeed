@@ -782,6 +782,7 @@
   busy={selectedJob !== null && busyJobId === selectedJob.id}
   onClose={() => (selectedJob = null)}
   onStatusChange={handleMove}
+  onQuickGhostClose={handleQuickGhostClose}
   onSaveDetails={handleSaveDetails}
 />
 

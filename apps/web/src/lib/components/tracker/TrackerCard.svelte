@@ -94,16 +94,20 @@
       {/if}
       <AppliedElapsedBadge {job} compact />
       <SavedIntentBadge {job} compact />
-      {#if elapsedInfo?.isGhostCandidate && onQuickGhostClose}
+      {#if elapsedInfo?.canCloseAsGhost && onQuickGhostClose}
         <button
           type="button"
           disabled={busy}
           onclick={() => onQuickGhostClose(job)}
-          title={i18n.m.tracker.board.ghostCloseTitle}
-          class="inline-flex h-5 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/15 px-1.5 text-[10px] font-medium text-rose-700 dark:text-rose-300 transition-colors hover:bg-rose-500/25 cursor-pointer"
+          title={elapsedInfo.isGhostCandidate
+            ? i18n.m.tracker.board.ghostCloseTitle
+            : i18n.m.tracker.board.followupCloseTitle}
+          class="inline-flex h-5 items-center gap-1 rounded-md border px-1.5 text-[10px] font-medium transition-colors cursor-pointer {elapsedInfo.isGhostCandidate
+            ? 'border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300 hover:bg-rose-500/25'
+            : 'border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-300 hover:bg-amber-500/25'}"
         >
           <Ban class="h-2.5 w-2.5" />
-          <span>{i18n.m.tracker.overview.ghostBtn}</span>
+          <span>{elapsedInfo.isGhostCandidate ? i18n.m.tracker.overview.ghostBtn : i18n.m.tracker.board.followupCloseBtn}</span>
         </button>
       {/if}
     </div>
