@@ -38,6 +38,7 @@
     onToggle: (source: SourceRecord, nextActive: boolean) => Promise<void>;
     onIntervalChange: (source: SourceRecord, minutes: number) => Promise<void>;
     onSyncOne: (slug: SourceSlug) => Promise<void>;
+    onResetCooldown?: (slug: SourceSlug) => Promise<void>;
   }
 
   let {
@@ -50,7 +51,8 @@
     onEdit,
     onToggle,
     onIntervalChange,
-    onSyncOne
+    onSyncOne,
+    onResetCooldown
   }: Props = $props();
 
   const i18n = useI18n();
@@ -217,11 +219,21 @@
         {#if activeCooldownLabel}
           <span
             class="source-card__cooldown inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/12 px-2 py-0.5 font-mono tabular-nums text-[10px] text-amber-700 dark:text-amber-300"
-            title={i18n.m.sources.cooldownTitle}
+            title={latestRun?.errorMessage || i18n.m.sources.cooldownTitle}
           >
             <PauseCircle class="h-3 w-3 shrink-0" aria-hidden="true" />
             <span>{i18n.fmt(i18n.m.sources.cooldownLabel, { time: activeCooldownLabel })}</span>
           </span>
+          {#if onResetCooldown}
+            <button
+              type="button"
+              onclick={() => onResetCooldown(source.slug)}
+              aria-label={i18n.fmt(i18n.m.sources.resetCooldownAria, { name: source.name })}
+              class="inline-flex h-5 items-center rounded-md border border-amber-500/40 bg-canvas px-1.5 text-[10px] font-medium text-amber-700 dark:text-amber-300 hover:bg-amber-500/15 cursor-pointer"
+            >
+              {i18n.m.sources.resetCooldownBtn}
+            </button>
+          {/if}
         {/if}
       </div>
     </div>

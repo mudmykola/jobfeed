@@ -134,7 +134,8 @@ export const trackerSourcesUk = {
       stackDemandSub: 'Топ-10 технологій · медіана ЗП у тултіпі',
       myStackLegend: 'Мій стек',
       marketLegend: 'Ринок',
-      activeCount: '{count} актуал.'
+      activeCount: '{count} актуал.',
+      manageSourceTitle: 'Керувати джерелом на /sources'
     },
     board: {
       ariaLabel: 'Канбан-дошка відгуків',
@@ -148,12 +149,21 @@ export const trackerSourcesUk = {
       followupCloseTitle: 'Немає відповіді ≥5 днів — можна закрити як ігнор',
       followupCloseBtn: 'Ігнор · Закрити',
       applyOpenTitle: 'Відкрити вакансію та одразу перенести у «Відгукнувся»',
+      nextStageInterview: '→ Співб.',
+      nextStageOffer: '→ Офер',
+      followUpOverdue: 'Пінг: прострочено ({date})',
+      followUpToday: 'Пінг: сьогодні',
+      followUpUpcoming: 'Пінг: {date}',
       moveStageAria: 'Перемістити етап',
       removeOption: '← Прибрати',
       openOriginalAria: 'Відкрити оригінал'
     },
     table: {
       empty: 'Немає вакансій за поточним фільтром.',
+      filterAll: 'Усі',
+      exportCsv: 'CSV',
+      exportJson: 'JSON',
+      hasNotesTitle: 'Є нотатка або контакт',
       colJobCompany: 'Вакансія / Компанія',
       colSource: 'Джерело',
       colSalary: 'Зарплата',
@@ -326,6 +336,8 @@ export const trackerSourcesUk = {
     statusPaused: 'Пауза',
     cooldownTitle: 'Автоматична пауза через ліміт запитів майданчика — оновлення відновиться після цього часу',
     cooldownLabel: 'пауза до {time}',
+    resetCooldownBtn: 'Скинути паузу',
+    resetCooldownAria: 'Скинути паузу для {name}',
     hideUrls: 'Сховати URL',
     showUrls: 'Показати URL ({count})',
     copyUrlAria: 'Скопіювати URL',

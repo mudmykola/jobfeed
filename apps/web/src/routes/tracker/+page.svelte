@@ -591,7 +591,12 @@
 
   async function handleSaveDetails(
     jobId: number,
-    payload: { notes: string; contact: string }
+    payload: {
+      notes: string;
+      contact: string;
+      followUpAt?: string | null;
+      interviewStage?: string | null;
+    }
   ) {
     const res = await fetch(`/api/jobs/${jobId}/status`, {
       method: 'PATCH',
@@ -599,11 +604,12 @@
       body: JSON.stringify(payload)
     });
     if (res.ok) {
-      const notes = payload.notes.trim() || null;
-      const contact = payload.contact.trim() || null;
-      localJobs = localJobs.map((j) => (j.id === jobId ? { ...j, notes, contact } : j));
-      if (selectedJob?.id === jobId) {
-        selectedJob = { ...selectedJob, notes, contact };
+      const data = (await res.json()) as { job?: JobRecord };
+      if (data.job) {
+        localJobs = localJobs.map((j) => (j.id === jobId ? { ...j, ...data.job } : j));
+        if (selectedJob?.id === jobId) {
+          selectedJob = { ...selectedJob, ...data.job };
+        }
       }
       await invalidateAll();
     }

@@ -1,4 +1,4 @@
-import type { JobRecord, JobStatus, SaveIntent, SkipReason } from '@jobfeed/shared';
+import type { InterviewStage, JobRecord, JobStatus, SaveIntent, SkipReason } from '@jobfeed/shared';
 import { and, eq } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { jobs } from '../../schema/jobs.ts';
@@ -10,6 +10,8 @@ export interface UpdateJobPayload {
   saveIntent?: SaveIntent | null;
   notes?: string | null;
   contact?: string | null;
+  followUpAt?: Date | null;
+  interviewStage?: InterviewStage | null;
   relatedJobIds?: number[];
 }
 
@@ -42,6 +44,8 @@ async function applySingleJobStatusUpdate(
   let nextSaveIntent: SaveIntent | null = existing?.saveIntent ?? null;
   let nextAppliedAt: Date | null = existing?.appliedAt ?? null;
   let nextFirstResponseAt: Date | null = existing?.firstResponseAt ?? null;
+  let nextFollowUpAt: Date | null = existing?.followUpAt ?? null;
+  let nextInterviewStage: InterviewStage | null = existing?.interviewStage ?? null;
   let nextStageUpdatedAt: Date | null = existing?.stageUpdatedAt ?? null;
 
   let changed = false;
@@ -61,6 +65,8 @@ async function applySingleJobStatusUpdate(
       nextSaveIntent = null;
       nextSkipReason = null;
       nextSkippedAt = null;
+      nextFollowUpAt = null;
+      nextInterviewStage = null;
     } else if (payload.status === 'applied') {
       // Зберігаємо nextSavedAt / nextSaveIntent недоторканими для аналітики Saved -> Applied
       nextAppliedAt = nextAppliedAt ?? now;
@@ -118,6 +124,22 @@ async function applySingleJobStatusUpdate(
     nextContact = trimmed.length > 0 ? trimmed : null;
   }
 
+  if (payload.followUpAt !== undefined) {
+    changed = true;
+    nextFollowUpAt = payload.followUpAt;
+    if (payload.status === undefined) {
+      nextStageUpdatedAt = now;
+    }
+  }
+
+  if (payload.interviewStage !== undefined) {
+    changed = true;
+    nextInterviewStage = payload.interviewStage;
+    if (payload.status === undefined) {
+      nextStageUpdatedAt = now;
+    }
+  }
+
   if (changed) {
     const isCleanDefaultState =
       nextStatus === 'new' &&
@@ -129,6 +151,8 @@ async function applySingleJobStatusUpdate(
       nextSaveIntent === null &&
       nextAppliedAt === null &&
       nextFirstResponseAt === null &&
+      nextFollowUpAt === null &&
+      nextInterviewStage === null &&
       job.source !== 'manual';
 
     if (isCleanDefaultState) {
@@ -151,6 +175,8 @@ async function applySingleJobStatusUpdate(
           saveIntent: nextSaveIntent,
           appliedAt: nextAppliedAt,
           firstResponseAt: nextFirstResponseAt,
+          followUpAt: nextFollowUpAt,
+          interviewStage: nextInterviewStage,
           stageUpdatedAt: nextStageUpdatedAt ?? now,
           archivedAt: null,
           createdAt: existing?.createdAt ?? now
@@ -167,6 +193,8 @@ async function applySingleJobStatusUpdate(
             saveIntent: nextSaveIntent,
             appliedAt: nextAppliedAt,
             firstResponseAt: nextFirstResponseAt,
+            followUpAt: nextFollowUpAt,
+            interviewStage: nextInterviewStage,
             stageUpdatedAt: nextStageUpdatedAt ?? now,
             archivedAt: null
           }
@@ -186,6 +214,8 @@ async function applySingleJobStatusUpdate(
     saveIntent: nextSaveIntent,
     appliedAt: nextAppliedAt,
     firstResponseAt: nextFirstResponseAt,
+    followUpAt: nextFollowUpAt,
+    interviewStage: nextInterviewStage,
     stageUpdatedAt: nextStageUpdatedAt
   };
 }

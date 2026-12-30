@@ -1,4 +1,4 @@
-import type { JobStatus, SaveIntent, SkipReason } from '@jobfeed/shared';
+import type { InterviewStage, JobStatus, SaveIntent, SkipReason } from '@jobfeed/shared';
 import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { jobs } from './jobs.ts';
 import { workspaces } from './workspaces.ts';
@@ -21,6 +21,8 @@ export const userJobStates = sqliteTable(
     saveIntent: text('save_intent').$type<SaveIntent>(),
     appliedAt: integer('applied_at', { mode: 'timestamp_ms' }),
     firstResponseAt: integer('first_response_at', { mode: 'timestamp_ms' }),
+    followUpAt: integer('follow_up_at', { mode: 'timestamp_ms' }),
+    interviewStage: text('interview_stage').$type<InterviewStage>(),
     stageUpdatedAt: integer('stage_updated_at', { mode: 'timestamp_ms' }),
     archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull()

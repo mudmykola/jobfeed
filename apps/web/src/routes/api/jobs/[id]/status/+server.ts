@@ -1,6 +1,8 @@
 import {
+  INTERVIEW_STAGES,
   SAVE_INTENTS,
   SKIP_REASONS,
+  type InterviewStage,
   type JobStatus,
   type SaveIntent,
   type SkipReason
@@ -35,6 +37,8 @@ export const PATCH: RequestHandler = async ({ params, request, platform, cookies
     saveIntent?: string | null;
     notes?: string | null;
     contact?: string | null;
+    followUpAt?: string | number | null;
+    interviewStage?: string | null;
     relatedJobIds?: unknown;
   } | null;
 
@@ -44,9 +48,11 @@ export const PATCH: RequestHandler = async ({ params, request, platform, cookies
       body.skipReason === undefined &&
       body.saveIntent === undefined &&
       body.notes === undefined &&
-      body.contact === undefined)
+      body.contact === undefined &&
+      body.followUpAt === undefined &&
+      body.interviewStage === undefined)
   ) {
-    throw error(400, 'Передайте status, skipReason, saveIntent, notes або contact для оновлення');
+    throw error(400, 'Передайте хоча б одне поле для оновлення');
   }
 
   let validatedStatus: JobStatus | undefined;
@@ -93,6 +99,30 @@ export const PATCH: RequestHandler = async ({ params, request, platform, cookies
     }
   }
 
+  let validatedFollowUpAt: Date | null | undefined;
+  if (body.followUpAt !== undefined) {
+    if (body.followUpAt === null || body.followUpAt === '') {
+      validatedFollowUpAt = null;
+    } else {
+      const parsed = new Date(body.followUpAt);
+      if (Number.isNaN(parsed.getTime())) {
+        throw error(400, 'Некоректна дата follow-up');
+      }
+      validatedFollowUpAt = parsed;
+    }
+  }
+
+  let validatedInterviewStage: InterviewStage | null | undefined;
+  if (body.interviewStage !== undefined) {
+    if (body.interviewStage === null || body.interviewStage === '') {
+      validatedInterviewStage = null;
+    } else if ((INTERVIEW_STAGES as readonly string[]).includes(body.interviewStage)) {
+      validatedInterviewStage = body.interviewStage as InterviewStage;
+    } else {
+      throw error(400, 'Некоректний етап співбесіди');
+    }
+  }
+
   const workspace = await ensureWorkspace(env.DB, cookies, url.protocol === 'https:');
 
   const updated = await changeJobStatus(
@@ -104,6 +134,8 @@ export const PATCH: RequestHandler = async ({ params, request, platform, cookies
       saveIntent: validatedSaveIntent,
       notes: body.notes,
       contact: body.contact,
+      followUpAt: validatedFollowUpAt,
+      interviewStage: validatedInterviewStage,
       relatedJobIds: validatedRelatedJobIds
     },
     workspace.id

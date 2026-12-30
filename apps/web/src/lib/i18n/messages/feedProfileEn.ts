@@ -241,6 +241,16 @@ export const feedProfileEn: DeepWidenStrings<typeof feedProfileUk> = {
     contactPlaceholder: '@recruiter or https://linkedin.com/in/…',
     notesLabel: 'Personal note',
     notesPlaceholder: 'Interview stage, next follow-up date, impressions…',
+    followUpLabel: 'Next follow-up date',
+    followUpClear: 'Clear',
+    interviewStageLabel: 'Interview round',
+    interviewStages: {
+      hr: 'HR Screen',
+      tech: 'Tech Interview',
+      task: 'Test Task',
+      final: 'Final Round',
+      custom: 'Custom'
+    },
     savedInD1: '✓ Saved',
     saving: 'Saving…',
     saveDetails: 'Save details',
