@@ -54,6 +54,19 @@ function sanitizeKnownLanguages(raw: unknown): KnownLanguageCode[] {
   );
 }
 
+function sanitizeWebhookUrl(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().slice(0, 256);
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return undefined;
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
 export function sanitizeCandidateProfile(raw: unknown): CandidateProfile | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Record<string, unknown>;
@@ -77,6 +90,7 @@ export function sanitizeCandidateProfile(raw: unknown): CandidateProfile | null 
 
   const knownLanguages = sanitizeKnownLanguages(obj.knownLanguages);
   const shields = sanitizeShields(obj.shields);
+  const alertWebhookUrl = sanitizeWebhookUrl(obj.alertWebhookUrl);
 
   const profile: CandidateProfile = {
     name: typeof obj.name === 'string' ? obj.name.trim().slice(0, 48) || undefined : undefined,
@@ -87,6 +101,7 @@ export function sanitizeCandidateProfile(raw: unknown): CandidateProfile | null 
     englishLevel,
     ...(knownLanguages.length > 0 ? { knownLanguages } : {}),
     ...(shields ? { shields } : {}),
+    ...(alertWebhookUrl ? { alertWebhookUrl } : {}),
     stopWords: sanitizeStringArray(obj.stopWords, 20)
   };
 

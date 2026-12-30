@@ -1,7 +1,16 @@
 import type { BrowserWorker } from '@cloudflare/puppeteer';
-import { clearSourceCooldown, createDb, getSourceBySlug, setSourceCooldown } from '@jobfeed/db';
 import {
+  clearSourceCooldown,
+  createDb,
+  getSourceBySlug,
+  getSubscribedAlertWorkspaces,
+  setSourceCooldown,
+  touchJobsLastSeen
+} from '@jobfeed/db';
+import {
+  detectActiveJobRedFlags,
   notifySlackWithDedup,
+  scoreJobRelevance,
   type NormalizedJob,
   type ScrapeQueueMessage
 } from '@jobfeed/shared';
@@ -137,6 +146,14 @@ export async function handleQueueBatch(
           : undefined
       });
 
+      if (parsedJobs.length > 0) {
+        await touchJobsLastSeen(
+          db,
+          payload.source,
+          parsedJobs.map((j) => j.externalId)
+        );
+      }
+
       if (enrichment.rateLimitError) {
         const cooldownMs = computeCooldownDurationMs(enrichment.rateLimitError);
         await setSourceCooldown(db, payload.source, new Date(Date.now() + cooldownMs));
@@ -144,6 +161,9 @@ export async function handleQueueBatch(
         await clearSourceCooldown(db, payload.source);
       }
       await markJobsSeenInKv(env.JOBFEED_DEDUP_KV, enrichedJobs);
+      if (saved.jobsCreated > 0 && enrichedJobs.length > 0) {
+        await notifySubscribedWorkspaces(db, enrichedJobs, payload.source);
+      }
       await broadcastScrapeRunEvent(env.FEED_REALTIME_HUB, {
         type: 'scrape_run',
         source: payload.source,
@@ -329,6 +349,50 @@ export async function handleQueueBatch(
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function notifySubscribedWorkspaces(
+  db: ReturnType<typeof createDb>,
+  jobs: NormalizedJob[],
+  source: string
+): Promise<void> {
+  const subscribed = await getSubscribedAlertWorkspaces(db);
+
+  const tasks: Promise<void>[] = [];
+  for (const { profile } of subscribed) {
+    const webhookUrl = profile.alertWebhookUrl?.trim();
+    if (!webhookUrl) continue;
+
+    const highMatches = jobs.filter((job) => {
+      const redFlags = detectActiveJobRedFlags(job, profile);
+      const hiddenByShield = redFlags.some((f) => profile.shields?.[f.shield] === 'hide');
+      if (hiddenByShield) return false;
+      const rel = scoreJobRelevance(job, profile);
+      return rel?.tier === 'high';
+    });
+
+    if (highMatches.length === 0) continue;
+
+    const lines = highMatches
+      .slice(0, 3)
+      .map((j) => `• ${j.title} — ${j.company} (${j.url})`);
+    const text = `JobFeed (${source}): ${highMatches.length} нових high-match вакансій\n${lines.join('\n')}`;
+
+    tasks.push(
+      fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, content: text }),
+        signal: AbortSignal.timeout(4_000)
+      })
+        .then(() => undefined)
+        .catch(() => undefined)
+    );
+  }
+
+  if (tasks.length > 0) {
+    await Promise.allSettled(tasks);
+  }
 }
 
 async function enrichNewJobsWithDetails(

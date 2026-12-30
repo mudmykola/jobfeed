@@ -4,7 +4,7 @@ import {
   extractJobSkills,
   type NormalizedJob
 } from '@jobfeed/shared';
-import { and, gte, inArray } from 'drizzle-orm';
+import { and, eq, gte, inArray } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { jobs } from '../../schema/jobs.ts';
 
@@ -85,6 +85,7 @@ export async function upsertJobs(
       url: item.url,
       status: 'new' as const,
       publishedAt: item.publishedAt,
+      lastSeenAt: now,
       createdAt: now,
       extractedSkills: extractJobSkills(item),
       workFormat: detectWorkFormat(item.location, item.descriptionSnippet),
@@ -104,4 +105,27 @@ export async function upsertJobs(
     attempted: items.length,
     inserted
   };
+}
+
+/**
+ * Оновлює last_seen_at для вже існуючих вакансій, які парсер знову побачив на сторінці джерела.
+ * Чанки по 90 external_id вкладаються у ліміт 100 bound-параметрів Cloudflare D1.
+ */
+export async function touchJobsLastSeen(
+  db: JobFeedDb,
+  source: NormalizedJob['source'],
+  externalIds: readonly string[],
+  seenAt = new Date()
+): Promise<void> {
+  const uniqueIds = Array.from(new Set(externalIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return;
+
+  const CHUNK_SIZE = 90;
+  for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+    await db
+      .update(jobs)
+      .set({ lastSeenAt: seenAt })
+      .where(and(eq(jobs.source, source), inArray(jobs.externalId, chunk)));
+  }
 }

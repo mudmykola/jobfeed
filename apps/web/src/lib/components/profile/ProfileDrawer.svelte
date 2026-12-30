@@ -49,6 +49,7 @@
   let knownLanguages = $state<KnownLanguageCode[]>([]);
   let shields = $state<ProfileShields>({ ...DEFAULT_PROFILE_SHIELDS });
   let stopWordsInput = $state('');
+  let alertWebhookUrl = $state('');
   let cvText = $state('');
   let cvNotice = $state<string | null>(null);
   let saving = $state(false);
@@ -67,6 +68,7 @@
       knownLanguages = [...(profile?.knownLanguages ?? [])];
       shields = resolveProfileShields(profile);
       stopWordsInput = (profile?.stopWords ?? []).join(', ');
+      alertWebhookUrl = profile?.alertWebhookUrl ?? '';
       cvNotice = null;
 
       const matchedPreset = PROFILE_PRESETS.find(
@@ -197,6 +199,7 @@
           englishLevel,
           ...(knownLanguages.length > 0 ? { knownLanguages } : {}),
           shields,
+          ...(alertWebhookUrl.trim() ? { alertWebhookUrl: alertWebhookUrl.trim() } : {}),
           stopWords
         };
 
@@ -447,6 +450,20 @@
               {/each}
             </div>
           {/if}
+        </div>
+
+        <div class="space-y-1.5" data-clarity-mask="true">
+          <label for="profile-alert-webhook" class="block text-xs font-medium text-secondary">
+            {i18n.m.profile.alertWebhookLabel}
+          </label>
+          <p class="text-[11px] text-text-muted">{i18n.m.profile.alertWebhookHint}</p>
+          <Input
+            id="profile-alert-webhook"
+            type="url"
+            bind:value={alertWebhookUrl}
+            placeholder={i18n.m.profile.alertWebhookPlaceholder}
+            class="h-8 font-mono text-xs"
+          />
         </div>
       </div>
     {/if}
