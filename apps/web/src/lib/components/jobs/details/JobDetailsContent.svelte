@@ -24,7 +24,12 @@
     onQuickGhostClose?: (job: JobRecord) => void;
     onSaveDetails?: (
       jobId: number,
-      payload: { notes: string; contact: string }
+      payload: {
+        notes: string;
+        contact: string;
+        followUpAt?: string | null;
+        interviewStage?: string | null;
+      }
     ) => Promise<void> | void;
   }
 
@@ -42,12 +47,23 @@
 
   let notesDraft = $state('');
   let contactDraft = $state('');
+  let followUpDraft = $state('');
+  let interviewStageDraft = $state('');
   let savingDetails = $state(false);
   let savedFeedback = $state(false);
+
+  function toDateInputValue(d: Date | string | null | undefined): string {
+    if (!d) return '';
+    const parsed = d instanceof Date ? d : new Date(d);
+    if (Number.isNaN(parsed.getTime())) return '';
+    return parsed.toISOString().slice(0, 10);
+  }
 
   $effect(() => {
     notesDraft = job.notes ?? '';
     contactDraft = job.contact ?? '';
+    followUpDraft = toDateInputValue(job.followUpAt);
+    interviewStageDraft = job.interviewStage ?? '';
     savedFeedback = false;
   });
 
@@ -75,7 +91,12 @@
     if (!onSaveDetails || savingDetails) return;
     savingDetails = true;
     try {
-      await onSaveDetails(job.id, { notes: notesDraft, contact: contactDraft });
+      await onSaveDetails(job.id, {
+        notes: notesDraft,
+        contact: contactDraft,
+        followUpAt: followUpDraft ? `${followUpDraft}T12:00:00.000Z` : null,
+        interviewStage: interviewStageDraft || null
+      });
       savedFeedback = true;
       setTimeout(() => (savedFeedback = false), 2200);
     } finally {
@@ -185,6 +206,46 @@
           placeholder={i18n.m.details.contactPlaceholder}
           class="job-details__contact-input h-8 text-xs font-mono"
         />
+      </div>
+
+      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2" data-clarity-mask="true">
+        <div class="space-y-1">
+          <label for="{uid}-followup" class="job-details__label block text-xs font-medium text-secondary">
+            {i18n.m.details.followUpLabel}
+          </label>
+          <div class="flex items-center gap-1">
+            <input
+              id="{uid}-followup"
+              type="date"
+              bind:value={followUpDraft}
+              class="h-8 w-full rounded-control border border-border-subtle bg-surface px-2 font-mono text-xs text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50"
+            />
+            {#if followUpDraft}
+              <button
+                type="button"
+                onclick={() => (followUpDraft = '')}
+                title={i18n.m.details.followUpClear}
+                class="h-8 shrink-0 rounded-control border border-border-subtle bg-surface px-2 text-[11px] text-text-muted hover:text-primary cursor-pointer"
+              >
+                ×
+              </button>
+            {/if}
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <label for="{uid}-stage" class="job-details__label block text-xs font-medium text-secondary">
+            {i18n.m.details.interviewStageLabel}
+          </label>
+          <Select id="{uid}-stage" bind:value={interviewStageDraft} class="h-8 text-xs">
+            <option value="">—</option>
+            <option value="hr">{i18n.m.details.interviewStages.hr}</option>
+            <option value="tech">{i18n.m.details.interviewStages.tech}</option>
+            <option value="task">{i18n.m.details.interviewStages.task}</option>
+            <option value="final">{i18n.m.details.interviewStages.final}</option>
+            <option value="custom">{i18n.m.details.interviewStages.custom}</option>
+          </Select>
+        </div>
       </div>
 
       <div class="job-details__notes space-y-1.5" data-clarity-mask="true">

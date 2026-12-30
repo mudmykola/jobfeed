@@ -1,3 +1,4 @@
+import { clearSourceCooldown, createDb } from '@jobfeed/db';
 import {
   ALLOWED_SYNC_INTERVALS,
   getDefaultSyncInterval,
@@ -88,6 +89,17 @@ export const actions: Actions = {
     const env = getEnv(platform);
     const deleted = await clearOldScrapeRuns(env.DB, 7);
     return { ok: true, deleted };
+  },
+
+  resetCooldown: async ({ request, platform }) => {
+    const env = getEnv(platform);
+    const formData = await request.formData();
+    const slug = String(formData.get('slug') ?? '');
+    if (!(SOURCE_SLUGS as readonly string[]).includes(slug)) {
+      return fail(400, { error: 'Некоректне джерело' });
+    }
+    await clearSourceCooldown(createDb(env.DB), slug as SourceSlug);
+    return { ok: true };
   },
 
   save: async ({ request, platform }) => {

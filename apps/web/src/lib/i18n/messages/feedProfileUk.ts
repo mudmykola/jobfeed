@@ -235,6 +235,16 @@ export const feedProfileUk = {
     contactPlaceholder: '@recruiter або https://linkedin.com/in/…',
     notesLabel: 'Особиста нотатка',
     notesPlaceholder: 'Етап співбесіди, дата наступного контакту, враження…',
+    followUpLabel: 'Наступний контакт (Follow-up)',
+    followUpClear: 'Очистити',
+    interviewStageLabel: 'Раунд співбесіди',
+    interviewStages: {
+      hr: 'HR-скрінінг',
+      tech: 'Технічна',
+      task: 'Тестове',
+      final: 'Фінал',
+      custom: 'Інший етап'
+    },
     savedInD1: '✓ Збережено',
     saving: 'Збереження…',
     saveDetails: 'Зберегти деталі',

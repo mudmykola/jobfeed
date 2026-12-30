@@ -121,6 +121,13 @@
     }
   }
 
+  async function handleResetCooldown(slug: SourceSlug) {
+    const fd = new FormData();
+    fd.set('slug', slug);
+    await fetch('?/resetCooldown', { method: 'POST', body: fd });
+    await invalidateAll();
+  }
+
   async function handleSyncOne(slug: SourceSlug) {
     if (syncingSourceSlug) return;
     syncingSourceSlug = slug;
@@ -292,6 +299,7 @@
           onToggle={handleToggleSource}
           onIntervalChange={handleIntervalChange}
           onSyncOne={handleSyncOne}
+          onResetCooldown={handleResetCooldown}
         />
       {/each}
     </div>

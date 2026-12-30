@@ -38,6 +38,7 @@ export const jobs = sqliteTable(
     firstResponseAt: integer('first_response_at', { mode: 'timestamp_ms' }),
     stageUpdatedAt: integer('stage_updated_at', { mode: 'timestamp_ms' }),
     publishedAt: integer('published_at', { mode: 'timestamp_ms' }).notNull(),
+    lastSeenAt: integer('last_seen_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     extractedSkills: text('extracted_skills', { mode: 'json' }).$type<string[] | null>(),
     workFormat: text('work_format').$type<AnalyticsWorkFormat | null>(),

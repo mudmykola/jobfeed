@@ -323,6 +323,8 @@ export async function getTrackerMarketPool(
       saveIntent: state?.saveIntent ?? null,
       appliedAt: state?.appliedAt ?? null,
       firstResponseAt: state?.firstResponseAt ?? null,
+      followUpAt: state?.followUpAt ?? null,
+      interviewStage: state?.interviewStage ?? null,
       stageUpdatedAt: state?.stageUpdatedAt ?? null
     }));
   }

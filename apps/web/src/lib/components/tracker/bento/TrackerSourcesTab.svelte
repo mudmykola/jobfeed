@@ -65,16 +65,20 @@
           {#each sourceRows as row (row.source)}
             <tr class="hover:bg-surface-hover/50">
               <td class="py-2">
-                <div class="flex items-center gap-2">
+                <a
+                  href="/sources"
+                  title={i18n.m.tracker.sourcesTab.manageSourceTitle}
+                  class="flex items-center gap-2 group"
+                >
                   <SourceLogo source={row.source} size="sm" />
                   <div class="min-w-0">
-                    <div class="font-medium text-primary">{row.name}</div>
+                    <div class="font-medium text-primary group-hover:text-accent">{row.name}</div>
                     <div class="mt-0.5 flex h-1 w-24 overflow-hidden rounded-full bg-muted">
                       <div class="h-full bg-emerald-400" style="width: {row.signalRate}%"></div>
                       <div class="h-full bg-rose-400/80" style="width: {row.noiseRate}%"></div>
                     </div>
                   </div>
-                </div>
+                </a>
               </td>
               <td class="py-2 text-right font-mono tabular-nums text-secondary">{row.total}</td>
               <td class="py-2 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">

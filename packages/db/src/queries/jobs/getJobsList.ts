@@ -41,7 +41,10 @@ import { jobs, type JobRow } from '../../schema/jobs.ts';
 import { scrapeRuns } from '../../schema/scrapeRuns.ts';
 import { userJobStates, type UserJobStateRow } from '../../schema/userJobStates.ts';
 
-function overlayWorkspaceState(row: JobRow, state: UserJobStateRow | null | undefined): JobRecord {
+function overlayWorkspaceState(
+  row: Omit<JobRow, 'lastSeenAt'> & { lastSeenAt?: Date | null },
+  state: UserJobStateRow | null | undefined
+): JobRecord {
   return {
     ...row,
     tags: Array.isArray(row.tags) ? row.tags : [],
@@ -54,6 +57,8 @@ function overlayWorkspaceState(row: JobRow, state: UserJobStateRow | null | unde
     saveIntent: state?.saveIntent ?? null,
     appliedAt: state?.appliedAt ?? null,
     firstResponseAt: state?.firstResponseAt ?? null,
+    followUpAt: state?.followUpAt ?? null,
+    interviewStage: state?.interviewStage ?? null,
     stageUpdatedAt: state?.stageUpdatedAt ?? null
   };
 }

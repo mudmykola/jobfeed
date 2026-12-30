@@ -142,7 +142,8 @@ export const trackerSourcesEn: DeepWidenStrings<typeof trackerSourcesUk> = {
       stackDemandSub: 'Top-10 skills · median salary in tooltip',
       myStackLegend: 'My stack',
       marketLegend: 'Market',
-      activeCount: '{count} active'
+      activeCount: '{count} active',
+      manageSourceTitle: 'Manage source on /sources'
     },
     board: {
       ariaLabel: 'Applications Kanban board',
@@ -156,12 +157,21 @@ export const trackerSourcesEn: DeepWidenStrings<typeof trackerSourcesUk> = {
       followupCloseTitle: 'No reply for ≥5d — close as ghosted',
       followupCloseBtn: 'Ghosted · Close',
       applyOpenTitle: 'Open original job and move to Applied',
+      nextStageInterview: '→ Int.',
+      nextStageOffer: '→ Offer',
+      followUpOverdue: 'Follow-up overdue ({date})',
+      followUpToday: 'Follow-up today',
+      followUpUpcoming: 'Follow-up {date}',
       moveStageAria: 'Move stage',
       removeOption: '← Remove',
       openOriginalAria: 'Open original'
     },
     table: {
       empty: 'No jobs match the current filter.',
+      filterAll: 'All',
+      exportCsv: 'CSV',
+      exportJson: 'JSON',
+      hasNotesTitle: 'Has notes or contact',
       colJobCompany: 'Job / Company',
       colSource: 'Source',
       colSalary: 'Salary',
@@ -334,6 +344,8 @@ export const trackerSourcesEn: DeepWidenStrings<typeof trackerSourcesUk> = {
     statusPaused: 'Paused',
     cooldownTitle: 'Automatic pause due to source rate limit — refresh resumes after this time',
     cooldownLabel: 'paused until {time}',
+    resetCooldownBtn: 'Reset pause',
+    resetCooldownAria: 'Reset pause for {name}',
     hideUrls: 'Hide URLs',
     showUrls: 'Show URLs ({count})',
     copyUrlAria: 'Copy URL',

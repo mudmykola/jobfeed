@@ -13,7 +13,12 @@
     onQuickGhostClose?: (job: JobRecord) => void;
     onSaveDetails?: (
       jobId: number,
-      payload: { notes: string; contact: string }
+      payload: {
+        notes: string;
+        contact: string;
+        followUpAt?: string | null;
+        interviewStage?: string | null;
+      }
     ) => Promise<void> | void;
   }
 

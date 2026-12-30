@@ -8,8 +8,10 @@
     type TrackerStatus
   } from '@jobfeed/shared';
   import {
+    ArrowRight,
     Ban,
     Building2,
+    CalendarClock,
     Clock,
     ExternalLink,
     GripVertical,
@@ -58,6 +60,36 @@
       : i18n.m.tracker.board.followupCloseTitle
   );
 
+  const followUpBadge = $derived.by(() => {
+    if (!job.followUpAt) return null;
+    const dueMs =
+      job.followUpAt instanceof Date
+        ? job.followUpAt.getTime()
+        : new Date(job.followUpAt).getTime();
+    if (!Number.isFinite(dueMs)) return null;
+    const nowDay = new Date(clock.nowMs);
+    const todayStart = Date.UTC(nowDay.getUTCFullYear(), nowDay.getUTCMonth(), nowDay.getUTCDate());
+    const dueDay = new Date(dueMs);
+    const dueStart = Date.UTC(dueDay.getUTCFullYear(), dueDay.getUTCMonth(), dueDay.getUTCDate());
+    const shortDate = `${String(dueDay.getUTCDate()).padStart(2, '0')}.${String(dueDay.getUTCMonth() + 1).padStart(2, '0')}`;
+    if (dueStart < todayStart) {
+      return {
+        label: i18n.fmt(i18n.m.tracker.board.followUpOverdue, { date: shortDate }),
+        cls: 'border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300'
+      };
+    }
+    if (dueStart === todayStart) {
+      return {
+        label: i18n.m.tracker.board.followUpToday,
+        cls: 'border-amber-500/40 bg-amber-500/12 text-amber-800 dark:text-amber-300'
+      };
+    }
+    return {
+      label: i18n.fmt(i18n.m.tracker.board.followUpUpcoming, { date: shortDate }),
+      cls: 'border-sky-500/35 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+    };
+  });
+
   const contactHref = $derived.by(() => {
     const raw = job.contact?.trim();
     if (!raw) return null;
@@ -99,6 +131,15 @@
       {/if}
       <AppliedElapsedBadge {job} compact />
       <SavedIntentBadge {job} compact />
+      {#if job.interviewStage && (job.status === 'interview' || job.status === 'applied')}
+        <Badge tone="accent">{i18n.m.details.interviewStages[job.interviewStage]}</Badge>
+      {/if}
+      {#if followUpBadge}
+        <span class="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] {followUpBadge.cls}">
+          <CalendarClock class="h-2.5 w-2.5 shrink-0" />
+          {followUpBadge.label}
+        </span>
+      {/if}
     </div>
     <GripVertical class="tracker-card__drag-handle h-3.5 w-3.5 shrink-0 text-text-muted" />
   </div>
@@ -165,6 +206,26 @@
           <Send class="h-2.5 w-2.5" />
           <span>{i18n.m.shortlist.apply}</span>
         </a>
+      {:else if job.status === 'applied'}
+        <button
+          type="button"
+          disabled={busy}
+          onclick={() => onMove(job.id, 'interview')}
+          class="inline-flex h-6 items-center gap-0.5 rounded-md border border-accent/40 bg-accent/12 px-1.5 text-[10.5px] font-medium text-accent transition-colors hover:bg-accent/22 disabled:opacity-50 cursor-pointer"
+        >
+          <span>{i18n.m.tracker.board.nextStageInterview}</span>
+          <ArrowRight class="h-2.5 w-2.5" />
+        </button>
+      {:else if job.status === 'interview'}
+        <button
+          type="button"
+          disabled={busy}
+          onclick={() => onMove(job.id, 'offer')}
+          class="inline-flex h-6 items-center gap-0.5 rounded-md border border-emerald-500/40 bg-emerald-500/12 px-1.5 text-[10.5px] font-medium text-emerald-700 dark:text-emerald-300 transition-colors hover:bg-emerald-500/22 disabled:opacity-50 cursor-pointer"
+        >
+          <span>{i18n.m.tracker.board.nextStageOffer}</span>
+          <ArrowRight class="h-2.5 w-2.5" />
+        </button>
       {/if}
 
       {#if elapsedInfo?.canCloseAsGhost && onQuickGhostClose}

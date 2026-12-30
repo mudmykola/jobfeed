@@ -134,6 +134,9 @@ export interface PrecomputedRedFlagMeta {
 
 export type TrackerStatus = 'saved' | 'applied' | 'interview' | 'offer' | 'rejected';
 
+export const INTERVIEW_STAGES = ['hr', 'tech', 'task', 'final', 'custom'] as const;
+export type InterviewStage = (typeof INTERVIEW_STAGES)[number];
+
 export type ActiveTrackerStatus = 'saved' | 'applied' | 'interview' | 'offer';
 
 export type Currency = 'USD' | 'UAH' | 'EUR';
@@ -193,7 +196,10 @@ export interface JobRecord extends NormalizedJob {
   saveIntent?: SaveIntent | null;
   appliedAt: Date | null;
   firstResponseAt?: Date | null;
+  followUpAt?: Date | null;
+  interviewStage?: InterviewStage | null;
   stageUpdatedAt: Date | null;
+  lastSeenAt?: Date | null;
   createdAt: Date;
   extractedSkills?: string[] | null;
   workFormat?: AnalyticsWorkFormat | null;
