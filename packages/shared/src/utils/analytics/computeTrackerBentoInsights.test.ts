@@ -155,6 +155,30 @@ describe('computeTrackerBentoInsights', () => {
     expect(res.nudges.some((n) => n.kind === 'company' && n.value === 'ToxicInc')).toBe(true);
   });
 
+  it('keeps legacy post-apply hidden skips inside applied/ghosting analytics instead of pre-apply skips', () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const points: MarketJobPoint[] = [
+      makePoint({
+        id: 28,
+        source: 'djinni',
+        status: 'hidden',
+        skipReason: 'ghosting',
+        appliedAtMs: now - 7 * DAY,
+        skippedAtMs: now - 1 * DAY,
+        stageUpdatedAtMs: now - 1 * DAY
+      })
+    ];
+
+    const res = computeTrackerBentoInsights(points, { period: '30d', nowMs: now });
+    expect(res.totalPreApplySkipped).toBe(0);
+    expect(res.totalSkipped).toBe(0);
+    expect(res.totalPostApplyClosed).toBe(1);
+    expect(res.totalRejected).toBe(1);
+    expect(res.totalApplied).toBe(1);
+    expect(res.ghostingCount).toBe(1);
+    expect(res.ghostingRate).toBe(100);
+  });
+
   it('tracks gambling_scam nudges, new pre-apply reasons, and per-source shield counts', () => {
     const DAY = 24 * 60 * 60 * 1000;
     const points: MarketJobPoint[] = [

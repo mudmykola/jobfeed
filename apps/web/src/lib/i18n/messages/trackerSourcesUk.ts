@@ -144,6 +144,8 @@ export const trackerSourcesUk = {
       cleanExpiredTitle: 'Прибрати застарілі збережені (≥7 дн.) зі шортлиста',
       cleanExpiredBtn: '≥7д ({count})',
       ghostCloseTitle: 'Закрити у Відмови з причиною «Ігнор / довго без відповіді»',
+      followupCloseTitle: 'Немає відповіді ≥5 днів — можна закрити як ігнор',
+      followupCloseBtn: 'Ігнор · Закрити',
       applyOpenTitle: 'Відкрити вакансію та одразу перенести у «Відгукнувся»',
       moveStageAria: 'Перемістити етап',
       removeOption: '← Прибрати',

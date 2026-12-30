@@ -26,15 +26,18 @@ describe('appliedElapsed helpers', () => {
     const normal = computeAppliedElapsed({ status: 'applied', appliedAt: now - 3 * DAY - 2 * HOUR }, now);
     expect(normal?.tier).toBe('normal');
     expect(normal?.label).toBe('Відгук · 3д 2г');
+    expect(normal?.canCloseAsGhost).toBe(false);
 
     const followup = computeAppliedElapsed({ status: 'applied', appliedAt: now - 6 * DAY }, now);
     expect(followup?.tier).toBe('followup');
     expect(followup?.label).toBe('Чекаю · 6д');
+    expect(followup?.canCloseAsGhost).toBe(true);
     expect(followup?.isGhostCandidate).toBe(false);
 
     const ghost = computeAppliedElapsed({ status: 'applied', appliedAt: now - 12 * DAY }, now);
     expect(ghost?.tier).toBe('ghosting');
     expect(ghost?.label).toBe('Тиша · 12д');
+    expect(ghost?.canCloseAsGhost).toBe(true);
     expect(ghost?.isGhostCandidate).toBe(true);
   });
 

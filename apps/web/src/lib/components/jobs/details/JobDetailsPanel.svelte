@@ -8,6 +8,7 @@
     job: JobRecord | null;
     busy?: boolean;
     onStatusChange: (jobId: number, status: JobStatus) => void;
+    onQuickGhostClose?: (job: JobRecord) => void;
     onSaveDetails?: (
       jobId: number,
       payload: { notes: string; contact: string }
@@ -19,6 +20,7 @@
     job,
     busy = false,
     onStatusChange,
+    onQuickGhostClose,
     onSaveDetails,
     onExpandDrawer
   }: Props = $props();
@@ -79,6 +81,7 @@
         {busy}
         compact
         {onStatusChange}
+        {onQuickGhostClose}
         {onSaveDetails}
       />
     </div>
