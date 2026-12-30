@@ -1,5 +1,5 @@
 import { TRACKER_STATUSES, type CandidateProfile, type WorkspaceSummary } from '@jobfeed/shared';
-import { eq } from 'drizzle-orm';
+import { eq, isNotNull } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { userJobStates } from '../../schema/userJobStates.ts';
 import { workspaces, type WorkspaceRow } from '../../schema/workspaces.ts';
@@ -23,6 +23,26 @@ function randomFromAlphabet(length: number): string {
  */
 export function generateSyncKey(): string {
   return `JF-${randomFromAlphabet(4)}-${randomFromAlphabet(4)}-${randomFromAlphabet(4)}`;
+}
+
+export async function getSubscribedAlertWorkspaces(
+  db: JobFeedDb
+): Promise<Array<{ id: string; profile: CandidateProfile }>> {
+  const rows = await db
+    .select({ id: workspaces.id, profileJson: workspaces.profileJson })
+    .from(workspaces)
+    .where(isNotNull(workspaces.profileJson))
+    .limit(50);
+
+  const out: Array<{ id: string; profile: CandidateProfile }> = [];
+  for (const row of rows) {
+    const profile = row.profileJson as CandidateProfile | null;
+    const webhookUrl = profile?.alertWebhookUrl?.trim();
+    if (profile && webhookUrl && webhookUrl.startsWith('https://')) {
+      out.push({ id: row.id, profile });
+    }
+  }
+  return out;
 }
 
 export function generateWorkspaceId(): string {

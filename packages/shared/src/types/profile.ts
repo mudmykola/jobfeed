@@ -61,6 +61,7 @@ export interface CandidateProfile {
   knownLanguages?: KnownLanguageCode[];
   shields?: ProfileShields;
   stopWords: string[];
+  alertWebhookUrl?: string;
 }
 
 export interface ProfilePreset {

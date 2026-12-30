@@ -47,6 +47,42 @@
   let advancedOpen = $state(false);
   let submitting = $state(false);
   let serverError = $state<string | null>(null);
+  let testingUrl = $state(false);
+  let testUrlFeedback = $state<{ ok: boolean; text: string } | null>(null);
+
+  async function handleTestUrl() {
+    const firstUrl = activeUrlList[0];
+    if (!firstUrl || invalidLines.length > 0 || testingUrl) return;
+    testingUrl = true;
+    testUrlFeedback = null;
+    try {
+      const res = await fetch('/api/sources/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug, url: firstUrl })
+      });
+      const data = (await res.json()) as { ok: boolean; status: number; count: number };
+      testUrlFeedback = data.ok
+        ? {
+            ok: true,
+            text: i18n.fmt(i18n.m.sources.form.testUrlOk, {
+              status: data.status,
+              count: data.count
+            })
+          }
+        : {
+            ok: false,
+            text: i18n.fmt(i18n.m.sources.form.testUrlFail, { status: data.status })
+          };
+    } catch {
+      testUrlFeedback = {
+        ok: false,
+        text: i18n.fmt(i18n.m.sources.form.testUrlFail, { status: 0 })
+      };
+    } finally {
+      testingUrl = false;
+    }
+  }
 
   const selectableSlugs = $derived(
     editing
@@ -363,10 +399,29 @@
             <label for="source-url" class="source-modal__label text-xs font-medium text-secondary">
               {i18n.fmt(i18n.m.sources.form.urlsLabel, { count: activeUrlList.length })}
             </label>
-            <span class="font-mono text-[10px] text-text-muted">
-              {i18n.fmt(i18n.m.sources.form.domainHint, { host: ALLOWED_HOSTS[slug][0] })}
-            </span>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={testingUrl || activeUrlList.length === 0 || invalidLines.length > 0}
+                onclick={handleTestUrl}
+                class="inline-flex h-6 items-center gap-1 rounded-md border border-border-subtle bg-canvas px-2 text-[11px] font-medium text-secondary hover:border-border-strong hover:text-primary disabled:opacity-45 cursor-pointer"
+              >
+                {testingUrl ? i18n.m.sources.form.testingUrlBtn : i18n.m.sources.form.testUrlBtn}
+              </button>
+              <span class="font-mono text-[10px] text-text-muted">
+                {i18n.fmt(i18n.m.sources.form.domainHint, { host: ALLOWED_HOSTS[slug][0] })}
+              </span>
+            </div>
           </div>
+          {#if testUrlFeedback}
+            <p
+              class="rounded-control border px-2.5 py-1 font-mono text-[11px] {testUrlFeedback.ok
+                ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300'}"
+            >
+              {testUrlFeedback.text}
+            </p>
+          {/if}
           <textarea
             id="source-url"
             name="baseUrl"
