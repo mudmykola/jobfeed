@@ -3,9 +3,9 @@ import { getEnv } from '$lib/server/platform/getEnv';
 import { loadTrackerPageData } from '$lib/server/services/jobsService';
 import type { PageServerLoad } from './$types';
 
-export type TrackerMainTab = 'overview' | 'funnel' | 'sources' | 'board';
+export type TrackerMainTab = 'overview' | 'funnel' | 'sources' | 'summary' | 'board';
 
-const VALID_TABS = new Set<string>(['overview', 'funnel', 'sources', 'board']);
+const VALID_TABS = new Set<string>(['overview', 'funnel', 'sources', 'summary', 'board']);
 const VALID_PERIODS = new Set<string>(['7d', '30d', 'all']);
 
 export const load: PageServerLoad = async ({ platform, url, parent }) => {

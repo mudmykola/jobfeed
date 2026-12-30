@@ -4,6 +4,8 @@
     computeMarketInsights,
     computeTrackerBentoInsights,
     type AnalyticsPeriod,
+    type AnnualSummaryPayload,
+    type AnnualSummaryYear,
     type CandidateProfile,
     type JobRecord,
     type JobStatus,
@@ -13,6 +15,7 @@
   import {
     ArrowLeft,
     BarChart3,
+    CalendarRange,
     Filter,
     Globe2,
     Kanban,
@@ -33,6 +36,7 @@
   import TrackerFunnelTab from '$lib/components/tracker/bento/TrackerFunnelTab.svelte';
   import TrackerOverviewTab from '$lib/components/tracker/bento/TrackerOverviewTab.svelte';
   import TrackerSourcesTab from '$lib/components/tracker/bento/TrackerSourcesTab.svelte';
+  import TrackerSummaryTab from '$lib/components/tracker/bento/TrackerSummaryTab.svelte';
   import TrackerTableView from '$lib/components/tracker/bento/TrackerTableView.svelte';
   import Button from '$lib/components/ui/button/Button.svelte';
   import { useI18n } from '$lib/i18n';
@@ -55,6 +59,10 @@
   let boardDisplayMode = $state<'kanban' | 'table'>('kanban');
   let nudgeBusy = $state(false);
   let cleaningExpired = $state(false);
+  let summaryYear = $state<AnnualSummaryYear>(new Date().getUTCFullYear());
+  let summaryCache = $state<Record<string, AnnualSummaryPayload>>({});
+  let summaryLoading = $state(false);
+  let summaryError = $state<string | null>(null);
 
   // Post-apply Skip / Reject Toast state (Undo + Post-Apply Reasons + 1-click mute toxic company)
   let skipToast = $state<SkipToastState | null>(null);
@@ -111,9 +119,35 @@
 
   $effect(() => {
     localJobs = data.jobs.map((item) => ({ ...item }));
+    summaryCache = {};
     if (selectedJob) {
       const updated = data.jobs.find((item) => item.id === selectedJob?.id);
       if (updated) selectedJob = updated;
+    }
+  });
+
+  async function ensureSummaryLoaded(year: AnnualSummaryYear, force = false) {
+    const key = String(year);
+    if (!force && summaryCache[key]) return;
+    summaryLoading = true;
+    summaryError = null;
+    try {
+      const res = await fetch(`/api/tracker/summary?year=${encodeURIComponent(key)}`);
+      if (!res.ok) {
+        throw new Error(i18n.m.tracker.summary.errorLoad);
+      }
+      const payload = (await res.json()) as AnnualSummaryPayload;
+      summaryCache = { ...summaryCache, [key]: payload };
+    } catch (err) {
+      summaryError = err instanceof Error ? err.message : i18n.m.tracker.summary.errorLoad;
+    } finally {
+      summaryLoading = false;
+    }
+  }
+
+  $effect(() => {
+    if (activeTab === 'summary') {
+      void ensureSummaryLoaded(summaryYear);
     }
   });
 
@@ -169,6 +203,7 @@
     { id: 'overview', label: i18n.m.tracker.tabOverview },
     { id: 'funnel', label: i18n.m.tracker.tabFunnel },
     { id: 'sources', label: i18n.m.tracker.tabSources },
+    { id: 'summary', label: i18n.m.tracker.tabSummary },
     { id: 'board', label: i18n.m.tracker.tabBoard }
   ]);
 
@@ -624,6 +659,8 @@
             <Filter class="h-3.5 w-3.5" />
           {:else if tab.id === 'sources'}
             <Globe2 class="h-3.5 w-3.5" />
+          {:else if tab.id === 'summary'}
+            <CalendarRange class="h-3.5 w-3.5" />
           {:else}
             <Kanban class="h-3.5 w-3.5" />
           {/if}
@@ -701,6 +738,15 @@
       <TrackerSourcesTab
         insights={bentoInsights}
         {marketInsights}
+      />
+    {:else if activeTab === 'summary'}
+      <TrackerSummaryTab
+        summary={summaryCache[String(summaryYear)] ?? null}
+        loading={summaryLoading}
+        error={summaryError}
+        selectedYear={summaryYear}
+        onSelectYear={(y) => (summaryYear = y)}
+        onRetry={() => void ensureSummaryLoaded(summaryYear, true)}
       />
     {:else}
       <!-- Board / Table Tab with internal scroll inside 100vh -->
