@@ -68,6 +68,37 @@ describe('mergeCrossSourceDuplicates', () => {
     expect(result.tags).toEqual(expect.arrayContaining(['Vue', 'TypeScript', 'Vite']));
     expect(result.fullDescription).toContain('DOU RSS feed');
   });
+
+  it('does not falsely merge distinct companies sharing a generic first word and merges legal-suffix variants', () => {
+    const smartTech = makeJob({
+      id: 1,
+      source: 'djinni',
+      externalId: 'djinni-101',
+      company: 'Smart Tech',
+      title: 'Senior Frontend Developer'
+    });
+
+    const smartSolutions = makeJob({
+      id: 2,
+      source: 'dou',
+      externalId: 'dou-102',
+      company: 'Smart Solutions',
+      title: 'Senior Frontend Developer'
+    });
+
+    const smartTechLtd = makeJob({
+      id: 3,
+      source: 'linkedin',
+      externalId: 'li-103',
+      company: 'Smart Tech LLC',
+      title: 'Senior Frontend Developer'
+    });
+
+    const merged = mergeCrossSourceDuplicates([smartTech, smartSolutions, smartTechLtd]);
+    expect(merged).toHaveLength(2);
+    expect(merged[0]?.duplicateSources?.map((s) => s.source)).toEqual(['djinni', 'linkedin']);
+    expect(merged[1]?.company).toBe('Smart Solutions');
+  });
 });
 
 describe('sortJobsForFeed (4-tier freshness, shortlist & processed ranking)', () => {

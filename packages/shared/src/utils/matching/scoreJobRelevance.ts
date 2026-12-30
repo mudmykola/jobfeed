@@ -48,7 +48,7 @@ const SKILL_ALIASES: Record<string, readonly string[]> = {
   '.net': ['.net', 'dotnet']
 };
 
-function matchesSkillLower(haystackLower: string, skillLower: string): boolean {
+export function matchesSkillLower(haystackLower: string, skillLower: string): boolean {
   const aliases = SKILL_ALIASES[skillLower];
   if (aliases) {
     for (let i = 0; i < aliases.length; i += 1) {

@@ -4,7 +4,7 @@ import {
   extractJobSkills,
   type NormalizedJob
 } from '@jobfeed/shared';
-import { inArray } from 'drizzle-orm';
+import { and, gte, inArray } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { jobs } from '../../schema/jobs.ts';
 
@@ -37,8 +37,9 @@ export async function upsertJobs(
   }
 
   // Семантичний захист від дублікатів у межах джерела (ротація JSearch job_id, репости URL):
-  // не вставляємо повторний рядок із тим самим (source, company, title), навіть якщо external_id новий.
+  // обмежуємо вибірку 45-денним вікном, щоб не сканувати всю таблицю jobs у D1 на кожному батчі.
   const incomingSources = Array.from(new Set(items.map((item) => item.source)));
+  const semanticLookbackDate = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000);
   const existingRows = await db
     .select({
       source: jobs.source,
@@ -46,7 +47,7 @@ export async function upsertJobs(
       title: jobs.title
     })
     .from(jobs)
-    .where(inArray(jobs.source, incomingSources));
+    .where(and(inArray(jobs.source, incomingSources), gte(jobs.createdAt, semanticLookbackDate)));
 
   const seenSemanticKeys = new Set<string>();
   for (const row of existingRows) {
