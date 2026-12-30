@@ -6,6 +6,7 @@ export const workspaces = sqliteTable(
     id: text('id').primaryKey(),
     syncKey: text('sync_key').notNull(),
     profileJson: text('profile_json'),
+    uiPrefsJson: text('ui_prefs_json'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull()
   },

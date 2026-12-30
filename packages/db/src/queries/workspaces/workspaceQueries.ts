@@ -1,4 +1,10 @@
-import { TRACKER_STATUSES, type CandidateProfile, type WorkspaceSummary } from '@jobfeed/shared';
+import {
+  sanitizeTrackerUiPrefs,
+  TRACKER_STATUSES,
+  type CandidateProfile,
+  type TrackerUiPrefs,
+  type WorkspaceSummary
+} from '@jobfeed/shared';
 import { eq, isNotNull } from 'drizzle-orm';
 import type { JobFeedDb } from '../../client/createDb.ts';
 import { userJobStates } from '../../schema/userJobStates.ts';
@@ -43,6 +49,40 @@ export async function getSubscribedAlertWorkspaces(
     }
   }
   return out;
+}
+
+export async function getWorkspaceUiPrefs(
+  db: JobFeedDb,
+  workspaceId: string
+): Promise<TrackerUiPrefs> {
+  const rows = await db
+    .select({ uiPrefsJson: workspaces.uiPrefsJson })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .limit(1);
+  const raw = rows[0]?.uiPrefsJson;
+  if (!raw) return {};
+  try {
+    return sanitizeTrackerUiPrefs(JSON.parse(raw));
+  } catch {
+    return {};
+  }
+}
+
+export async function updateWorkspaceUiPrefs(
+  db: JobFeedDb,
+  workspaceId: string,
+  prefs: TrackerUiPrefs
+): Promise<TrackerUiPrefs> {
+  const clean = sanitizeTrackerUiPrefs(prefs);
+  await db
+    .update(workspaces)
+    .set({
+      uiPrefsJson: JSON.stringify(clean),
+      updatedAt: new Date()
+    })
+    .where(eq(workspaces.id, workspaceId));
+  return clean;
 }
 
 export function generateWorkspaceId(): string {
